@@ -29,7 +29,7 @@ Tests liegen unter `tests/<bereich>/test_*.gd` und gehören dem jeweiligen Berei
 - Ursprung: Fahrzeugmitte auf Bodenhöhe (Unterkante der Räder bei y = 0).
 - Knoten: `Body`, `Wheel_FL`, `Wheel_FR`, `Wheel_RL`, `Wheel_RR`. Jedes Rad hat seinen Ursprung in der Nabe und dreht um die lokale X-Achse.
 - Materialnamen: `paint` (umfärbbar), `glass`, `trim`, `tire`, `rim`, `light_front`, `light_rear`
-- Budget: höchstens 150.000 Dreiecke je Auto und 15 MB je Datei, Texturen bis 2048 px. LODs erzeugt der Godot-Import; im Rennen müssen 6 Autos mit 60 fps laufen.
+- Budget: höchstens 250.000 Dreiecke je Auto und 25 MB je Datei, Texturen bis 2048 px. LODs erzeugt der Godot-Import; im Rennen müssen 6 Autos mit 60 fps laufen.
 
 ## Auto-Daten: `data/cars/<id>.json`
 
