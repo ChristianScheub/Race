@@ -16,6 +16,16 @@ from mathutils import Vector
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 # name: (hdri, turn of the hdri, strength, floor gloss, size, camera, cars)
+# Scenes of which the photographed ground is covered with wet asphalt up to
+# this many metres: the night promenade has people standing on it.
+COVERED = {"shanghai_bund": 24.0}
+# Each class has its own place in the car choice.
+CLASS_SCENE = {
+    "C": ("empty_warehouse_01", 300, 0.62, 0.30),
+    "B": ("leibstadt", 180, 1.15, 0.10),
+    "A": ("shanghai_bund", 180, 1.25, 0.28),
+}
+CAR_CLASS = {"lumo": "C", "tarva": "C", "strix": "B", "korvid": "B", "zephra": "A", "axon": "A"}
 # camera: (distance, height, focal length, horizontal shift, vertical shift)
 # cars: (id, x, y, heading in degrees, paint or None)
 HALL = ("empty_warehouse_01", 300, 0.36, 0.30)
@@ -25,17 +35,18 @@ CARD = (960, 540)
 CAR = (960, 660)
 TALL = (960, 900)
 HERO = (1100, 990)
-CARD_CAMERA = (9.4, 1.25, 66, 0.0, 0.07)
+CARD_CAMERA = (10.0, 1.25, 66, 0.0, 0.07)
 
 SCENES = {}
-for car in ["lumo", "tarva", "strix", "korvid", "zephra", "axon"]:
-    SCENES["car_" + car] = (*HALL, CAR, CARD_CAMERA, [(car, 0.0, 0.0, 128, None)])
+for car, car_class in CAR_CLASS.items():
+    SCENES["car_" + car] = (*CLASS_SCENE[car_class], CAR, CARD_CAMERA, [(car, 0.0, 0.0, 128, None)])
+    # The quick race card shows the car that is selected.
+    SCENES["hero_quick_" + car] = ("goegap", 200, 1.0, 0.04, CARD, (8.4, 1.1, 58, 0.0, 0.06),
+        [(car, 0.0, 0.0, 225, None)])
 SCENES["hero_campaign"] = (*BUND, HERO, (10.2, 1.1, 50, 0.0, 0.1),
     [("axon", 0.6, 0.0, 135, (0.45, 0.004, 0.006)), ("zephra", -1.9, 4.2, 152, (0.01, 0.05, 0.3))])
-SCENES["hero_series"] = ("leibstadt", 180, 1.0, 0.08, TALL, (11.0, 1.15, 55, 0.0, 0.07),
+SCENES["hero_series"] = ("leibstadt", 180, 1.0, 0.08, TALL, (9.4, 1.15, 55, 0.0, 0.07),
     [("korvid", 0.7, 0.0, 140, None), ("strix", -1.9, 4.2, 150, None)])
-SCENES["hero_quick"] = ("goegap", 200, 1.0, 0.04, CARD, (8.4, 1.1, 58, 0.0, 0.06),
-    [("tarva", 0.0, 0.0, 225, None)])
 SCENES["hero_garage"] = (*HALL, TALL, (10.0, 1.25, 62, 0.0, 0.08), [("strix", 0.0, 0.0, 40, None)])
 
 
@@ -112,7 +123,7 @@ def car(car_id, x, y, heading, color):
     return holder
 
 
-def floor(cars, gloss):
+def floor(cars, gloss, covered=0.0):
     """Lets the photographed floor show through, adds a reflection that fades
     with the viewing angle and darkens the ground under each car."""
     bpy.ops.mesh.primitive_plane_add(size=80.0, location=(0, 0, 0.001))
@@ -169,8 +180,25 @@ def floor(cars, gloss):
          mix.inputs["Fac"])
     link(see_through.outputs[0], mix.inputs[1])
     link(mirror.outputs[0], mix.inputs[2])
+    surface = mix.outputs[0]
+    if covered > 0.0:
+        asphalt = new("ShaderNodeBsdfPrincipled")
+        link(math_node("ADD", math_node("MULTIPLY", math_node("POWER", noise.outputs["Fac"], 4.0), 2.2), 0.04),
+             asphalt.inputs["Roughness"])
+        base = new("ShaderNodeCombineColor")
+        for channel, level in (("Red", 0.014), ("Green", 0.015), ("Blue", 0.02)):
+            link(math_node("MULTIPLY", light, level), base.inputs[channel])
+        link(base.outputs[0], asphalt.inputs["Base Color"])
+        away = math_node("SQRT", math_node("ADD", math_node("POWER", split.outputs["X"], 2.0),
+                                           math_node("POWER", split.outputs["Y"], 2.0)))
+        keep = math_node("DIVIDE", math_node("SUBTRACT", away, covered), 8.0)
+        cover = new("ShaderNodeMixShader")
+        link(math_node("MAXIMUM", math_node("MINIMUM", keep, 1.0), 0.0), cover.inputs["Fac"])
+        link(asphalt.outputs[0], cover.inputs[1])
+        link(surface, cover.inputs[2])
+        surface = cover.outputs[0]
     out = new("ShaderNodeOutputMaterial")
-    link(mix.outputs[0], out.inputs["Surface"])
+    link(surface, out.inputs["Surface"])
 
 
 def render(name, hdri_dir, out_dir, samples):
@@ -182,7 +210,7 @@ def render(name, hdri_dir, out_dir, samples):
     for car_id, x, y, heading, color in cars:
         car(car_id, x, y, heading, color)
         placed.append(((x, y), heading))
-    floor(placed, gloss)
+    floor(placed, gloss, COVERED.get(hdri, 0.0))
 
     distance, height, lens, shift_x, shift_y = camera
     data = bpy.data.cameras.new("c")
