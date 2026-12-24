@@ -18,12 +18,14 @@ const SETTINGS_PATH: String = "user://graphics.cfg"
 const OVERRIDE_PATH: String = "user://override.cfg"
 const PRESENT_ERROR: String = "Couldn't present to Vulkan queue"
 const CHECK_AFTER_FRAMES: int = 90
-## Emergency brake only: above this average frame time the 3D resolution drops
-## in steps, and it climbs back when there is headroom again.
+## Relief for slow devices: above this average frame time the picture gives up
+## one step at a time, the least visible first (MSAA, then the moving
+## reflection probe, then 3D resolution), and it takes them back with headroom.
 const SLOW_FRAME_MS: float = 35.0
-const FAST_FRAME_MS: float = 30.0
+const FAST_FRAME_MS: float = 22.0
 const MIN_SCALE: float = 0.8
 const SCALE_STEP: float = 0.05
+const MAX_RELIEF: int = 6
 const SCALE_WINDOW_S: float = 3.0
 
 var quality: Quality = Quality.HIGH
@@ -34,6 +36,8 @@ var particles: bool = true
 var show_fps: bool = false
 ## True when a renderer change waits for the next start of the app.
 var restart_required: bool = false
+## Steps of picture quality currently given up to stay fluid (0 = none).
+var relief: int = 0
 
 
 class PresentErrors extends Logger:
@@ -52,6 +56,8 @@ var _frames: int = 0
 var _on_device: bool = false
 var _window_time: float = 0.0
 var _window_frames: int = 0
+var _relief_reversals: int = 0
+var _relief_direction: int = 0
 var _fps_label: Label
 ## Set only in the APK for the emulator test (export preset "Android Emulator"):
 ## the software GPU needs the cheapest picture to get past a few frames a second.
@@ -105,9 +111,7 @@ func _process(delta: float) -> void:
 	_window_frames += 1
 	if _window_time >= SCALE_WINDOW_S:
 		if quality >= Quality.MEDIUM and not _ci_low:
-			var viewport: Viewport = get_viewport()
-			viewport.scaling_3d_scale = next_scale(viewport.scaling_3d_scale,
-					_window_time * 1000.0 / _window_frames)
+			_adapt(_window_time * 1000.0 / _window_frames)
 		_window_time = 0.0
 		_window_frames = 0
 	if _present_errors.count >= 3 and _current_method() != "gl_compatibility":
@@ -165,13 +169,58 @@ func set_show_fps(value: bool, store: bool = true) -> void:
 		_save()
 
 
-## The 3D resolution after a measuring window with this average frame time.
-static func next_scale(current: float, frame_ms: float) -> float:
+## The relief step after a measuring window with this average frame time.
+static func next_relief(current: int, frame_ms: float) -> int:
 	if frame_ms > SLOW_FRAME_MS:
-		return maxf(current - SCALE_STEP, MIN_SCALE)
+		return mini(current + 1, MAX_RELIEF)
 	if frame_ms < FAST_FRAME_MS:
-		return minf(current + SCALE_STEP, 1.0)
+		return maxi(current - 1, 0)
 	return current
+
+
+static func msaa_for(method: String, level: int, given_up: int) -> Viewport.MSAA:
+	# MSAA costs more with Forward+, so "medium" takes 2x there; "low" uses
+	# FXAA instead.
+	var medium: Viewport.MSAA = Viewport.MSAA_2X if method == "forward_plus" else Viewport.MSAA_4X
+	var full: Viewport.MSAA = [Viewport.MSAA_DISABLED, medium, Viewport.MSAA_4X,
+			Viewport.MSAA_4X][level]
+	if given_up <= 0 or full == Viewport.MSAA_DISABLED:
+		return full
+	return Viewport.MSAA_DISABLED if level == Quality.MEDIUM else Viewport.MSAA_2X
+
+
+static func scale_for(given_up: int) -> float:
+	return maxf(1.0 - SCALE_STEP * maxi(given_up - 2, 0), MIN_SCALE)
+
+
+## Whether the reflection probe may be re-rendered as the car moves on.
+func probe_may_move() -> bool:
+	return relief < 2
+
+
+## Takes one step down or up. A device that sits on the edge would otherwise
+## flip forever (and rebuild its buffers each time), so after turning back
+## twice the steps are only taken down.
+func _adapt(frame_ms: float) -> void:
+	var next: int = next_relief(relief, frame_ms)
+	if next == relief:
+		return
+	var direction: int = signi(next - relief)
+	if direction != _relief_direction and _relief_direction != 0:
+		_relief_reversals += 1
+	if direction < 0 and _relief_reversals >= 2:
+		return
+	_relief_direction = direction
+	relief = next
+	_apply_relief(get_viewport())
+
+
+func _apply_relief(viewport: Viewport) -> void:
+	viewport.msaa_3d = msaa_for(_current_method(), quality, relief)
+	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA \
+			if quality == Quality.LOW or (relief > 0 and quality == Quality.MEDIUM) \
+			else Viewport.SCREEN_SPACE_AA_DISABLED
+	viewport.scaling_3d_scale = scale_for(relief)
 
 
 ## "auto" is the project default (Forward+). Takes effect at the next start
@@ -278,17 +327,15 @@ func apply_sun(sun: DirectionalLight3D) -> void:
 
 
 func apply_viewport(viewport: Viewport) -> void:
-	# Native resolution from "medium" on. MSAA costs more with Forward+, so
-	# "medium" takes 2x there; "low" uses FXAA instead.
-	var medium_msaa: Viewport.MSAA = Viewport.MSAA_2X if _current_method() == "forward_plus" \
-			else Viewport.MSAA_4X
-	viewport.msaa_3d = [Viewport.MSAA_DISABLED, medium_msaa, Viewport.MSAA_4X,
-			Viewport.MSAA_4X][quality]
-	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if quality == Quality.LOW \
-			else Viewport.SCREEN_SPACE_AA_DISABLED
+	# Native resolution from "medium" on. A new choice starts without relief.
+	relief = 0
+	_relief_reversals = 0
+	_relief_direction = 0
+	_apply_relief(viewport)
 	viewport.anisotropic_filtering_level = Viewport.ANISOTROPY_16X if quality >= Quality.MEDIUM \
 			else Viewport.ANISOTROPY_4X
-	viewport.scaling_3d_scale = [0.75, 1.0, 1.0, 1.0][quality] if _on_device else 1.0
+	if quality == Quality.LOW and _on_device:
+		viewport.scaling_3d_scale = 0.75
 	# Coarser distant meshes and smaller shadow maps on the low levels.
 	viewport.mesh_lod_threshold = [2.0, 1.0, 1.0, 0.5][quality]
 	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096, 4096][quality], true)
