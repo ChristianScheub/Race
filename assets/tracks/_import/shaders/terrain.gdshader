@@ -2,12 +2,12 @@ shader_type spatial;
 render_mode cull_disabled;
 // Mountain ground from photo textures: meadow, rock on steep slopes, snow up high.
 uniform sampler2D grass_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D grass_normal : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D grass_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D snow_map : source_color, filter_linear_mipmap, repeat_enable;
-uniform sampler2D noise_map : filter_linear_mipmap, repeat_enable;
+uniform sampler2D snow_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D noise_map : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float snow_line = 235.0;
-uniform sampler2D rock_normal : filter_linear_mipmap, repeat_enable;
+uniform sampler2D rock_normal : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float desert = 0.0;
 uniform float all_rock = 0.0;
 uniform vec3 ground_a : source_color = vec3(0.77, 0.94, 0.72);

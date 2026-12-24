@@ -3,8 +3,8 @@ shader_type spatial;
 // lit by the baked light map.
 uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D rough_map : filter_linear_mipmap, repeat_enable;
-uniform sampler2D noise_map : filter_linear_mipmap, repeat_enable;
+uniform sampler2D rough_map : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D noise_map : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D lightmap : hint_default_black, filter_linear, repeat_disable;
 uniform vec2 map_origin;
 uniform vec2 map_size;
@@ -17,18 +17,30 @@ void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
-// Mirror image of the lamps (every 24 m, alternating sides) and of the barrier signs (every 17 m)
-// seen in the water film. Both positions are known, so no screen-space or planar pass is needed.
-vec3 mirrored(float across, float along, vec3 view) {
+// Reflections of the lamps (every 24 m, alternating sides) and of the barrier signs (every 17 m)
+// in the wet surface. Both positions are known, so no screen-space or planar pass is needed and
+// every quality level gets them. A rough wet road stretches a highlight towards the viewer, a
+// puddle keeps it compact; `ripple` breaks it up with the grain of the asphalt.
+vec3 mirrored(float across, float along, vec3 view, float puddle, vec2 ripple) {
 	vec3 sum = vec3(0.0);
 	float rise = max(view.z, 0.03);
 	float reach = 9.25 / rise;
 	vec2 hit = vec2(across, along) - view.xy * reach;
-	float nearest = floor((hit.y - 10.0) / 24.0 + 0.5);
-	for (float k = nearest - 1.0; k <= nearest + 1.0; k += 1.0) {
+	vec3 ray = normalize(vec3(-view.xy, rise));
+	vec2 heading = normalize(ray.xy + vec2(0.0, 1e-5));
+	float spread_side = mix(0.0009, 0.00018, puddle);
+	float spread_up = mix(0.018, 0.0015, puddle);
+	float nearest = floor((along + heading.y * min(length(hit - vec2(across, along)), 70.0) - 10.0) / 24.0 + 0.5);
+	for (float k = nearest - 2.0; k <= nearest + 1.0; k += 1.0) {
 		float side = mod(k, 2.0) > 0.5 ? 1.0 : -1.0;
-		vec2 off = hit - vec2(side * 8.5, 10.0 + 24.0 * k);
-		sum += vec3(1.0, 0.66, 0.36) * 2.6 * exp(-off.x * off.x / 0.5 - off.y * off.y / (1.5 + reach * 0.35));
+		vec3 lamp = vec3(side * 8.5 - across, 10.0 + 24.0 * k - along, 9.25);
+		vec3 to_lamp = normalize(lamp);
+		vec2 flat_dir = normalize(to_lamp.xy + vec2(0.0, 1e-5));
+		float turn = heading.x * flat_dir.y - heading.y * flat_dir.x + ripple.x * mix(0.09, 0.01, puddle);
+		float tilt = ray.z - to_lamp.z + ripple.y * mix(0.42, 0.04, puddle);
+		float facing = step(0.0, dot(heading, flat_dir));
+		float fade = 1.0 / (1.0 + dot(lamp, lamp) / 3000.0);
+		sum += vec3(1.0, 0.66, 0.36) * 3.0 * fade * facing * exp(-turn * turn / spread_side - tilt * tilt / spread_up);
 	}
 	if (abs(view.x) > 0.001) {
 		float wall = view.x < 0.0 ? 9.75 : -9.75;
@@ -39,7 +51,7 @@ vec3 mirrored(float across, float along, vec3 view) {
 			float k = floor((where - 8.0) / 17.0 + 0.5);
 			float off = where - (8.0 + 17.0 * k);
 			vec3 tone = 0.55 + 0.45 * cos(6.2831 * (fract(k * 0.37 + wall * 0.05) + vec3(0.0, 0.33, 0.67)));
-			sum += tone * 0.8 * exp(-off * off / 2.5 - (height - 0.5) * (height - 0.5) / 0.12);
+			sum += tone * 0.8 * exp(-off * off / 2.5 - (height - 0.5) * (height - 0.5) / mix(1.4, 0.12, puddle));
 		}
 	}
 	return sum;
@@ -86,10 +98,13 @@ void fragment() {
 	vec3 to_eye = normalize(CAMERA_POSITION_WORLD - world);
 	vec2 ahead = normalize(COLOR.rg * 2.0 - 1.0);
 	vec2 right = vec2(-ahead.y, ahead.x);
-	vec2 ripple = texture(normal_map, p / 3.6).rg - 0.5;
+	vec2 ripple = texture(normal_map, p / 3.6).rg - 0.5 + (texture(normal_map, p / 1.1).rg - 0.5) * 0.6;
 	vec3 local = vec3(dot(to_eye.xz, right), dot(to_eye.xz, ahead), to_eye.y);
-	local.xy += ripple * mix(0.22, 0.03, puddle);
-	// mirror images only where water stands, broken up by the grain of the asphalt
-	float wet = (0.04 + 1.3 * puddle * puddle) * (0.25 + 0.75 * grazing) * wetness * (0.6 + 0.8 * mid.r);
-	EMISSION = colour * light + light * grazing * mix(0.05, 0.18, puddle) + mirrored(across, along, local) * wet;
+	local.xy += ripple * mix(0.08, 0.02, puddle);
+	// the whole wet film glitters a little, standing water mirrors clearly
+	float wet = (0.16 + 0.95 * puddle) * (0.45 + 0.55 * grazing) * wetness * (0.45 + 1.1 * mid.r);
+	// patches of rough and smooth asphalt tear the streaks apart
+	float patchy = texture(noise_map, p / 5.3).g * texture(noise_map, p.yx / 1.4).b;
+	wet *= mix(smoothstep(0.12, 0.42, patchy) * 1.25 + 0.12, 1.0, puddle);
+	EMISSION = colour * light + light * grazing * mix(0.05, 0.18, puddle) + mirrored(across, along, local, puddle, ripple) * wet;
 }
