@@ -87,7 +87,7 @@ static func _mountains(tex: Callable, make: Callable, lit: Callable) -> Dictiona
 				{"roughness": 0.6, "tint": Color(1.7, 1.7, 1.7)})
 		result["flag"] = lit.call("concrete_albedo.jpg", "", {"roughness": 0.9, "foliage": 1.0,
 				"tint": Color(1.8, 1.8, 1.8)})
-		result["crowd"] = lit.call("crowd.png", "", {"roughness": 1.0, "cutout": 0.5})
+		result["crowd"] = lit.call("crowd.png", "", {"roughness": 1.0, "cutout": 0.5, "tint": Color(0.82, 0.82, 0.84)})
 		result["meadow"] = lit.call("meadow.png", "", {"roughness": 1.0, "cutout": 0.4, "foliage": 1.0,
 				"tint": Color(0.8, 1.05, 0.5)})
 		(result["road"] as ShaderMaterial).set_shader_parameter("braking", Vector2(188.0, 262.0))

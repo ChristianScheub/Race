@@ -41,6 +41,16 @@ def stand(t, key, s, side):
     m.face([v + [0, 0.1, 0] for v in q][::-1], "steel", colour=(0.82, 0.84, 0.88))
     t.board(m, 1 + key % 6, at(-1.12, 6.25, side * 8), at(-1.12, 6.25, -side * 8), 0.62)
     m.box("concrete", at(7.3, 2.0, 0), (0.22, 4.8, 26), yaw=yaw)
+    for z in np.arange(-12.8, 13.0, 0.8):   # ribs of the sheet cladding at the back
+        m.box("steel", at(7.45, 2.1, z), (0.08, 4.4, 0.12), yaw=yaw, colour=(0.3, 0.34, 0.4))
+    for end in (-13.06, 13.06):
+        # both ends closed by cladding that follows the steps
+        for row in range(8):
+            h = 0.55 + row * 0.42
+            x = row * 0.85
+            tone = (0.5, 0.6, 0.78) if row % 2 else (0.6, 0.72, 0.92)
+            m.face([at(x - 0.43, -0.5, end), at(x + 0.43, -0.5, end), at(x + 0.43, h, end), at(x - 0.43, h, end)], "steel", colour=tone)
+            m.tube("steel", at(x - 0.43, h + 0.06, end), at(x + 0.43, h + 0.06, end), 0.04, sides=6, colour=(0.7, 0.72, 0.75))
     for z in np.arange(-13.0, 13.1, 2.0):
         m.tube("steel", at(-0.75, -0.3, z), at(-0.75, 1.1, z), 0.03, sides=6, colour=steel)
     for h in (0.6, 1.1):
@@ -78,7 +88,17 @@ def banners(t):
             b = t.at(s + 6.0, side * (WALL - 0.16), 0.08)
             if side > 0:
                 a, b = b, a
-            t.board(t.chunk("Signs", a), row if row != last else 1 + row % 6, a, b, 0.78)
+            m = t.chunk("Signs", a)
+            t.board(m, row if row != last else 1 + row % 6, a, b, 0.78)
+            # a real panel: frame, back and two posts
+            out = t.frame(s + 3.0)[2] * side * 0.05
+            up = np.array([0, 0.78, 0])
+            m.face([b + out, a + out, a + out + up, b + out + up], "steel", colour=(0.35, 0.36, 0.38))
+            for v0, v1 in ((a + up, b + up), (a, b)):
+                m.tube("steel", v0 + out * 0.5, v1 + out * 0.5, 0.028, sides=6, colour=(0.55, 0.56, 0.58))
+            for f in (0.12, 0.88):
+                foot = a + (b - a) * f + out * 1.6
+                m.tube("steel", foot - [0, 0.5, 0], foot + up, 0.035, sides=6, colour=(0.5, 0.5, 0.52))
             last = row
 
 

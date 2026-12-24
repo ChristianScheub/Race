@@ -92,7 +92,9 @@ void fragment() {
 	float centre = line_at(across, 0.0, 0.08) * step(fract(along / 9.0), 0.42);
 	float paint = max(edge_paint, centre);
 	// paint wears off in the wheel tracks and flakes everywhere
-	paint *= smoothstep(0.36, 0.56, texture(noise_map, p / 1.9).b + 0.06) * (1.0 - 0.5 * clamp(rubber, 0.0, 1.0));
+	float worn = smoothstep(0.36, 0.56, texture(noise_map, p / 1.9).b + 0.06) * (1.0 - 0.5 * clamp(rubber, 0.0, 1.0));
+	// the centre line of a dry road is freshly painted: no ragged bites out of it
+	paint *= mix(worn, mix(1.0, worn, 0.2), step(0.01, centre) * (1.0 - wetness));
 	vec3 colour = base * 0.8 * (1.0 - 0.4 * clamp(rubber, 0.0, 1.0)) * mix(0.88, 1.1, mid.b);
 	colour = mix(colour, mix(vec3(0.5, 0.51, 0.48), centre_paint * 0.7, step(0.01, centre)), paint * 0.8);
 	if (braking.y > 0.0 && along > braking.x - 8.0 && along < braking.y + 30.0) {

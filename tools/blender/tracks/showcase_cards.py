@@ -54,62 +54,120 @@ def _material(colour, roughness=0.8):
     return mat
 
 
-def crowd(out, seed):
-    """Seated and standing people in jackets, seen from the front: 8 m of one row."""
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    rng = random.Random(seed)
-    jackets = [_material(c) for c in ((0.45, 0.02, 0.02), (0.02, 0.07, 0.28), (0.55, 0.55, 0.52), (0.02, 0.02, 0.025),
-                                      (0.65, 0.35, 0.02), (0.02, 0.18, 0.07), (0.12, 0.12, 0.14), (0.25, 0.4, 0.55))]
-    skins = [_material(c, 0.6) for c in ((0.55, 0.3, 0.2), (0.4, 0.2, 0.12), (0.2, 0.09, 0.05), (0.65, 0.4, 0.28))]
-    hairs = [_material(c, 0.5) for c in ((0.015, 0.01, 0.008), (0.09, 0.045, 0.02), (0.35, 0.22, 0.08), (0.2, 0.2, 0.2))]
-    legs = [_material(c) for c in ((0.02, 0.03, 0.06), (0.04, 0.04, 0.045), (0.12, 0.09, 0.05))]
+JACKETS = ((0.09, 0.012, 0.012), (0.012, 0.024, 0.06), (0.17, 0.16, 0.145), (0.012, 0.012, 0.014),
+           (0.16, 0.09, 0.02), (0.025, 0.055, 0.035), (0.06, 0.06, 0.065), (0.07, 0.11, 0.16), (0.3, 0.3, 0.29),
+           (0.1, 0.065, 0.035))
+
+
+def person(rng, mats, x, depth, standing):
+    """One continuous body (skin modifier over a stick figure) with head, hair and clothes."""
+    size = rng.uniform(0.86, 1.08)
+    seat = 0.45 if not standing else 0.86
+    lean = rng.uniform(-0.05, 0.05)
+    turn = rng.uniform(-0.5, 0.5)
+    pose = rng.choice(("lap", "lap", "lap", "crossed", "phone", "wave", "chin"))
+    points = [(0, 0, seat), (lean * 0.5, 0, seat + 0.26), (lean, 0, seat + 0.5), (lean, 0, seat + 0.6)]
+    radii = [(0.15, 0.11), (0.155, 0.11), (0.19, 0.115), (0.055, 0.055)]
+    edges = [(0, 1), (1, 2), (2, 3)]
+
+    def chain(start, parts):
+        previous = start
+        for pos, r in parts:
+            points.append(pos)
+            radii.append((r, r))
+            edges.append((previous, len(points) - 1))
+            previous = len(points) - 1
+
+    for side in (-1, 1):
+        if standing:
+            chain(0, [((side * 0.1, 0, seat - 0.06), 0.09), ((side * 0.11, 0, 0.45), 0.065), ((side * 0.12, 0, 0.05), 0.05)])
+        else:
+            chain(0, [((side * 0.11, -0.04, seat - 0.02), 0.09), ((side * 0.13, -0.38, seat), 0.07),
+                      ((side * 0.13, -0.4, 0.05), 0.05)])
+        shoulder = (lean + side * 0.22, 0, seat + 0.47)
+        if pose == "crossed":
+            elbow, hand = (side * 0.24, -0.06, seat + 0.22), (-side * 0.08, -0.17, seat + 0.27)
+        elif pose == "wave" and side > 0:
+            elbow, hand = (0.4, -0.04, seat + 0.58), (0.43, -0.05, seat + 0.86)
+        elif pose == "phone":
+            elbow, hand = (side * 0.24, -0.12, seat + 0.25), (side * 0.04, -0.3, seat + 0.45)
+        elif pose == "chin" and side > 0:
+            elbow, hand = (0.14, -0.2, seat + 0.2), (0.04, -0.14, seat + 0.55)
+        else:
+            elbow, hand = (side * 0.27, -0.05, seat + 0.2), (side * 0.1, -0.24, seat + 0.09)
+        chain(2, [(shoulder, 0.075), (elbow, 0.052), (hand, 0.034)])
+
+    me = bpy.data.meshes.new("body")
+    me.from_pydata(points, edges, [])
+    ob = bpy.data.objects.new("body", me)
+    bpy.context.scene.collection.objects.link(ob)
+    bpy.context.view_layer.objects.active = ob
+    ob.modifiers.new("skin", "SKIN")
+    for vertex, (rx, ry) in zip(me.skin_vertices[0].data, radii):
+        vertex.radius = (rx, ry)
+    me.skin_vertices[0].data[0].use_root = True
+    ob.modifiers.new("smooth", "SUBSURF").render_levels = 2
+    ob.modifiers["smooth"].levels = 2
+    jacket, trousers, skin = rng.choice(mats["jackets"]), rng.choice(mats["legs"]), rng.choice(mats["skins"])
+    bpy.context.view_layer.update()
+    shape = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    ob.modifiers.clear()
+    ob.data = shape
+    for material in (jacket, trousers, skin):
+        shape.materials.append(material)
+    hands = [mathutils.Vector(points[i]) for i in range(len(points)) if radii[i][0] == 0.034]
+    for face in shape.polygons:
+        centre = face.center
+        if any((centre - h).length < 0.055 for h in hands):
+            face.material_index = 2
+        elif centre.z < seat + 0.04 or centre.y < -0.3 and centre.z < seat + 0.12 and pose != "phone":
+            face.material_index = 1
+        elif centre.z > seat + 0.57:
+            face.material_index = 2
+        else:
+            face.material_index = 0
+        face.use_smooth = True
+    parts = [ob]
 
     def ball(mat, pos, scale):
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12, location=pos)
-        ob = bpy.context.object
-        ob.scale = scale
-        ob.data.materials.append(mat)
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=14, location=pos)
+        part = bpy.context.object
+        part.scale = scale
+        part.data.materials.append(mat)
         bpy.ops.object.shade_smooth()
+        parts.append(part)
 
-    def limb(mat, a, b, radius):
-        a, b = mathutils.Vector(a), mathutils.Vector(b)
-        bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=radius, depth=(b - a).length, location=(a + b) / 2)
-        ob = bpy.context.object
-        ob.rotation_euler = (b - a).to_track_quat("Z", "Y").to_euler()
-        ob.data.materials.append(mat)
-        bpy.ops.object.shade_smooth()
-        ball(mat, a, (radius,) * 3)
-        ball(mat, b, (radius,) * 3)
+    head = (lean, -0.02, seat + 0.73)
+    ball(skin, head, (0.088, 0.098, 0.118))
+    ball(skin, (head[0], head[1] - 0.095, head[2] - 0.01), (0.018, 0.022, 0.028))
+    hair = rng.choice(mats["hairs"])
+    ball(hair, (head[0], head[1] + 0.024, head[2] + 0.032), (0.1, 0.103, 0.104))
+    if rng.random() < 0.35:   # long hair
+        ball(hair, (head[0], head[1] + 0.05, head[2] - 0.07), (0.11, 0.07, 0.14))
+    if rng.random() < 0.3:   # a cap or knitted hat
+        cap = rng.choice(mats["jackets"])
+        ball(cap, (head[0], head[1] + 0.005, head[2] + 0.075), (0.102, 0.108, 0.062))
+        ball(cap, (head[0], head[1] - 0.1, head[2] + 0.06), (0.06, 0.065, 0.014))
+    place = (mathutils.Matrix.Translation((x, depth, 0)) @ mathutils.Matrix.Rotation(turn, 4, "Z")
+             @ mathutils.Matrix.Scale(size, 4))
+    bpy.context.view_layer.update()
+    for part in parts:
+        part.matrix_world = place @ part.matrix_world
 
-    x = -3.85
-    while x < 3.85:
-        jacket, skin, hair = rng.choice(jackets), rng.choice(skins), rng.choice(hairs)
-        up = rng.uniform(-0.04, 0.05) + (0.22 if rng.random() < 0.18 else 0.0)   # some stand
-        lean = rng.uniform(-0.05, 0.05)
-        depth = rng.uniform(-0.25, 0.25)
-        limb(rng.choice(legs), (x - 0.1, 0, 0.05), (x - 0.1, -0.05, 0.42 + up), 0.075)
-        limb(rng.choice(legs), (x + 0.1, 0, 0.05), (x + 0.1, -0.05, 0.42 + up), 0.075)
-        ball(jacket, (x, 0, 0.72 + up), (0.2, 0.13, 0.33))
-        ball(jacket, (x + lean, 0, 0.9 + up), (0.23, 0.13, 0.13))
-        ball(skin, (x + lean, -0.02, 1.17 + up), (0.105, 0.11, 0.13))
-        ball(hair, (x + lean, 0.02, 1.215 + up), (0.118, 0.12, 0.11))
-        if rng.random() < 0.4:   # a cap in a team colour
-            cap = rng.choice(jackets)
-            ball(cap, (x + lean, -0.02, 1.26 + up), (0.12, 0.125, 0.065))
-            ball(cap, (x + lean, -0.12, 1.245 + up), (0.07, 0.08, 0.018))
-        cheer = rng.random()
-        for side in (-1, 1):
-            shoulder = (x + lean + side * 0.21, 0, 0.92 + up)
-            if cheer < 0.14:
-                elbow = (shoulder[0] + side * 0.14, -0.05, 1.1 + up)
-                hand = (elbow[0] + side * 0.03, -0.05, 1.38 + up)
-            else:
-                elbow = (shoulder[0] + side * 0.05, -0.06, 0.66 + up)
-                hand = (x + side * 0.09, -0.2, 0.55 + up)
-            limb(jacket, shoulder, elbow, 0.055)
-            limb(jacket, elbow, hand, 0.047)
-            ball(skin, hand, (0.04, 0.04, 0.05))
-        x += rng.uniform(0.34, 0.5)
+
+def crowd(out, seed):
+    """Spectators of 8 m of one row, with a few empty seats."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    rng = random.Random(seed)
+    mats = {"jackets": [_material(c) for c in JACKETS],
+            "skins": [_material(c, 0.55) for c in ((0.42, 0.24, 0.17), (0.3, 0.16, 0.1), (0.14, 0.07, 0.045), (0.5, 0.31, 0.23))],
+            "hairs": [_material(c, 0.45) for c in ((0.012, 0.009, 0.007), (0.06, 0.03, 0.015), (0.22, 0.14, 0.06), (0.15, 0.15, 0.15))],
+            "legs": [_material(c) for c in ((0.015, 0.022, 0.045), (0.025, 0.025, 0.028), (0.08, 0.065, 0.04), (0.05, 0.08, 0.13))]}
+    x = -3.75
+    while x < 3.75:
+        if rng.random() > 0.14:
+            person(rng, mats, x, rng.uniform(-0.2, 0.25), rng.random() < 0.13)
+        x += rng.uniform(0.47, 0.66)
     _studio(2048, 448, 8.0, 1.75, out)
 
 

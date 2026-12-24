@@ -28,5 +28,5 @@ if __name__ == "__main__":
             subprocess.run([sys.executable, os.path.join(HERE, "showcase_cards.py"), work, tex], check=True)
         builder(work).build()
         if track_id == "alpine_pass":
-            subprocess.run([sys.executable, os.path.join(HERE, "panorama.py"), work, tex], check=True)
+            subprocess.run([sys.executable, os.path.join(HERE, "backdrop.py"), work, os.path.dirname(tex)], check=True)
         environment.write(track_id)

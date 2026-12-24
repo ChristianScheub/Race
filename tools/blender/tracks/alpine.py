@@ -153,7 +153,7 @@ class Alpine(Harbor):
                 part = ~near[i:i + block, j:j + block]
                 self.grid_object(f"Terrain_{i}_{j}", gx[i:i + block + 1, j:j + block + 1],
                                  gz[i:i + block + 1, j:j + block + 1], h[i:i + block + 1, j:j + block + 1], part)
-        # the foothills around; the high ranges behind them are a rendered panorama (panorama.py)
+        # the foothills around; the high ranges behind them come from the sky photo (backdrop.py)
         far_lo, far_hi = lo - 1100, hi + 1100
         xs2, zs2 = np.arange(far_lo[0], far_hi[0], 24.0), np.arange(far_lo[1], far_hi[1], 24.0)
         fx, fz = np.meshgrid(xs2, zs2)
@@ -165,7 +165,7 @@ class Alpine(Harbor):
         spurs = 1 - np.abs(self.mid(fx * 0.55, fz * 0.55, 4) * 2 - 1)
         gullies = 1 - np.abs(self.mid(fx * 1.9 + 500, fz * 1.9, 3) * 2 - 1)
         rise = smooth(out / 650)
-        fh = base + 12 + rise * (110 * ridge ** 2 + 55 * spurs ** 2 * ridge + 18 * gullies) + (self.mid(fx, fz) - 0.5) * 24
+        fh = base + 4 + rise * (38 * ridge ** 2 + 18 * spurs ** 2 * ridge + 6 * gullies) + (self.mid(fx, fz) - 0.5) * 9
         fh -= smooth((fx - 300) / 250) * smooth(1 - out / 900) * 120
         # meet the near terrain at its border
         ix = np.clip(((fx - xs[0]) / 7.0).astype(int), 0, len(xs) - 1)
@@ -278,13 +278,13 @@ class Alpine(Harbor):
         box = (p[:, 0].min() - 170, p[:, 0].max() + 170, p[:, 2].min() - 150, p[:, 2].max() + 120)
         wood = value_noise(41, 150.0)
         placed = 0
-        for x, z in self.scatter(16000, box, WALL + 5.0, 170):
+        for x, z in self.scatter(24000, box, WALL + 5.0, 170):
             y = self.height(x, z)
-            if wood(x, z) < 0.5 or y > 170 or any((x - a) ** 2 + (z - b) ** 2 < r * r for a, b, r in self.taken):
+            if wood(x, z) < 0.45 or y > 170 or any((x - a) ** 2 + (z - b) ** 2 < r * r for a, b, r in self.taken):
                 continue
             self.scaled(("TreeA", "TreeB")[placed % 2], (x, y - 0.5, z), self.rng.uniform(0, 6.3), self.rng.uniform(8, 17))
             placed += 1
-            if placed >= 4200:
+            if placed >= 6200:
                 break
         for x, z in self.scatter(1500, box, WALL + 2.0, 30):
             self.scaled("Shrub", (x, self.height(x, z) - 0.15, z), self.rng.uniform(0, 6.3), self.rng.uniform(0.7, 2.2))

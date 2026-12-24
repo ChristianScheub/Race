@@ -44,7 +44,7 @@ script = ExtResource("1")
 environment = SubResource("environment")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.82743, 0.41718, -0.37594, -0.00000, 0.66943, 0.74287, 0.56157, -0.61467, 0.55391, 0, 60, 0)
+transform = Transform3D(0.58785, 0.54273, -0.59990, -0.00000, 0.74156, 0.67089, 0.80897, -0.39438, 0.43593, 0, 60, 0)
 light_color = Color(1, 0.94, 0.84, 1)
 light_energy = 1.7
 directional_shadow_mode = 1

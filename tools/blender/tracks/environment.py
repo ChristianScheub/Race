@@ -44,7 +44,7 @@ DAY = {"energy_multiplier = 0.17": "energy_multiplier = 0.9",
        "directional_shadow_max_distance = 80.0": "directional_shadow_max_distance = 110.0",
        # where the sun stands in the sky picture
        "Transform3D(0.79828, 0.38379, -0.46416, -0.00000, 0.77068, 0.63723, 0.60228, -0.50869, 0.61522, 0, 60, 0)":
-       "Transform3D(0.82743, 0.41718, -0.37594, -0.00000, 0.66943, 0.74287, 0.56157, -0.61467, 0.55391, 0, 60, 0)"}
+       "Transform3D(0.58785, 0.54273, -0.59990, -0.00000, 0.74156, 0.67089, 0.80897, -0.39438, 0.43593, 0, 60, 0)"}
 
 
 def mountains(tscn, track_id):

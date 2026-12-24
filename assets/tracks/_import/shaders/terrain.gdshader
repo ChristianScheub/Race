@@ -58,19 +58,30 @@ void fragment() {
 	grass = mix(grass, rock * vec3(1.05, 0.9, 0.7), bare * 0.6);
 	grass *= 0.8 + 0.45 * texture(noise_map, world.xz / 17.0).r;
 	float steep = smoothstep(0.09, 0.26, 1.0 - n.y + (detail - 0.5) * 0.2);
+	float meadow_land = (1.0 - desert) * (1.0 - all_rock);
+	// rock steps out of the slopes in broken bands that follow the contour
+	float band = smoothstep(0.6, 0.72, texture(noise_map, vec2((world.y + warp.x * 2.0) / 37.0, (world.x + world.z) / 260.0)).g
+			+ (detail - 0.5) * 0.35);
+	steep = max(steep, band * smoothstep(0.03, 0.14, 1.0 - n.y) * meadow_land * 0.9);
+	// patches of low shrubs and young trees darken the meadow away from the road
+	float scrub = smoothstep(0.5, 0.6, texture(noise_map, world.xz / 29.0).g * 0.6 + texture(noise_map, world.xz / 8.0).r * 0.4)
+			* smoothstep(25.0, 70.0, distance(CAMERA_POSITION_WORLD, world)) * meadow_land;
+	grass = mix(grass, grass * vec3(0.42, 0.55, 0.36), scrub);
 	float snow = smoothstep(-12.0, 25.0, world.y - snow_line + (variation.b - 0.5) * 90.0) * smoothstep(0.45, 0.2, 1.0 - n.y);
 	steep = max(steep, all_rock);
 	snow *= 1.0 - all_rock;
 	vec3 colour = mix(grass * 1.3, rock * 1.15, steep);
 	colour = mix(colour, texture(snow_map, world.xz / 11.0).rgb, snow);
 	// thin blue haze with distance
-	colour = mix(colour, vec3(0.2, 0.27, 0.38), smoothstep(350.0, 1700.0, length(CAMERA_POSITION_WORLD - world)) * 0.55 * (1.0 - all_rock));
+	colour = mix(colour, vec3(0.2, 0.27, 0.38), smoothstep(350.0, 1700.0, length(CAMERA_POSITION_WORLD - world)) * mix(0.25, 0.55, desert) * (1.0 - all_rock));
 	// desert floor: gravel fields, pale sand drifts and wind ripples
 	float stony = smoothstep(0.52, 0.66, texture(noise_map, world.xz / 23.0).r) * desert * (1.0 - steep) * (1.0 - all_rock);
 	colour = mix(colour, texture(rock_map, world.xz / 2.7).rgb * vec3(0.95, 0.72, 0.55), stony * 0.75);
 	float drift = smoothstep(0.5, 0.68, texture(noise_map, world.zx / 71.0).g) * desert * (1.0 - steep) * (1.0 - all_rock);
 	colour = mix(colour, colour * vec3(1.35, 1.28, 1.12), drift);
 	ALBEDO = colour;
+	// sheer faces turned from the sun still catch light from the valley around them
+	EMISSION = colour * 0.2 * all_rock;
 	ROUGHNESS = mix(0.95, 0.6, snow);
 	// relief from the photo normal maps, applied in world space (cliffs carry no UVs)
 	vec3 bx = texture(rock_normal, wp.zy / 9.0).rgb * 2.0 - 1.0;
