@@ -40,12 +40,24 @@ func _build() -> void:
 			MenuGraphics.resolve(self, str(Profile.setting("quality"))))
 	_choice("camera_shake", "Kamerawackeln", [true, false], ["An", "Aus"])
 	_choice("motion_blur", "Bewegungsunschärfe", [true, false], ["An", "Aus"])
+	_fps_switch()
 	_heading("TON")
 	_slider("volume_engine", "Motor", 0.0, 1.0)
 	_slider("volume_effects", "Effekte", 0.0, 1.0)
 	_slider("volume_music", "Musik", 0.0, 1.0)
 	_heading("SONSTIGES")
 	_choice("vibration", "Vibration", [true, false], ["An", "Aus"])
+
+
+## The frame counter belongs to the Graphics service, which also stores it.
+func _fps_switch() -> void:
+	var service: Node = get_node_or_null("/root/Graphics")
+	if service == null or not service.has_method("set_show_fps"):
+		return
+	var chips: HBoxContainer = Ui.chips([true, false], ["An", "Aus"], bool(service.get("show_fps")),
+			func(value: Variant) -> void: service.call("set_show_fps", value), 176.0)
+	chips.name = "show_fps"
+	_row("FPS-Anzeige").add_child(chips)
 
 
 func _heading(text: String) -> void:
