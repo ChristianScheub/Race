@@ -27,6 +27,7 @@ var _mirror_view := SubViewport.new()
 var _mirror_camera := Camera3D.new()
 var _floor_material := ShaderMaterial.new()
 var _car_id: String = ""
+var _look: Dictionary = {}
 var _framing_now: float = 0.0
 var _idle: float = 0.0
 
@@ -149,10 +150,11 @@ func _build_reflection() -> void:
 
 
 ## Puts a car on the turntable.
-func show_car(car: Dictionary, color: Color) -> void:
-	if car["id"] == _car_id:
+func show_car(car: Dictionary, color: Color, look: Dictionary = {}) -> void:
+	if car["id"] == _car_id and look == _look:
 		paint(color)
 		return
+	_look = look.duplicate()
 	_car_id = car["id"]
 	for child: Node in _turntable.get_children():
 		if child != _shadow:
@@ -161,17 +163,33 @@ func show_car(car: Dictionary, color: Color) -> void:
 	var model: Node3D = CarVisual.build(car, color)
 	model.name = "Car"
 	_turntable.add_child(model)
+	CarLook.apply(model, look, color)
+	_calm_lights(model)
 
 
+## Lamps made for night racing burn out in the studio.
+func _calm_lights(model: Node3D) -> void:
+	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
+		var instance := node as MeshInstance3D
+		for surface in instance.mesh.get_surface_count():
+			var material := instance.get_active_material(surface) as BaseMaterial3D
+			if material != null and material.emission_enabled:
+				var copy := material.duplicate() as BaseMaterial3D
+				copy.emission_energy_multiplier *= 0.12
+				instance.set_surface_override_material(surface, copy)
+
+
+## Repaints the car on the turntable.
 func paint(color: Color) -> void:
 	for child: Node in _turntable.get_children():
 		if child.name == "Car":
 			if ResourceLoader.exists(str(Catalog.car(_car_id)["model"])):
 				CarVisual.paint(child as Node3D, color)
+				CarLook.apply(child as Node3D, _look, color)
 			else:
 				var id: String = _car_id
 				_car_id = ""
-				show_car(Catalog.car(id), color)
+				show_car(Catalog.car(id), color, _look)
 				return
 
 

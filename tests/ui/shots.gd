@@ -44,9 +44,15 @@ func _run() -> void:
 	await _screen("garage", "garage")
 	_press("engine")
 	await _shot("garage_upgrade_preview")
+	_press("Chip_sliders")
+	await _shot("garage_sliders")
+	_press("Chip_looks")
+	await _shot("garage_looks")
+	_press("glow")
 	_press("paint")
-	_press("Chip_paint")
-	await _shot("garage_paint")
+	_press("paint")
+	await _shot("garage_looks_applied")
+	_press("Chip_parts")
 	_press("next")
 	await _shot("garage_locked_car")
 	profile.selected_car = "axon"
@@ -94,7 +100,9 @@ func _screen(screen: String, shot_name: String) -> void:
 
 
 func _press(name: String) -> void:
-	var found: Array[Node] = _app.screen.find_children(name + "*", "Button", true, false)
+	var found: Array[Node] = _app.screen.find_children(name, "Button", true, false)
+	if found.is_empty():
+		found = _app.screen.find_children(name + "*", "Button", true, false)
 	if found.is_empty():
 		printerr("no button " + name)
 		return

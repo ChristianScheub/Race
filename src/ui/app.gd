@@ -57,7 +57,7 @@ func _open_showroom() -> void:
 	showroom = SHOWROOM.new()
 	add_child(showroom)
 	var car: Dictionary = Catalog.car(Profile.selected_car)
-	showroom.show_car(car, Profile.color_of(car))
+	showroom.show_car(car, Profile.color_of(car), Profile.look_of(car["id"]))
 	MenuGraphics.apply(showroom, str(Profile.setting("quality")))
 
 
@@ -99,7 +99,7 @@ func _show(name: String, params: Dictionary) -> void:
 		showroom.lift = 0.14 if name == "dialog" else 0.0
 		if name != "dialog":
 			var car: Dictionary = Catalog.car(Profile.selected_car)
-			showroom.show_car(car, Profile.color_of(car))
+			showroom.show_car(car, Profile.color_of(car), Profile.look_of(car["id"]))
 
 
 func _close_screen() -> void:
