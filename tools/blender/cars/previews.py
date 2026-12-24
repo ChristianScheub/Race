@@ -29,7 +29,7 @@ def save_png(img, path):
 def make(car_id, out, tmp):
     """Contact sheet: front 3/4, rear 3/4, side, rear, wheel, front."""
     out.mkdir(parents=True, exist_ok=True)
-    cam = render.setup(sources.fetch("quarry_01_1k.hdr"), samples=48)
+    cam = render.setup(sources.fetch("quarry_01_2k.hdr"), samples=48)
     cells = {}
     for name in ("front34", "rear34", "side", "rear", "wheel", "front"):
         render.shoot(cam, name, tmp / (name + ".png"), 960, 540)

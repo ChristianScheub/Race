@@ -15,10 +15,8 @@ Alle fremden Assets mit Quelle, Autor und Lizenz. CC-BY-Einträge müssen auch i
 
 ## HDRIs (nur für Vorschaubilder, nicht im Repo)
 
-Von [Poly Haven](https://polyhaven.com) (CC0), geladen aus der Kopie im
-[three.js-Repository](https://github.com/mrdoob/three.js/tree/dev/examples/textures/equirectangular):
-`quarry_01_1k.hdr`, `venice_sunset_1k.hdr`, `pedestrian_overpass_1k.hdr`.
-Die genauen Autoren je HDRI stehen auf Poly Haven; CC0 verlangt keine Nennung.
+`quarry_01` (2k) von [Poly Haven](https://polyhaven.com/a/quarry_01), Lizenz CC0.
+Die Godot-Testbilder verwendeten zusätzlich `venice_sunset` (CC0, Poly Haven).
 
 ## Schrift in erzeugten Texturen
 
