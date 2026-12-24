@@ -62,6 +62,19 @@ func test_quick_race_card_shows_the_selected_car() -> void:
 	assert_true(quick.picture.resource_path.ends_with("hero_quick_lumo.jpg"))
 
 
+func test_no_text_tiles_in_the_race_menus() -> void:
+	for screen_name: String in ["career", "campaign", "quick_race"]:
+		_app.go(screen_name)
+		await wait_frames(2)
+		var cards: Array[Node] = _app.screen.find_children("*", "Button", true, false).filter(
+				func(node: Node) -> bool: return node is PictureCard)
+		assert_true(cards.size() >= 3, screen_name)
+		for card: PictureCard in cards:
+			assert_true(card.picture != null, "%s: %s has no picture" % [screen_name, card.title])
+		_app.back()
+		await wait_frames(2)
+
+
 ## The emulator start test taps fixed points of a 2400x1080 screen.
 func test_quick_race_stays_where_the_start_test_taps() -> void:
 	var quick: Control = _app.screen.find_child("quick_race", true, false)
