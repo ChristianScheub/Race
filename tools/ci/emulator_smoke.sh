@@ -9,49 +9,60 @@ image="system-images;android-34;google_apis;x86_64"
 mkdir -p "$out"
 
 sdk_tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+echo "downloading the system image"
 yes | "$sdk_tools/sdkmanager" --licenses >/dev/null || true
 "$sdk_tools/sdkmanager" "platform-tools" "emulator" "$image" >/dev/null
 echo no | "$sdk_tools/avdmanager" create avd --force -n smoke -k "$image" -d pixel_6
 
-adb="$ANDROID_HOME/platform-tools/adb"
+step() { echo "[$(date -u +%H:%M:%S)] $*"; }
+# Every adb call gets a time limit, so a stuck device cannot hang the job.
+adb_bin="$ANDROID_HOME/platform-tools/adb"
+adb() { timeout "${ADB_TIMEOUT:-30}" "$adb_bin" "$@"; }
 "$ANDROID_HOME/emulator/emulator" -avd smoke -no-window -no-audio -no-boot-anim \
 	-no-snapshot -camera-back none -camera-front none -gpu swiftshader_indirect \
 	-memory 3072 >"$out/emulator.log" 2>&1 &
 emulator_pid=$!
 finish() {
-	"$adb" logcat -d >"$out/logcat.txt" 2>/dev/null || true
-	"$adb" emu kill >/dev/null 2>&1 || true
-	kill "$emulator_pid" 2>/dev/null || true
+	adb logcat -d >"$out/logcat.txt" 2>/dev/null || true
+	adb emu kill >/dev/null 2>&1 || true
+	sleep 5
+	kill -9 "$emulator_pid" 2>/dev/null || true
+	adb kill-server >/dev/null 2>&1 || true
+	tail -40 "$out/emulator.log" || true
 }
 trap finish EXIT
 
-timeout 180 "$adb" wait-for-device
+step "waiting for the emulator"
+ADB_TIMEOUT=180 adb wait-for-device
+step "waiting for boot"
 booted=""
 for _ in $(seq 120); do
-	booted="$("$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+	booted="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
 	[ "$booted" = "1" ] && break
 	sleep 3
 done
 [ "$booted" = "1" ] || { echo "::error::emulator did not boot"; exit 1; }
 # Keep system dialogs about immersive mode out of the screenshot.
-"$adb" shell settings put secure immersive_mode_confirmations confirmed
-"$adb" install "$apk"
-"$adb" logcat -c
-"$adb" shell monkey -p "$package" -c android.intent.category.LAUNCHER 1
+adb shell settings put secure immersive_mode_confirmations confirmed
+step "installing"
+ADB_TIMEOUT=240 adb install "$apk"
+adb logcat -c
+step "starting the app"
+adb shell monkey -p "$package" -c android.intent.category.LAUNCHER 1
 
 started=""
 for _ in $(seq 60); do
-	if "$adb" logcat -d -s godot | grep -q "RACE_BOOT_OK"; then
+	if adb logcat -d -s godot | grep -q "RACE_BOOT_OK"; then
 		started=1
 		break
 	fi
 	sleep 3
 done
 sleep 15
-"$adb" exec-out screencap -p >"$out/emulator.png"
-"$adb" logcat -d -s godot | tee "$out/godot.log"
+adb exec-out screencap -p >"$out/emulator.png"
+adb logcat -d -s godot | tee "$out/godot.log"
 [ -n "$started" ] || { echo "::error::start scene did not report RACE_BOOT_OK"; exit 1; }
-"$adb" shell pidof "$package" >/dev/null || { echo "::error::app is no longer running"; exit 1; }
+adb shell pidof "$package" >/dev/null || { echo "::error::app is no longer running"; exit 1; }
 if grep -E "SCRIPT ERROR|FATAL EXCEPTION" "$out/godot.log"; then
 	echo "::error::errors in the app log"
 	exit 1

@@ -117,6 +117,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Start the app
+        timeout-minutes: 18
         run: tools/ci/emulator_smoke.sh build/race-emulator.apk build/emulator
       - uses: actions/upload-artifact@v7
         if: always()
@@ -126,7 +127,8 @@ jobs:
 
   ios:
     name: iOS IPA (unsigned)
-    runs-on: macos-15
+    # Godot 4.7.2 needs the iOS 26 SDK; macos-15 defaults to Xcode 16.
+    runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
