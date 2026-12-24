@@ -111,6 +111,8 @@ func test_quality_steps_switch_the_lamps() -> void:
 		var scene := (load("res://assets/tracks/%s/%s_env.tscn" % [id, id]) as PackedScene).instantiate()
 		add_node(scene)
 		var lamps := scene.get_node("Lamps") as Node3D
+		assert_false(lamps.visible, id + " default is medium")
+		scene.set("quality", "high")
 		assert_true(lamps.visible, id + " high")
 		scene.set("quality", "low")
 		assert_false(lamps.visible, id + " low")
