@@ -31,6 +31,9 @@ var _mirror_view := SubViewport.new()
 var _mirror_camera := Camera3D.new()
 var _floor_material := ShaderMaterial.new()
 var _shadow_material := ShaderMaterial.new()
+var _floor: MeshInstance3D
+var _key: DirectionalLight3D
+var _sky: Sky
 var _car_id: String = ""
 var _look: Dictionary = {}
 var _framing_now: float = 0.0
@@ -53,6 +56,7 @@ func _build_environment() -> void:
 	panorama.shader = load("res://src/ui/studio/hall_sky.gdshader")
 	panorama.set_shader_parameter("panorama", load(HALL))
 	var sky := Sky.new()
+	_sky = sky
 	sky.sky_material = panorama
 	sky.radiance_size = Sky.RADIANCE_SIZE_512
 	var environment := Environment.new()
@@ -75,6 +79,7 @@ func _build_environment() -> void:
 	key.shadow_normal_bias = 2.0
 	key.directional_shadow_max_distance = 30.0
 	add_child(key)
+	_key = key
 	var rim := DirectionalLight3D.new()
 	rim.rotation_degrees = Vector3(-18.0, 205.0, 0.0)
 	rim.light_color = Color(0.55, 0.7, 1.0)
@@ -96,6 +101,7 @@ func _build_floor() -> void:
 	floor_mesh.mesh = plane
 	floor_mesh.layers = FLOOR_LAYER
 	add_child(floor_mesh)
+	_floor = floor_mesh
 	var quad := PlaneMesh.new()
 	quad.size = Vector2(4.0, 7.0)
 	_shadow_material.shader = load(SHADOW_SHADER)
@@ -107,9 +113,18 @@ func _build_floor() -> void:
 	_turntable.add_child(_shadow)
 
 
+## On the lowest level the hall does without the second (mirror) rendering and
+## the shadow pass: weak phones must stay able to tap the menus.
+func set_detail(level: String) -> void:
+	var rich: bool = level != "low"
+	_floor.visible = rich
+	_key.shadow_enabled = rich
+	_mirror_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if rich else SubViewport.UPDATE_DISABLED
+	_sky.radiance_size = Sky.RADIANCE_SIZE_512 if rich else Sky.RADIANCE_SIZE_128
+
+
 ## A second camera under the floor renders what the concrete reflects.
 func _build_reflection() -> void:
-	_mirror_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(_mirror_view)
 	_mirror_camera.cull_mask = ~FLOOR_LAYER & 0xfffff
 	_mirror_view.add_child(_mirror_camera)

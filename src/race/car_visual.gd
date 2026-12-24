@@ -28,6 +28,10 @@ static func paint(model: Node3D, color: Color) -> void:
 			copy.clearcoat = 1.0
 			copy.clearcoat_roughness = 0.05
 			copy.albedo_color = color
+			# Very light paints burn out if they are as metallic as the mid tones.
+			if color.get_luminance() > 0.6:
+				copy.metallic = 0.35
+				copy.roughness = maxf(copy.roughness, 0.3)
 			instance.set_surface_override_material(surface, copy)
 
 

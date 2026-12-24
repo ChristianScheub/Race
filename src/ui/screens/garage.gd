@@ -36,7 +36,7 @@ class Bar extends Control:
 
 func _init() -> void:
 	title = "GARAGE"
-	car_framing = -0.16
+	car_framing = -0.2
 
 
 func _build() -> void:

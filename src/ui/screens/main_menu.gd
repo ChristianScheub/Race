@@ -25,7 +25,11 @@ func _build() -> void:
 	var word: Label = Ui.label("RACE", "Logo")
 	word.add_theme_font_size_override("font_size", 112)
 	logo.add_child(word)
-	logo.add_child(Ui.label("STRASSEN BEI NACHT", "Accent"))
+	var claim: Label = Ui.label("STRASSEN BEI NACHT", "Accent")
+	# Readable on the bright wall of the hall.
+	claim.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	claim.add_theme_constant_override("outline_size", 8)
+	logo.add_child(claim)
 	place(logo, PRESET_TOP_LEFT).position.y -= 112.0
 	place(menu, PRESET_BOTTOM_LEFT)
 

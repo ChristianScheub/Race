@@ -171,6 +171,16 @@ func test_garage_tuning_changes_the_car_that_is_raced() -> void:
 	assert_true(_app.race.player.vehicle.get_node_or_null("Underglow") != null)
 
 
+func test_lowest_quality_spares_the_studio() -> void:
+	_profile.set_setting("quality", "low")
+	_app.apply_settings()
+	var mirror: SubViewport = _app.showroom._mirror_view
+	assert_eq(mirror.render_target_update_mode, SubViewport.UPDATE_DISABLED)
+	_profile.set_setting("quality", "high")
+	_app.apply_settings()
+	assert_eq(mirror.render_target_update_mode, SubViewport.UPDATE_ALWAYS)
+
+
 func test_credits_name_every_cc_by_author() -> void:
 	var shown: String = ""
 	for entry: Dictionary in CreditsData.ENTRIES:
