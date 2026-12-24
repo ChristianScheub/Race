@@ -161,7 +161,10 @@ func apply_sun(sun: DirectionalLight3D) -> void:
 func apply_viewport(viewport: Viewport) -> void:
 	viewport.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X,
 			Viewport.MSAA_4X][quality]
-	viewport.scaling_3d_scale = [0.67, 0.8, 1.0, 1.0][quality] if _on_device else 1.0
+	viewport.scaling_3d_scale = [0.67, 0.77, 1.0, 1.0][quality] if _on_device else 1.0
+	# Coarser distant meshes and smaller shadow maps on the low levels.
+	viewport.mesh_lod_threshold = [4.0, 2.0, 1.0, 0.5][quality]
+	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096, 4096][quality], true)
 
 
 ## Whether a GPU is fast enough for Forward+ on a phone. Cautious on purpose.
