@@ -123,6 +123,7 @@ func start_race(config: Dictionary, event_id: String) -> void:
 	# Let the loading screen appear before the heavy work starts.
 	await get_tree().process_frame
 	await get_tree().process_frame
+	print("RACE_LOADING ms=%d" % Time.get_ticks_msec())
 	race = (load("res://scenes/race/race.tscn") as PackedScene).instantiate()
 	race.set("config", _race_config.duplicate())
 	race.connect("finished", _on_race_finished)

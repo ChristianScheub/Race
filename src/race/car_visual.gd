@@ -7,7 +7,7 @@ extends RefCounted
 static func build(car: Dictionary, color: Color) -> Node3D:
 	var path: String = str(car.get("model", ""))
 	if ResourceLoader.exists(path):
-		var model: Node3D = (load(path) as PackedScene).instantiate()
+		var model: Node3D = Models.load_scene(path).instantiate()
 		paint(model, color)
 		return model
 	return _stand_in(car, color)

@@ -1,10 +1,10 @@
 extends Screen
 ## The car large in the studio; buy, paint and upgrade it.
 
-const PAINTS: PackedStringArray = ["#c8102e", "#ff6a13", "#f2b705", "#15803d", "#0e7490", "#1d4ed8",
-	"#6d28d9", "#e8e8ea", "#8a9099", "#111418"]
-const PAINT_NAMES: PackedStringArray = ["Rot", "Orange", "Gelb", "Grün", "Petrol", "Blau",
-	"Violett", "Weiß", "Silber", "Schwarz"]
+const PAINTS: PackedStringArray = ["#c8102e", "#ff6a13", "#f2b705", "#15803d", "#1d4ed8",
+	"#6d28d9", "#e8e8ea", "#111418"]
+const PAINT_NAMES: PackedStringArray = ["Rot", "Orange", "Gelb", "Grün", "Blau",
+	"Violett", "Weiß", "Schwarz"]
 const BARS: Array = [["speed", "Tempo"], ["accel", "Antritt"], ["handling", "Kurven"],
 	["braking", "Bremsen"], ["nitro", "Nitro"]]
 

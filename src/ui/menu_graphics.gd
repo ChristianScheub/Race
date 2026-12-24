@@ -13,18 +13,32 @@ const VALUES: Dictionary = {
 }
 
 
-static func apply(node: Node, level: String) -> void:
+## The level in effect: the player's choice, else what suits the device.
+static func resolve(node: Node, level: String) -> String:
+	if LEVELS.has(level):
+		return level
+	var service: Node = node.get_node_or_null("/root/Graphics")
+	if service != null:
+		return LEVELS[clampi(int(service.get("quality")), 0, LEVELS.size() - 1)]
+	return "medium" if OS.has_feature("mobile") else "high"
+
+
+static func apply(node: Node, wanted_level: String) -> void:
+	var level: String = resolve(node, wanted_level)
 	var service: Node = node.get_node_or_null("/root/Graphics")
 	if service != null:
 		var index: int = LEVELS.find(level)
-		if index >= 0 and int(service.get("quality")) != index:
+		if LEVELS.has(wanted_level) and int(service.get("quality")) != index:
 			service.call("set_quality", index)
 		service.call("apply", node)
+		# Left alone until the player chooses a level.
+		if not LEVELS.has(wanted_level):
+			return
 		var wanted: bool = node.get_node("/root/Profile").setting("motion_blur")
 		if service.get("motion_blur") != wanted:
 			service.call("set_motion_blur", wanted)
 		return
-	var values: Dictionary = VALUES.get(level, VALUES["high"])
+	var values: Dictionary = VALUES[level]
 	var viewport: Viewport = node.get_viewport()
 	viewport.scaling_3d_scale = values["scale"]
 	viewport.msaa_3d = values["msaa"]
