@@ -57,6 +57,11 @@ func is_down(button: String) -> bool:
 	return _fingers.values().has(button)
 
 
+## True while a finger is on any button.
+func is_any_down() -> bool:
+	return _fingers.values().any(func(button: String) -> bool: return button != "")
+
+
 ## Button under a point in viewport coordinates, or "".
 func button_at(point: Vector2) -> String:
 	var best: String = ""

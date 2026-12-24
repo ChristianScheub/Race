@@ -77,33 +77,30 @@ done
 sleep 15
 adb exec-out screencap -p >"$out/emulator.png"
 
-# Drive a race through the menus: "Schnelles Rennen", "Start", then hold the
-# throttle button. Positions are for the 2400x1080 screen of the device profile.
+# Drive a race through the menus: "Rennen", then "Start". The car accelerates
+# by itself (auto throttle is the default); holding the left arrow proves that
+# touches arrive. Positions are for the 2400x1080 screen of the device profile.
 step "quick race"
 adb shell input tap 2088 936
 sleep 20
 adb exec-out screencap -p >"$out/quick_race.png"
 adb shell input tap 2090 945
 # Loading and the countdown take long in the software-rendered emulator.
-sleep 60
-step "holding the throttle"
-for _ in 1 2 3; do
-	ADB_TIMEOUT=90 adb shell input swipe 2232 912 2232 912 60000 &
-	swipe=$!
-	for _ in $(seq 18); do
-		sleep 3
-		if adb logcat -d -s godot | grep -q "RACE_DRIVE_OK"; then break; fi
-	done
-	adb exec-out screencap -p >"$out/race.png"
-	wait "$swipe" || true
-	adb logcat -d -s godot | grep -q "RACE_DRIVE_OK" && break
+step "waiting for the car to move"
+seen() { adb logcat -d -s godot | grep -q "$1"; }
+for _ in 1 2 3 4; do
+	ADB_TIMEOUT=60 adb shell input swipe 296 912 296 912 30000 || true
+	if seen "RACE_DRIVE_OK" && seen "RACE_TOUCH_OK"; then break; fi
 done
-adb logcat -d -s godot | grep -E "RACE_DRIVE" || true
-adb logcat -d -s godot | grep -q "RACE_DRIVE_OK" || {
-	adb logcat -d -s godot | tail -40
-	echo "::error::the car did not move with the throttle button held"
-	exit 1
-}
+adb exec-out screencap -p >"$out/race.png"
+adb logcat -d -s godot | grep -E "RACE_(DRIVE|TOUCH)" || true
+for marker in RACE_DRIVE_OK RACE_TOUCH_OK; do
+	seen "$marker" || {
+		adb logcat -d -s godot | tail -40
+		echo "::error::$marker missing: the race did not run or ignores touches"
+		exit 1
+	}
+done
 adb shell pidof "$package" >/dev/null || { echo "::error::app died in the race"; exit 1; }
 adb logcat -d -s godot | tee "$out/godot.log"
 # A plain black 2400x1080 PNG is about 13 kB; the start scene is far larger.
