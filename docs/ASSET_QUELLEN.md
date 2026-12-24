@@ -6,8 +6,7 @@ Alle fremden Assets mit Quelle, Autor und Lizenz. CC-BY-Einträge müssen auch i
 
 | Datei | Quelle | Autor | Lizenz |
 |---|---|---|---|
-| `studio/studio_small_09_1k.hdr` | https://polyhaven.com/a/studio_small_09 | Sergej Majboroda | CC0 |
-| `studio/floor_diff.jpg`, `floor_rough.jpg`, `floor_nor_gl.jpg` | https://polyhaven.com/a/concrete_floor_02 | Rob Tuytel | CC0 |
+| `studio/warehouse.jpg` (aus dem Tonemapped-JPG auf 4096 × 2048 verkleinert) | https://polyhaven.com/a/empty_warehouse_01 | Sergej Majboroda | CC0 |
 | `fonts/Barlow*.ttf` | https://github.com/google/fonts/tree/main/ofl/barlow und `barlowcondensed` | The Barlow Project Authors | SIL OFL 1.1 (`fonts/OFL.txt`) |
 
 Die Schriften stehen unter der OFL statt CC0/CC-BY: Für Schriften ist das die übliche freie Lizenz, kostenlos und ohne Nennungspflicht im Spiel (wird trotzdem in den Credits genannt).
@@ -45,4 +44,22 @@ Alles von Poly Haven, CC0. Die Fotos und Scans werden beim Bauen geladen (`tools
 | https://polyhaven.com/a/shrub_04 | Rico Cilliers | CC0 | Büsche, als Karten gerendert (Wüstenring) |
 | https://polyhaven.com/a/namaqualand_boulder_02 | Greg Zaal, Rico Cilliers | CC0 | Felsen (Wüstenring) |
 | https://polyhaven.com/a/namaqualand_boulder_05 | Jenelle van Heerden, Dario Barresi | CC0 | Steine (Wüstenring) |
-| https://polyhaven.com/a/belfast_sunset_puresky | Greg Zaal, Dimitrios Savva, Jarod Guest | CC0 | Abendhimmel (Wüstenring) |
+| https://polyhaven.com/a/qwantani_sunset_puresky | Greg Zaal, Jarod Guest | CC0 | Abendhimmel (Wüstenring) |
+
+## Autos
+
+### Car Concept (Grundlage für alle sechs Autos)
+
+- Quelle: https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept
+- Autor: Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH
+- Lizenz: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Ursprung laut Quelle: [„Free Concept Car 004“ von Unity Fan](https://sketchfab.com/3d-models/free-concept-car-004-public-domain-cc0-4cba124633eb494eadc3bb0c4660ad7e) (CC0)
+- Credits-Text: „Car Concept“ von Eric Chadwick (Darmstadt Graphics Group GmbH), CC BY 4.0, verändert.
+- Änderungen: Logos und Marken entfernt (Kennzeichen, Reifenflanke mit Relief, Lenkrad-Emblem; alle drei sind von der Lizenz ausgenommen), Ersatztexturen selbst erzeugt; Vorderräder gerade gestellt; ausgerichtet und skaliert; Knoten und Materialien auf den Projektvertrag umbenannt; Türen und Hauben zu `Body` zusammengefasst; Glas von Transmission auf Alpha-Blend umgestellt; Bremsscheiben-Textur ersetzt; Diffusor, Endrohre, Gitter, Lufteinlässe, Splitter, Leuchten-Innenleben und Kontaktschatten ergänzt (eigene Arbeit); Flocken-Normalmap im Lack entfernt; Farbvarianten entfernt. Die anderen fünf Autos sind davon abgeleitet: Proportionen und Dachlinie verformt, eigene Felgen, Anbauteile, Farben und Kennzeichen (eigene Arbeit). Die CC-BY-Nennung gilt für alle sechs.
+
+## Autos: HDRIs und Schrift (nur Vorschaubilder bzw. erzeugte Texturen)
+
+`quarry_01` (2k) von [Poly Haven](https://polyhaven.com/a/quarry_01), Lizenz CC0.
+Die Godot-Testbilder verwendeten zusätzlich `venice_sunset` (CC0, Poly Haven).
+
+DejaVu Sans Bold (freie DejaVu-Lizenz), als Pixel in Reifen- und Kennzeichentextur.

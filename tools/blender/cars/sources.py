@@ -1,0 +1,33 @@
+"""Downloads of the third-party source files, pinned by SHA-256.
+
+Authors and licences are listed in docs/ASSET_QUELLEN.md.
+"""
+
+import hashlib
+import urllib.request
+from pathlib import Path
+
+CACHE = Path(__file__).resolve().parent / ".cache"
+
+KHRONOS = ("https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/"
+           "Models/CarConcept/glTF-Binary/")
+HDRI = "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/"
+
+FILES = {
+    "CarConcept.glb": (KHRONOS, "c272098089d78c5cd9fd9f24ff50ee8acf8d932c55f2d55fc10adb6c8998966b"),
+    "quarry_01_2k.hdr": (HDRI, "14afaff71929dbb29624277100e03700925420f3c016e032a6d494672c34a7b4"),
+}
+
+
+def fetch(name):
+    base, digest = FILES[name]
+    path = CACHE / name
+    if not path.exists():
+        CACHE.mkdir(exist_ok=True)
+        request = urllib.request.Request(base + name, headers={"User-Agent": "car-build"})
+        with urllib.request.urlopen(request) as response:
+            path.write_bytes(response.read())
+    found = hashlib.sha256(path.read_bytes()).hexdigest()
+    if found != digest:
+        raise RuntimeError("%s: unexpected content (sha256 %s)" % (name, found))
+    return path
