@@ -163,10 +163,10 @@ class View extends Control:
 			_text(Vector2(mid - 300.0, size.y * 0.42), text, 176, UiTheme.INK if countdown > 0.0 else UiTheme.ACCENT,
 					HORIZONTAL_ALIGNMENT_CENTER, 600.0)
 		if message_left > 0.0:
-			_text(Vector2(mid - 400.0, area.position.y + 168.0), message, 56, UiTheme.GOLD,
+			_text(Vector2(mid - 400.0, area.position.y + 188.0), message, 56, UiTheme.GOLD,
 					HORIZONTAL_ALIGNMENT_CENTER, 800.0)
 		if race.get("wrong_way") and fmod(clock, 0.8) < 0.55:
-			_text(Vector2(mid - 400.0, area.position.y + 232.0), "⟲ FALSCHE RICHTUNG", 56, UiTheme.ACCENT,
+			_text(Vector2(mid - 400.0, area.position.y + 252.0), "⟲ FALSCHE RICHTUNG", 56, UiTheme.ACCENT,
 					HORIZONTAL_ALIGNMENT_CENTER, 800.0)
 
 	func _draw_left(rules: RaceRules, player: Racer) -> void:
@@ -232,7 +232,7 @@ class View extends Control:
 				color if ready else UiTheme.MUTED, HORIZONTAL_ALIGNMENT_CENTER, 400.0, UiTheme.FONT_HEAD)
 
 	func _draw_extras(rules: RaceRules, player: Racer, mid: float) -> void:
-		var y: float = area.position.y + 112.0
+		var y: float = area.position.y + 132.0
 		var drift: DriftScorer = race.get("drift")
 		if drift != null:
 			_text(Vector2(mid - 300.0, y), "%d PUNKTE" % drift.total, 44, UiTheme.INK,
