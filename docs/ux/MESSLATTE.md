@@ -32,7 +32,7 @@ Jeder dieser Punkte lässt durchfallen:
 
 **Gesehen (B)** am 24.12.2026: Werbebilder aus dem Play Store von NFS No Limits (6, alle aus dem Rennen), Asphalt Legends (6: 1 Garage, 5 Rennen) und zusätzlich CarX Street (9: Menü, Tuning, Rennen mit Touch-Knöpfen, Renderbilder). Werbebilder sind geschönt: Bildausschnitte und Effekte können besser sein als im Spiel, Bedienknöpfe fehlen oft.
 
-**Nicht gesehen:** Real Racing 3 (Seite im Play Store nicht gefunden, Wikipedia lehnte mit „zu viele Anfragen“ ab), NFS Heat und Unbound (nur Text). Die Screenshots liegen nur lokal und nicht im Repo.
+**Real Racing 3 (B):** fünf große Werbe- bzw. Fotomodus-Bilder, vom Auftraggeber am 24.12.2026 geschickt (Befunde unten). **Nicht gesehen:** NFS Heat und Unbound (nur Text). Die Screenshots liegen nur lokal und nicht im Repo.
 
 Stufen: **M** = Muss (sonst keine Freigabe), **S** = Soll (Abweichung braucht Begründung), **K** = Kann.
 
@@ -43,6 +43,28 @@ Stufen: **M** = Muss (sonst keine Freigabe), **S** = Soll (Abweichung braucht Be
 - NFS Heat: Nachtlicht, Volumenlicht, nasse Straßen; die Tagesszenen wurden schwächer bewertet.
 - NFS Unbound: indirektes Licht, Scheinwerfer werfen Schatten, hochwertige Bewegungsunschärfe; HUD bewusst schlicht, bis etwas passiert (Boost, Schaden), Tacho wechselt die Farbe bei vollem Boost.
 - Asphalt Legends: Nitro mit Stufen (zweites Tippen im richtigen Moment, Doppeltipp für Schockwelle), TouchDrive als Einsteigersteuerung, wenige große Knöpfe, Spiegelungen auf der Straße.
+
+### Real Racing 3 (B)
+
+Fünf Bilder mit Logo, ohne HUD, komponiert: Das laufende Rennen sieht vermutlich schlichter aus.
+
+- **Der Himmel macht die Stimmung:** große, strukturierte Wolken, tiefe Sonne (Morgen, Abend, Dämmerung), teils Linsenreflexe.
+- **Ein Farbklang je Bild:** alles ist auf dieselbe Stimmung abgestimmt; Grün ist dunkel und gedeckt, nichts wirkt bunt.
+- **Baumwände** beiderseits mit unregelmäßiger, durchbrochener Silhouette, dahinter keine kahlen Flächen.
+- **Rand:** hohe Leitplanken, Fangzaun mit Pfosten, schmaler dunkler Grasstreifen.
+- **Lack** spiegelt Himmel und Umgebung über das ganze Auto; Leuchtkanten und Kontaktschatten.
+- **Fahrbahn:** feines Korn, Gummispuren, ausgeblichene Linien.
+- **Sparsam bei Geometrie:** Gebäude sind einfach, Zuschauermengen sind auf keinem der Bilder zu sehen.
+
+### Real Racing 3: Rennbild und Menüs (B)
+
+Acht Bilder vom Auftraggeber (ein Rennbild, sieben Menüs; teils ältere Spielversionen). Marken und Logos darin übernehmen wir nicht.
+
+- **Rennbild:** Die Szenerie ist schlichter als auf den Werbebildern (kahle Hügel, einfache Bauten) und damit ein erreichbarer Maßstab. Stark sind Lack, grauer Asphalt mit dunkler Ideallinie, Brücke mit großen Bannern, Kamera dicht am Auto (ca. 27 % Breite).
+- **HUD:** keine Kästen; Runde und Zeit unten links neben der Streckenlinie, Platz und Tempo unten rechts, Name mit Flagge über Gegnern, keine sichtbaren Bedienknöpfe.
+- **Menüs sind Bilderkarten:** jede Serie, jedes Rennen und jedes Tuningteil zeigt ein großes Bild (Auto in Fahrt, Detailfoto des Teils), nicht nur Text.
+- **Fortschritt sichtbar:** Prozentband, „12/12 Autos“, Stufenleiste mit Medaillen, Belohnung als Karte.
+- **Aufbau:** feste Kopfleiste mit Zurück bzw. Start und Guthaben, unscharfe 3D-Szene als Hintergrund, eine klare Hauptaktion.
 
 ### Auf den Bildern gesehen (B)
 
@@ -188,6 +210,9 @@ Die Werte 44 pt bzw. 48 dp und „häufige Knöpfe nahe am Daumen, Menüs oben�
 | U7 | M | Texte deutsch, nichts abgeschnitten, auch nicht bei 4:3 und 21:9. |
 | U8 | S | Kurze Übergänge (150–300 ms), Knöpfe reagieren sofort; Ergebnisbildschirm zählt die Belohnung hoch und ist überspringbar. |
 | U9 | S | Streckenwahl mit Bild und Streckenverlauf. |
+
+| U10 | M | Serien, Rennen, Strecken, Autos und Tuningteile werden als Bildkarten mit eigenen Renderbildern gezeigt (Auto in Szene bzw. Detail des Teils), nicht als reine Textkacheln. |
+| U11 | M | Fortschritt auf jeder Karte sichtbar (Prozent oder Medaillen, Anzahl Autos). |
 
 ## 12. Kleine Displays, Safe Areas, Barrierefreiheit
 
