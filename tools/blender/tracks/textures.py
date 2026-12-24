@@ -64,6 +64,12 @@ def scans(*models):
 if TRACK == "harbor_night":
     scans(("concrete_road_barrier", 1024), ("Barrel_01", 512), ("barrel_03", 512),
           ("wooden_crate_02", 512), ("old_tyre", 256))
+elif TRACK == "desert_loop":
+    scans(("namaqualand_boulder_02", 1024), ("namaqualand_boulder_05", 512), ("concrete_road_barrier", 1024),
+          ("old_tyre", 256))
+    for name, asset in (("grass", "red_sand"), ("rock", "cliff_side"), ("snow", "red_sand")):
+        save(name + "_albedo", load(f"tex/{asset}_diff.jpg", (1024, 1024)))
+        save(name + "_normal", load(f"tex/{asset}_normal.jpg", (1024, 1024)))
 else:
     scans(("rock_moss_set_01", 1024), ("boulder_01", 512))
     for name, asset in (("grass", "aerial_grass_rock"), ("rock", "rock_face_03"), ("snow", "snow_02")):
@@ -143,7 +149,7 @@ if TRACK == "harbor_night":
     emi.save(os.path.join(OUT, "facade_emit.jpg"), quality=88)
 
 # ---- sign atlas: eight boards of 1024 x 128
-TITLE = {"harbor_night": "HARBOR NIGHT", "alpine_pass": "ALPENPASS"}[TRACK]
+TITLE = {"harbor_night": "HARBOR NIGHT", "alpine_pass": "ALPENPASS", "desert_loop": "DESERT LOOP"}[TRACK]
 SIGNS = [(TITLE, (240, 244, 255), (8, 14, 30)), ("KAIJU COLA", (255, 235, 235), (170, 14, 36)),
          ("NEONBYTE", (255, 70, 210), (12, 4, 22)), ("VOLTARA", (60, 220, 255), (4, 10, 24)),
          ("ORBIT OIL", (20, 20, 24), (240, 180, 10)), ("MAREA LINE", (150, 255, 215), (4, 60, 56)),

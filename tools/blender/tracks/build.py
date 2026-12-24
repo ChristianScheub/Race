@@ -13,10 +13,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if __name__ == "__main__":
     work = os.path.abspath(sys.argv[1])
     import alpine
+    import desert
     import environment
     import harbor
-    wanted = sys.argv[2:] or ["harbor_night", "alpine_pass"]
-    for track_id, builder in (("harbor_night", harbor.Harbor), ("alpine_pass", alpine.Alpine)):
+    wanted = sys.argv[2:] or ["harbor_night", "alpine_pass", "desert_loop"]
+    for track_id, builder in (("harbor_night", harbor.Harbor), ("alpine_pass", alpine.Alpine),
+                              ("desert_loop", desert.Desert)):
         if track_id not in wanted:
             continue
         subprocess.run([sys.executable, "-I", os.path.join(HERE, "fetch_ph.py"), work, track_id], check=True)

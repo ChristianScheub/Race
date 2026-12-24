@@ -51,6 +51,24 @@ def day(tscn):
     return tscn
 
 
+SUNSET = {"energy_multiplier = 0.26": "energy_multiplier = 0.36",
+          "ambient_light_source = 2": "ambient_light_source = 3", "ambient_light_energy = 0.9": "ambient_light_energy = 0.8",
+          "tonemap_exposure = 1.45": "tonemap_exposure = 0.95", "glow_intensity = 0.6": "glow_intensity = 0.4",
+          "fog_light_color = Color(0.07, 0.09, 0.14, 1)": "fog_light_color = Color(0.75, 0.52, 0.42, 1)",
+          "fog_density = 0.0018": "fog_density = 0.00045", "Color(0.6, 0.72, 1, 1)": "Color(1, 0.68, 0.42, 1)",
+          "light_energy = 0.45": "light_energy = 2.0",
+          "Transform3D(0.57358, -0.50508, -0.64503, 0, 0.7874, -0.61646, 0.81915, 0.35359, 0.45156, 0, 60, 0)":
+          "Transform3D(0.78622, -0.19025, -0.58795, 0, 0.95142, -0.30787, 0.61795, 0.24205, 0.74806, 0, 60, 0)",
+          "directional_shadow_max_distance = 80.0": "directional_shadow_max_distance = 110.0"}
+
+
+def recolour(tscn, table):
+    for night, value in table.items():
+        assert night in tscn, night
+        tscn = tscn.replace(night, value)
+    return tscn
+
+
 def write(track_id):
     out = os.path.join(ROOT, "assets", "tracks", track_id)
     lightmap = os.path.join(out, "lightmap.png")
@@ -129,5 +147,7 @@ directional_shadow_max_distance = 80.0
 """ + "\n".join(nodes)
     if track_id == "alpine_pass":
         tscn = day(tscn)
+    elif track_id == "desert_loop":
+        tscn = recolour(tscn, SUNSET)
     with open(os.path.join(out, track_id + "_env.tscn"), "w") as f:
         f.write(tscn)

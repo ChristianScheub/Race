@@ -34,3 +34,10 @@ Alles von Poly Haven, CC0. Die Fotos und Scans werden beim Bauen geladen (`tools
 | https://polyhaven.com/a/rock_moss_set_01 | Kless Gyzen | CC0 | Steine (Alpenpass) |
 | https://polyhaven.com/a/boulder_01 | Rico Cilliers | CC0 | Findlinge (Alpenpass) |
 | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky | Greg Zaal, Jarod Guest | CC0 | Taghimmel (Alpenpass) |
+| https://polyhaven.com/a/red_sand | Rohit Seervi | CC0 | Sand (Wüstenring) |
+| https://polyhaven.com/a/cliff_side | James Ray Cock, Jenelle van Heerden, Dario Barresi | CC0 | Sandstein (Wüstenring) |
+| https://polyhaven.com/a/quiver_tree_02 | Dario Barresi, Rico Cilliers | CC0 | Köcherbäume, als Karten gerendert (Wüstenring) |
+| https://polyhaven.com/a/shrub_04 | Rico Cilliers | CC0 | Büsche, als Karten gerendert (Wüstenring) |
+| https://polyhaven.com/a/namaqualand_boulder_02 | Greg Zaal, Rico Cilliers | CC0 | Felsen (Wüstenring) |
+| https://polyhaven.com/a/namaqualand_boulder_05 | Jenelle van Heerden, Dario Barresi | CC0 | Steine (Wüstenring) |
+| https://polyhaven.com/a/belfast_sunset_puresky | Greg Zaal, Dimitrios Savva, Jarod Guest | CC0 | Abendhimmel (Wüstenring) |

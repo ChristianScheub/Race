@@ -8,6 +8,9 @@ uniform sampler2D snow_map : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D noise_map : filter_linear_mipmap, repeat_enable;
 uniform float snow_line = 235.0;
 uniform float all_rock = 0.0;
+uniform vec3 ground_a : source_color = vec3(0.77, 0.94, 0.72);
+uniform vec3 ground_b : source_color = vec3(1.06, 1.04, 0.86);
+uniform vec3 rock_tint : source_color = vec3(1.0);
 varying vec3 world;
 varying vec3 world_normal;
 
@@ -22,12 +25,12 @@ void fragment() {
 	float detail = texture(noise_map, world.xz / 37.0).g;
 	// two scales of the same photo hide the tiling
 	vec3 grass = texture(grass_map, world.xz / 7.0).rgb * 0.55 + texture(grass_map, world.zx / 53.0).rgb * 0.45;
-	grass *= mix(vec3(0.55, 0.85, 0.45), vec3(1.15, 1.1, 0.7), variation.r);
+	grass *= mix(ground_a, ground_b, variation.r);
 	vec3 weights = abs(n);
 	weights /= weights.x + weights.y + weights.z;
 	vec3 rock = texture(rock_map, world.zy / 14.0).rgb * weights.x + texture(rock_map, world.xz / 14.0).rgb * weights.y
 			+ texture(rock_map, world.xy / 14.0).rgb * weights.z;
-	rock *= 0.8 + 0.5 * variation.g;
+	rock *= rock_tint * (0.8 + 0.5 * variation.g);
 	float steep = smoothstep(0.16, 0.34, 1.0 - n.y + (detail - 0.5) * 0.18);
 	float snow = smoothstep(-12.0, 25.0, world.y - snow_line + (variation.b - 0.5) * 90.0) * smoothstep(0.45, 0.2, 1.0 - n.y);
 	steep = max(steep, all_rock);

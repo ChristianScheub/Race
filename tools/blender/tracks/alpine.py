@@ -41,6 +41,7 @@ def value_noise(seed, scale):
 
 class Alpine(Harbor):
     wall = WALL
+    half = HALF
 
     def __init__(self, sources):
         # the fir cards are rendered first: rendering uses its own Blender scene
@@ -73,14 +74,14 @@ class Alpine(Harbor):
         gx, gz = np.meshgrid(xs, zs)
         pts = np.stack([gx.ravel(), gz.ravel()], 1)
         dist, _ = self.track.nearest(pts)
-        flat = HALF + (xs[1] - xs[0]) + 3.0
+        flat = self.half + (xs[1] - xs[0]) + 3.0
         ref = np.empty(len(pts))
         c, cy = self.track.p[:, [0, 2]], self.track.p[:, 1]
         for a in range(0, len(pts), 3000):
             d = np.sqrt(((pts[a:a + 3000, None, :] - c[None]) ** 2).sum(-1))
             w = 1.0 / np.maximum(d - flat, 0.4) ** 4
             ref[a:a + 3000] = (w * cy).sum(1) / w.sum(1)
-        k = smooth((dist - flat) / 34.0)
+        k = smooth((dist - flat) / 34.0)  # flat beside the road, natural further out
         h = (ref - drop) * (1 - k) + self.natural(pts[:, 0], pts[:, 1], dist) * k
         return gx, gz, h.reshape(gx.shape), dist.reshape(gx.shape)
 
@@ -263,7 +264,7 @@ class Alpine(Harbor):
             s = s0 + i * 2.5
             ramp = smooth(min(i, steps - i) / 8.0)
             tall = (6.0 + 13.0 * self.mid(s * 2.3, key * 40.0, 3)) * (0.15 + 0.85 * ramp)
-            base = self.at(s, side * (WALL + 2.4))
+            base = self.at(s, side * (self.wall + 2.4))
             out = self.frame(s)[2] * side
             for j in range(levels + 1):
                 f = j / levels
@@ -274,7 +275,7 @@ class Alpine(Harbor):
                 q = grid[i, levels] + out * back
                 q[1] = grid[i, levels][1] * (1 - drop) + (self.height(q[0], q[2]) - 1.0) * drop + (1.0 - drop) * 0.8
                 grid[i, j] = q
-            ok[i] = self.track.nearest(grid[i][:, [0, 2]])[0].min() > WALL + 0.6
+            ok[i] = self.track.nearest(grid[i][:, [0, 2]])[0].min() > self.wall + 0.6
         verts = [B(v) for v in grid.reshape(-1, 3)]
         columns = levels + 3
         faces = []
@@ -290,7 +291,7 @@ class Alpine(Harbor):
         me.update()
         add(me, f"Cutting_{key}")
         for i in range(4, steps - 4, 5):
-            q = self.at(s0 + i * 2.5, side * (WALL + 2.0))
+            q = self.at(s0 + i * 2.5, side * (self.wall + 2.0))
             self.scaled("Boulder", (q[0], q[1] - 0.25, q[2]), self.rng.uniform(0, 6.3), self.rng.uniform(0.35, 0.8))
             self.taken.append((q[0], q[2], 16.0))
 
@@ -379,8 +380,8 @@ class Alpine(Harbor):
             if abs(t.curv[i]) > 1 / 70 and i - previous > 7:
                 previous = i
                 side = -1 if t.curv[i] > 0 else 1
-                a = self.at(t.s[i] - 2.2, side * (WALL - 0.12), 0.95)
-                b = self.at(t.s[i] + 2.2, side * (WALL - 0.12), 0.95)
+                a = self.at(t.s[i] - 2.2, side * (self.wall - 0.12), 0.95)
+                b = self.at(t.s[i] + 2.2, side * (self.wall - 0.12), 0.95)
                 m = self.chunk("Signs", a)
                 if side < 0:
                     self.board(m, 7, a, b, 0.75)
