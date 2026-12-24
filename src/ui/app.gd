@@ -4,6 +4,7 @@ extends Node
 const SCREENS: Dictionary = {
 	"main": preload("res://src/ui/screens/main_menu.gd"),
 	"quick_race": preload("res://src/ui/screens/quick_race.gd"),
+	"cars": preload("res://src/ui/screens/cars.gd"),
 	"career": preload("res://src/ui/screens/career.gd"),
 	"campaign": preload("res://src/ui/screens/campaign.gd"),
 	"dialog": preload("res://src/ui/screens/dialog.gd"),

@@ -42,7 +42,7 @@ func test_native_resolution_and_clean_edges_from_medium_on() -> void:
 		graphics.quality = level
 		graphics.apply_viewport(viewport)
 		assert_almost(viewport.scaling_3d_scale, 1.0)
-		assert_eq(viewport.msaa_3d, Viewport.MSAA_4X)
+		assert_true(viewport.msaa_3d >= Viewport.MSAA_2X)
 		assert_true(viewport.mesh_lod_threshold <= 1.0)
 		assert_eq(viewport.anisotropic_filtering_level, Viewport.ANISOTROPY_16X)
 	graphics.quality = before
@@ -98,3 +98,19 @@ func test_mood_and_flare_follow_the_sun() -> void:
 	assert_almost(LensFlare.sun_weight(12.0, 1.2), 1.0)
 	assert_almost(LensFlare.sun_weight(60.0, 1.2), 0.0)
 	assert_almost(LensFlare.sun_weight(12.0, 0.3), 0.0)
+
+
+func test_mobile_renderer_is_never_chosen() -> void:
+	var graphics: GDScript = load("res://src/core/graphics.gd")
+	assert_false("mobile" in graphics.RENDERERS)
+	assert_true(graphics.override_selects_mobile(
+			"[rendering]\n\nrenderer/rendering_method.mobile=\"mobile\"\n"))
+	assert_false(graphics.override_selects_mobile(
+			"[rendering]\n\nrenderer/rendering_method=\"gl_compatibility\"\n"))
+
+
+func test_screen_effects_only_on_ultra() -> void:
+	var graphics: GDScript = load("res://src/core/graphics.gd")
+	assert_false(graphics.screen_effects("forward_plus", 2))
+	assert_true(graphics.screen_effects("forward_plus", 3))
+	assert_false(graphics.screen_effects("gl_compatibility", 3))

@@ -41,6 +41,7 @@ func _run() -> void:
 		_app.start_story("k1_d", Catalog.car("lumo"))
 		await _shot("dialog_duel")
 	await _screen("campaign", "campaign_progress")
+	await _screen("cars", "cars")
 	await _screen("garage", "garage")
 	_press("engine")
 	await _shot("garage_upgrade_preview")

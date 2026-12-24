@@ -13,6 +13,8 @@ var car_framing: float = 0.0
 
 ## Everything below the header.
 var body: Control
+## The top bar with back button, title and money.
+var header: HBoxContainer
 var _money_label: Label
 var _margin: MarginContainer
 
@@ -27,7 +29,7 @@ func _ready() -> void:
 	var column: VBoxContainer = Ui.column(16)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_margin.add_child(column)
-	var header: HBoxContainer = Ui.row(24)
+	header = Ui.row(24)
 	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	header.custom_minimum_size.y = 96
 	if has_back:

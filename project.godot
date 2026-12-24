@@ -102,12 +102,14 @@ common/physics_interpolation=true
 
 [race]
 
-; The car models are switched off until the start-up deadlock of Godot 4.7.2
-; with them is solved (godot#123060). Stand-in bodies are shown instead.
-glb_car_models=false
+glb_car_models=true
 
 [rendering]
 
-renderer/rendering_method="mobile"
+; Forward+ everywhere: the Mobile renderer of Godot 4.7.2 can deadlock on the
+; first start with the car models (godot#123060, fixed in 4.8). Devices without
+; Vulkan fall back to OpenGL as before.
+renderer/rendering_method="forward_plus"
+renderer/rendering_method.mobile="forward_plus"
 textures/vram_compression/import_etc2_astc=true
 anti_aliasing/quality/msaa_3d=1

@@ -8,6 +8,8 @@ const ENTRIES: Array = [
 		"text": "„Car Concept“ von Eric Chadwick (Darmstadt Graphics Group GmbH), CC BY 4.0, verändert.\ngithub.com/KhronosGroup/glTF-Sample-Assets · creativecommons.org/licenses/by/4.0"},
 	{"title": "Hallenfoto „Empty Warehouse 01“",
 		"text": "Sergej Majboroda, Poly Haven, CC0"},
+	{"title": "Menübilder: HDRIs „Shanghai Bund“, „Goegap“, „Leibstadt“",
+		"text": "Greg Zaal, Adrian Kubasa, Poly Haven, CC0. Gerendert mit Blender, Autos aus „Car Concept“ (siehe oben)."},
 	{"title": "Schriften Barlow und Barlow Condensed",
 		"text": "© 2017 The Barlow Project Authors, SIL Open Font License 1.1"},
 	{"title": "Godot Engine",
