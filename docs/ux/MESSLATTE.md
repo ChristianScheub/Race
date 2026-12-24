@@ -10,7 +10,9 @@ Stand: 24.12.2026. Gilt für jedes UI- und Blender-Asset. Gepflegt von der UX-Se
 | **T** | aus Textquellen (Testberichte, Richtlinien, Suchtreffer) |
 | **E** | eigene Festlegung aus Fachwissen; Zahlen sind Zielwerte, keine Messungen an den Vorbildern |
 
-**Zurzeit ist nichts mit B belegt.** Steam, Google Play, Poly Haven und Wikipedia waren am 24.12.2026 gesperrt, kein einziges Bild der Vorbildspiele lag vor. Sobald der Zugriff da ist, werden die Kriterien gegen Bilder geprüft und hier nachgetragen. Die Berichte sind zudem teils alt (Real Racing 3 vor allem von 2013) und zum HUD-Aufbau der Vorbilder gab es fast nichts.
+**Gesehen (B)** am 24.12.2026: Werbebilder aus dem Play Store von NFS No Limits (6, alle aus dem Rennen), Asphalt Legends (6: 1 Garage, 5 Rennen) und zusätzlich CarX Street (9: Menü, Tuning, Rennen mit Touch-Knöpfen, Renderbilder). Werbebilder sind geschönt: Bildausschnitte und Effekte können besser sein als im Spiel, Bedienknöpfe fehlen oft.
+
+**Nicht gesehen:** Real Racing 3 (Seite im Play Store nicht gefunden, Wikipedia lehnte mit „zu viele Anfragen“ ab), NFS Heat und Unbound (nur Text). Die Screenshots liegen nur lokal und nicht im Repo.
 
 Stufen: **M** = Muss (sonst keine Freigabe), **S** = Soll (Abweichung braucht Begründung), **K** = Kann.
 
@@ -21,6 +23,19 @@ Stufen: **M** = Muss (sonst keine Freigabe), **S** = Soll (Abweichung braucht Be
 - NFS Heat: Nachtlicht, Volumenlicht, nasse Straßen; die Tagesszenen wurden schwächer bewertet.
 - NFS Unbound: indirektes Licht, Scheinwerfer werfen Schatten, hochwertige Bewegungsunschärfe; HUD bewusst schlicht, bis etwas passiert (Boost, Schaden), Tacho wechselt die Farbe bei vollem Boost.
 - Asphalt Legends: Nitro mit Stufen (zweites Tippen im richtigen Moment, Doppeltipp für Schockwelle), TouchDrive als Einsteigersteuerung, wenige große Knöpfe, Spiegelungen auf der Straße.
+
+### Auf den Bildern gesehen (B)
+
+- **Kamera:** Verfolger tief hinter dem Auto; das eigene Auto steht in der unteren Bildhälfte und nimmt grob 30–45 % der Breite ein. Der Horizont liegt bei etwa 35–45 % von oben.
+- **Tempo:** Fahrbahn und Ränder sind radial verwischt, das eigene Auto bleibt scharf. Gelbe und weiße Mittellinien führen den Blick.
+- **Autos:** glänzender Lack mit hellen Lichtkanten auf jeder Oberseite, leuchtende Rücklichter mit Innenstruktur, tiefe Lufteinlässe, Spoiler und Diffusor, dunkle Scheiben mit Spiegelung, Kontaktschatten.
+- **Effekte:** blaue Nitroflammen bzw. gelbrote Auspufffeuer, Reifenrauch in Wolken, Staub, Funken, Spiegelungen auf nasser Nachtstraße, Unterbodenlicht.
+- **Kulisse:** jede Szene hat ein Wahrzeichen (Mammutbäume, Felsschlucht, Sphinx und Pyramide, Zeppelin, verschneites Gebäude mit Christbaum), dazu Kurvenpfeile, Fahnen und Zäune am Rand. Kräftige Farben, Himmel mit Wolken und Sonne.
+- **HUD No Limits:** Fortschritt in Prozent oben links, Platz und Zeit oben rechts, Nitro als breiter Bogen oben Mitte, darunter kurz „DRIFT +125“, Drehzahlmesser mit großer Tempozahl unten rechts, Platzschild über den Gegnern; halbdurchsichtige dunkle Kästen unter den Zahlen.
+- **HUD Asphalt:** Pause, Platz und Strecke in % oben links, darunter Streckenlinie, Nitro oben Mitte, Tempo und Zeit oben rechts. Sonst nichts.
+- **HUD CarX:** runde Minikarte oben links, Tacho oben rechts, große halbdurchsichtige Knöpfe in beiden unteren Ecken, Entfernung zum Checkpoint im Bild.
+- **Menüs CarX:** dunkle Flächen, eine Akzentfarbe, Kopfzeile mit Zurück, Erfahrung und Währungen; Gesperrtes ausgegraut; Tuning mit Werten als Balken rechts und Preiskarten unten.
+- **Garage Asphalt:** Autos in einer Halle mit Lichtbändern, Spiegelung im Lack und Kontaktschatten, niedrige Kamera.
 
 ## 2. Technischer Rahmen (Godot 4.7, Renderer `mobile`)
 
@@ -106,6 +121,7 @@ Budget: ≤ 1 Mio. Dreiecke, sichtbar ca. 300.000, ≤ 60 MB.
 | T7 | S | Leichtes Kamerawackeln, abschaltbar. Gischt auf nasser Fahrbahn. |
 | T8 | M | 60 fps haben Vorrang: Jeder teure Effekt ist in den Stufen Niedrig bis Ultra geregelt. |
 | T9 | M | Rauch und Gischt verdecken nie mehr als kurz die Sicht auf die Kurve. |
+| T10 | M | Verfolgerkamera (B): eigenes Auto 28–40 % der Bildbreite in Geradeausfahrt, unteres Bilddrittel bis -hälfte, Fahrbahn mindestens 2 s voraus sichtbar. |
 
 Zur Wirkung von Bewegungsunschärfe sind die Studien uneinig (T), daher nur S und abschaltbar.
 
@@ -115,13 +131,14 @@ Maße in logischen Pixeln der Grundauflösung **1280 × 720** (`project.godot`);
 
 | Nr. | Stufe | Kriterium |
 |---|---|---|
-| H1 | M | Inhalt: Platz, Runde bzw. Fortschritt, Zeit, Tempo, Nitro-Balken, Minikarte, Pause. Je Modus ergänzt: Geist-Abstand, Ausscheide-Countdown, Drift-Punkte. |
+| H1 | M | Inhalt: Platz, Runde bzw. Fortschritt, Zeit, Tempo, Nitro-Balken, Minikarte, Pause. Anordnung wie bei den Vorbildern (B): Pause, Platz und Fortschritt oben links, Zeit und Tempo oben rechts, Nitro als breiter Balken oben Mitte (≥ 25 % der Breite). Je Modus ergänzt: Geist-Abstand, Ausscheide-Countdown, Drift-Punkte. |
 | H2 | M | Mittleres Drittel und Fahrbahn bleiben frei (Ausnahme: kurze Meldungen oben). |
-| H3 | M | Informationen oben und in der Mitte unten, Bedienung in den unteren Ecken; nichts Wichtiges liegt unter den Daumen. |
+| H3 | M | Informationen oben, Bedienung in den unteren Ecken; nichts Wichtiges liegt unter den Daumen. Ein Tacho unten rechts nur, wenn dort kein Knopf liegt. |
 | H4 | M | Tempozahl ≥ 64 px, Platz/Runde ≥ 40 px, übrige Texte ≥ 24 px. Ziffern mit fester Breite. |
 | H5 | M | Lesbar über hellem und dunklem Hintergrund (Kontur, Schatten oder dunkle Unterlage). |
 | H6 | M | Nitro „bereit“ ist ohne Hinsehen erkennbar (Farbe **und** Form oder Pulsieren). |
 | H7 | S | Ein einheitlicher Stil (Schrift, Winkel, Akzentfarbe); in Ruhe zurückhaltend, bei Ereignissen auffällig. |
+| H8 | S | Platzschild über Gegnern in Sichtweite; Ereignisse („DRIFT +125“) kurz unter dem Nitro-Balken (B). |
 
 ## 10. Touch-Steuerung
 
@@ -181,6 +198,9 @@ Bilder unter `docs/previews/<bereich>/` (PNG oder JPG, je ≤ 300 KB).
 
 ## Quellen
 
+- https://play.google.com/store/apps/details?id=com.ea.game.nfs14_row (Bilder)
+- https://play.google.com/store/apps/details?id=com.gameloft.android.ANMP.GloftA9HM (Bilder)
+- https://play.google.com/store/apps/details?id=com.carxtech.sr (Bilder)
 - https://www.148apps.com/real-racing/real-racing-3-review/
 - https://www.pocketgamer.com/real-racing-3/review/
 - https://www.androidpolice.com/2013/03/06/real-racing-3-review-there-is-a-good-game-in-here-somewhere/
