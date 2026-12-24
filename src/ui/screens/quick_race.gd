@@ -48,24 +48,19 @@ func _refresh() -> void:
 		child.queue_free()
 	var group := ButtonGroup.new()
 	for track: Dictionary in Catalog.tracks():
-		var card := Ui.button("", func() -> void:
-			_choice["track_id"] = track["id"]
-			_refresh(), "Card")
+		var line: String = "%s · %s km" % ["Sprint" if track["type"] == "sprint" else "Rundkurs",
+				("%.1f" % (float(track["length_m"]) / 1000.0)).replace(".", ",")]
+		var card: PictureCard = PictureCard.make("track_" + str(track["id"]), str(track["name"]), line,
+				func() -> void:
+					_choice["track_id"] = track["id"]
+					_refresh(), Vector2(0, 240))
 		card.name = str(track["id"])
+		card.course = track["centerline"]
+		card.course_closed = track["type"] != "sprint"
 		card.toggle_mode = true
 		card.button_group = group
 		card.button_pressed = track["id"] == _choice["track_id"]
 		card.size_flags_horizontal = SIZE_EXPAND_FILL
-		var inner: VBoxContainer = Ui.column(4)
-		inner.mouse_filter = MOUSE_FILTER_IGNORE
-		inner.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 12)
-		var outline: TrackOutline = TrackOutline.make(track, Vector2(0, 64))
-		outline.size_flags_vertical = SIZE_EXPAND_FILL
-		inner.add_child(outline)
-		inner.add_child(Ui.label(str(track["name"]), "Heading"))
-		inner.add_child(Ui.label("%s · %s km" % ["Sprint" if track["type"] == "sprint" else "Rundkurs",
-				("%.1f" % (float(track["length_m"]) / 1000.0)).replace(".", ",")], "Muted"))
-		card.add_child(inner)
 		_cards.add_child(card)
 
 	var track: Dictionary = Catalog.track(_choice["track_id"])
