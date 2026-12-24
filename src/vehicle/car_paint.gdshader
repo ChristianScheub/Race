@@ -6,8 +6,10 @@ shader_type spatial;
 uniform vec3 paint_color : source_color = vec3(0.6, 0.02, 0.04);
 uniform float metallic : hint_range(0.0, 1.0) = 0.6;
 uniform float base_roughness : hint_range(0.0, 1.0) = 0.32;
-uniform float flake_strength : hint_range(0.0, 0.5) = 0.16;
-uniform float flake_scale = 900.0;
+uniform float flake_strength : hint_range(0.0, 0.5) = 0.28;
+uniform float flake_scale = 520.0;
+// Light catching the silhouette, so the shape reads at night.
+uniform float rim_strength : hint_range(0.0, 1.0) = 0.22;
 uniform sampler2D occlusion_map : hint_default_white, filter_linear_mipmap;
 uniform vec4 occlusion_channel = vec4(1.0, 0.0, 0.0, 0.0);
 uniform bool occlusion_on_uv2 = false;
@@ -40,6 +42,7 @@ void fragment() {
 	SPECULAR = 0.5;
 	CLEARCOAT = 1.0;
 	CLEARCOAT_ROUGHNESS = 0.03;
+	EMISSION = (paint_color * 0.6 + vec3(0.04)) * pow(1.0 - facing, 3.0) * rim_strength;
 	AO = dot(texture(occlusion_map, occlusion_on_uv2 ? UV2 : UV), occlusion_channel);
 	AO_LIGHT_AFFECT = 0.3;
 }

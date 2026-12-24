@@ -15,6 +15,20 @@ var amount: float = 0.0:
 var _rect := ColorRect.new()
 
 
+## Nitro tint at the rim, 0..1.
+var boost: float = 0.0:
+	set(value):
+		boost = value
+		(_rect.material as ShaderMaterial).set_shader_parameter("boost", value)
+
+
+## Where the followed car is on screen (UV), so that it stays sharp.
+func set_car_area(center: Vector2, radius: Vector2) -> void:
+	var material := _rect.material as ShaderMaterial
+	material.set_shader_parameter("car_center", center)
+	material.set_shader_parameter("car_radius", radius)
+
+
 func _init() -> void:
 	layer = -1
 	var material := ShaderMaterial.new()

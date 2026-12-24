@@ -1,18 +1,24 @@
 shader_type canvas_item;
 render_mode unshaded;
-// Radial blur that only touches the edges of the picture; the car and the road
-// ahead stay sharp.
+// Radial blur that only touches the edges of the picture; the followed car and
+// the road ahead stay sharp. Nitro adds a blue tint at the rim.
 
 uniform sampler2D screen : hint_screen_texture, filter_linear;
 uniform float amount : hint_range(0.0, 1.0) = 0.0;
+uniform float boost : hint_range(0.0, 1.0) = 0.0;
+// Ellipse around the car in screen UV, left sharp.
+uniform vec2 car_center = vec2(0.5, 0.72);
+uniform vec2 car_radius = vec2(0.2, 0.2);
 
 void fragment() {
 	vec2 from_center = SCREEN_UV - vec2(0.5, 0.45);
 	float edge = smoothstep(0.22, 0.62, length(from_center));
-	vec2 stride = from_center * amount * edge * 0.014;
+	float car = smoothstep(1.0, 1.45, length((SCREEN_UV - car_center) / max(car_radius, vec2(0.01))));
+	vec2 stride = from_center * amount * edge * car * 0.016;
 	vec3 sum = vec3(0.0);
-	for (int i = 0; i < 8; i++) {
+	for (int i = 0; i < 10; i++) {
 		sum += texture(screen, SCREEN_UV - stride * float(i)).rgb;
 	}
-	COLOR = vec4(sum / 8.0, 1.0);
+	float rim = smoothstep(0.35, 0.75, length(from_center)) * boost;
+	COLOR = vec4(sum / 10.0 + vec3(0.02, 0.12, 0.3) * rim * car, 1.0);
 }
