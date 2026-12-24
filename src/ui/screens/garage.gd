@@ -59,16 +59,19 @@ func _build() -> void:
 	header.add_child(_class)
 	place(header, PRESET_TOP_LEFT)
 
-	var arrows: HBoxContainer = Ui.row(16)
-	var previous: Button = Ui.button("‹", _browse.bind(-1), "", Vector2(128, 104))
+	var bottom: HBoxContainer = Ui.row(8)
+	var previous: Button = Ui.button("‹", _browse.bind(-1), "", Vector2(96, 96))
 	previous.name = "previous"
-	var following: Button = Ui.button("›", _browse.bind(1), "", Vector2(128, 104))
+	var following: Button = Ui.button("›", _browse.bind(1), "", Vector2(96, 96))
 	following.name = "next"
-	arrows.add_child(previous)
-	arrows.add_child(following)
-	place(arrows, PRESET_TOP_LEFT).position.y = 112.0
+	bottom.add_child(previous)
+	bottom.add_child(following)
+	var gap := Control.new()
+	gap.custom_minimum_size.x = 16
+	bottom.add_child(gap)
 	_tabs = Ui.row(8)
-	place(_tabs, PRESET_BOTTOM_LEFT)
+	bottom.add_child(_tabs)
+	place(bottom, PRESET_BOTTOM_LEFT)
 
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size.x = 520
@@ -109,7 +112,7 @@ func _refresh() -> void:
 				func(tab: Variant) -> void:
 					_tab = tab
 					_part = ""
-					_refresh(), 168.0))
+					_refresh(), 128.0))
 	if not owned or _tab != "looks":
 		_build_bars(car, levels)
 	_side.add_child(Ui.spacer())

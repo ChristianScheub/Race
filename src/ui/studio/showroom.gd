@@ -164,6 +164,19 @@ func show_car(car: Dictionary, color: Color, look: Dictionary = {}) -> void:
 	model.name = "Car"
 	_turntable.add_child(model)
 	CarLook.apply(model, look, color)
+	_calm_lights(model)
+
+
+## Lamps made for night racing burn out in the studio.
+func _calm_lights(model: Node3D) -> void:
+	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
+		var instance := node as MeshInstance3D
+		for surface in instance.mesh.get_surface_count():
+			var material := instance.get_active_material(surface) as BaseMaterial3D
+			if material != null and material.emission_enabled:
+				var copy := material.duplicate() as BaseMaterial3D
+				copy.emission_energy_multiplier *= 0.12
+				instance.set_surface_override_material(surface, copy)
 
 
 ## Repaints the car on the turntable.

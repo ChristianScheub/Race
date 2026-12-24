@@ -100,7 +100,9 @@ func _screen(screen: String, shot_name: String) -> void:
 
 
 func _press(name: String) -> void:
-	var found: Array[Node] = _app.screen.find_children(name + "*", "Button", true, false)
+	var found: Array[Node] = _app.screen.find_children(name, "Button", true, false)
+	if found.is_empty():
+		found = _app.screen.find_children(name + "*", "Button", true, false)
 	if found.is_empty():
 		printerr("no button " + name)
 		return
