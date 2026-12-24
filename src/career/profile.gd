@@ -26,6 +26,7 @@ const DEFAULT_SETTINGS: Dictionary = {
 	"volume_effects": 0.9,
 	"volume_music": 0.6,
 	"hud_scale": 1.0,
+	"difficulty": "medium",
 }
 
 var save_path: String = "user://profile.json"
@@ -36,6 +37,8 @@ var owned: Array = [START_CAR]
 var colors: Dictionary = {}
 var upgrades: Dictionary = {}
 var medals: Dictionary = {}
+## Story progress, see Campaign.
+var campaign: Dictionary = {}
 var best_times: Dictionary = {}
 var best_scores: Dictionary = {}
 var settings: Dictionary = DEFAULT_SETTINGS.duplicate()
@@ -53,6 +56,7 @@ func reset() -> void:
 	colors = {}
 	upgrades = {}
 	medals = {}
+	campaign = {}
 	best_times = {}
 	best_scores = {}
 	settings = DEFAULT_SETTINGS.duplicate()
@@ -79,6 +83,7 @@ func load_save() -> void:
 	colors = data.get("colors", {})
 	upgrades = data.get("upgrades", {})
 	medals = data.get("medals", {})
+	campaign = data.get("campaign", {})
 	best_times = data.get("best_times", {})
 	best_scores = data.get("best_scores", {})
 	var stored: Dictionary = data.get("settings", {})
@@ -93,6 +98,7 @@ func save() -> bool:
 	var data: Dictionary = {
 		"version": VERSION, "money": money, "selected_car": selected_car, "owned": owned,
 		"colors": colors, "upgrades": upgrades, "medals": medals,
+		"campaign": campaign,
 		"best_times": best_times, "best_scores": best_scores, "settings": settings,
 	}
 	var file: FileAccess = FileAccess.open(save_path + ".tmp", FileAccess.WRITE)
@@ -161,6 +167,20 @@ func buy_upgrade(car: Dictionary, part: String) -> bool:
 	money -= price
 	levels[part] = current + 1
 	upgrades[id] = levels
+	_commit()
+	return true
+
+
+func set_campaign(progress: Dictionary) -> void:
+	campaign = progress
+	_commit()
+
+
+## A present from the story. False if the car is owned already.
+func give_car(car_id: String) -> bool:
+	if owns(car_id):
+		return false
+	owned.append(car_id)
 	_commit()
 	return true
 

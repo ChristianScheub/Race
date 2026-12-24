@@ -23,9 +23,22 @@ func _build() -> void:
 	layout.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	body.add_child(layout)
 
+	var story: Dictionary = params.get("story", {})
 	var left: VBoxContainer = Ui.column(8)
 	left.custom_minimum_size.x = 440
 	left.add_child(Ui.label(headline(result, reward["medal"]), "Title"))
+	if not story.is_empty():
+		left.add_child(Ui.label("✔ Geschafft" if story["passed"] else "✘ Noch nicht geschafft – versuch es erneut", "Accent"))
+		if str(story["gift"]) != "":
+			left.add_child(Ui.label("★ Neues Auto: %s" % Catalog.car(story["gift"])["name"], "Accent"))
+		if not (story["cup"] as Array).is_empty():
+			var cast: Dictionary = Campaign.drivers()
+			var lines: PackedStringArray = []
+			for i in mini(3, story["cup"].size()):
+				var entry: Dictionary = story["cup"][i]
+				var who: String = "Du" if entry["who"] == Campaign.PLAYER else str(cast.get(entry["who"], {}).get("name", entry["who"]))
+				lines.append("%d. %s  %d P" % [i + 1, who, entry["points"]])
+			left.add_child(Ui.label("Cup-Stand\n" + "\n".join(lines), "Muted"))
 	var medal: Medal = Medal.make(reward["medal"], 144.0)
 	medal.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	left.add_child(medal)

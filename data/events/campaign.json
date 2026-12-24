@@ -1,0 +1,405 @@
+{
+	"chapters": [
+		{
+			"id": "prolog",
+			"title": "Prolog: Heimkehr",
+			"class": "C",
+			"gift": "",
+			"story": "Rosa Brandt ist tot, die Werkstatt Kai 7 verschuldet, und Voltara will das Gelände. Jo kommt zurück.",
+			"events": [
+				{
+					"id": "p_1",
+					"name": "Heimkehr",
+					"track_id": "harbor_night",
+					"mode": "time_trial",
+					"laps": 1,
+					"rivals": [],
+					"opponents": 0,
+					"reward": 3000,
+					"intro": [
+						{
+							"who": "lea",
+							"text": "Du bist wirklich gekommen. Der Lumo läuft noch. Zeig mir, dass du es auch noch kannst."
+						}
+					],
+					"outro": [
+						{
+							"who": "lea",
+							"text": "Da ist es ja noch. Gut. Wir haben nämlich Arbeit – und kein Geld."
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "kai7",
+			"title": "Kapitel 1: Kai 7",
+			"class": "C",
+			"gift": "tarva",
+			"story": "Die Werkstatt braucht Einnahmen. Die ersten Gegner warten am Kai.",
+			"events": [
+				{
+					"id": "k1_1",
+					"name": "Erste Fahrt",
+					"track_id": "harbor_night",
+					"mode": "circuit",
+					"laps": 2,
+					"rivals": [
+						"jonas"
+					],
+					"opponents": 3,
+					"reward": 4000,
+					"intro": [
+						{
+							"who": "jonas",
+							"text": "Ich fahr auch mit! Aber nicht so dicht auffahren, ja?"
+						}
+					]
+				},
+				{
+					"id": "k1_2",
+					"name": "Über den Pass",
+					"track_id": "alpine_pass",
+					"mode": "sprint",
+					"laps": 1,
+					"rivals": [
+						"jonas"
+					],
+					"opponents": 4,
+					"reward": 4500
+				},
+				{
+					"id": "k1_d",
+					"name": "Duell: Kaito",
+					"track_id": "harbor_night",
+					"mode": "circuit",
+					"laps": 2,
+					"rivals": [
+						"kaito"
+					],
+					"opponents": 1,
+					"reward": 7000,
+					"duel": true,
+					"intro": [
+						{
+							"who": "kaito",
+							"text": "Rosas Kind? Die hat doch nicht mal eine Kurve halten können."
+						}
+					],
+					"outro": [
+						{
+							"who": "lea",
+							"text": "Jo … das lag im Briefkasten. Pfändung. Voltara hat die Schulden gekauft."
+						},
+						{
+							"who": "lea",
+							"text": "Dreißig Tage. Dann gehört ihnen Kai 7."
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "night",
+			"title": "Kapitel 2: Nachtliga",
+			"class": "C",
+			"gift": "strix",
+			"story": "In der Nachtliga gibt es schnelles Geld. Und Leute, die mehr wissen, als sie sagen.",
+			"events": [
+				{
+					"id": "n_1",
+					"name": "Ausscheiden am Kai",
+					"track_id": "harbor_night",
+					"mode": "elimination",
+					"laps": 1,
+					"rivals": [
+						"kaito",
+						"jonas"
+					],
+					"opponents": 5,
+					"reward": 7000
+				},
+				{
+					"id": "n_2",
+					"name": "Quer mit Lea",
+					"track_id": "harbor_night",
+					"mode": "drift",
+					"laps": 1,
+					"rivals": [],
+					"opponents": 0,
+					"reward": 7000,
+					"intro": [
+						{
+							"who": "lea",
+							"text": "Vergiss die Uhr. Heute zählt nur, wie schön du quer stehst."
+						}
+					]
+				},
+				{
+					"id": "n_3",
+					"name": "Wüstenrunde",
+					"track_id": "desert_loop",
+					"mode": "circuit",
+					"laps": 2,
+					"rivals": [
+						"kaito",
+						"lea"
+					],
+					"opponents": 5,
+					"reward": 8000
+				},
+				{
+					"id": "n_d",
+					"name": "Duell: Tarek",
+					"track_id": "harbor_night",
+					"mode": "circuit",
+					"laps": 3,
+					"rivals": [
+						"tarek"
+					],
+					"opponents": 1,
+					"reward": 12000,
+					"duel": true,
+					"intro": [
+						{
+							"who": "tarek",
+							"text": "In meiner Liga zahlt der Verlierer. Und du kannst dir nicht leisten zu verlieren."
+						}
+					],
+					"outro": [
+						{
+							"who": "tarek",
+							"text": "Sauber gefahren. Frag am Pass nach der Telemetrie. Rosa ist nie einfach abgeflogen."
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "pass",
+			"title": "Kapitel 3: Der Pass",
+			"class": "B",
+			"gift": "korvid",
+			"story": "Nika hat die Aufzeichnung von damals. Sie gibt sie nur jemandem, der sie lesen kann.",
+			"events": [
+				{
+					"id": "a_1",
+					"name": "Gegen Nikas Geist",
+					"track_id": "alpine_pass",
+					"mode": "time_trial",
+					"laps": 1,
+					"rivals": [],
+					"opponents": 0,
+					"reward": 10000,
+					"ghost": "nika",
+					"intro": [
+						{
+							"who": "nika",
+							"text": "Ich habe die Aufzeichnung von damals. Ich gebe sie jemandem, der sie lesen kann. Beweise es."
+						}
+					]
+				},
+				{
+					"id": "a_2",
+					"name": "Passfeld",
+					"track_id": "alpine_pass",
+					"mode": "sprint",
+					"laps": 1,
+					"rivals": [
+						"tarek",
+						"lea"
+					],
+					"opponents": 5,
+					"reward": 11000
+				},
+				{
+					"id": "a_d",
+					"name": "Duell: Nika",
+					"track_id": "alpine_pass",
+					"mode": "sprint",
+					"laps": 1,
+					"rivals": [
+						"nika"
+					],
+					"opponents": 1,
+					"reward": 16000,
+					"duel": true,
+					"intro": [
+						{
+							"who": "nika",
+							"text": "Keine Tricks. Nur die Linie."
+						}
+					],
+					"outro": [
+						{
+							"who": "nika",
+							"text": "Hier. Sieh dir die Kurve an."
+						},
+						{
+							"who": "lea",
+							"text": "Die Bremsen. Vierzig Meter vor der Kurve gelöst – ohne Befehl. Das war kein Fahrfehler."
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "ghost",
+			"title": "Kapitel 4: Rosas Geist",
+			"class": "B",
+			"gift": "zephra",
+			"story": "Rosas letzte Bestzeit liegt noch in der Telemetrie. Und jemand aus Voltara kennt die Wahrheit.",
+			"events": [
+				{
+					"id": "g_1",
+					"name": "Rosas Geist",
+					"track_id": "desert_loop",
+					"mode": "time_trial",
+					"laps": 1,
+					"rivals": [],
+					"opponents": 0,
+					"reward": 12000,
+					"ghost": "rosa",
+					"intro": [
+						{
+							"who": "lea",
+							"text": "Das ist ihre Runde. Die echte. Fahr sie mit ihr."
+						}
+					]
+				},
+				{
+					"id": "g_2",
+					"name": "Die Letzten fliegen",
+					"track_id": "desert_loop",
+					"mode": "elimination",
+					"laps": 1,
+					"rivals": [
+						"tarek",
+						"mara"
+					],
+					"opponents": 5,
+					"reward": 13000
+				},
+				{
+					"id": "g_3",
+					"name": "Nicht allein",
+					"track_id": "harbor_night",
+					"mode": "circuit",
+					"laps": 2,
+					"rivals": [
+						"kaito",
+						"mara",
+						"vito"
+					],
+					"opponents": 5,
+					"reward": 14000,
+					"intro": [
+						{
+							"who": "kaito",
+							"text": "Ich lag falsch, was Rosa angeht. Die Voltara-Wagen übernehme ich. Du fährst."
+						}
+					]
+				},
+				{
+					"id": "g_d",
+					"name": "Duell: Mara",
+					"track_id": "harbor_night",
+					"mode": "circuit",
+					"laps": 3,
+					"rivals": [
+						"mara"
+					],
+					"opponents": 1,
+					"reward": 20000,
+					"duel": true,
+					"intro": [
+						{
+							"who": "mara",
+							"text": "Ich habe damals unterschrieben, was sie mir hingelegt haben."
+						}
+					],
+					"outro": [
+						{
+							"who": "mara",
+							"text": "Die Wartung an Rosas Auto kam von Voltara. Gewinn die Nacht, und ich sage aus. Vor allen."
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "voltara",
+			"title": "Kapitel 5: Voltara-Nacht",
+			"class": "A",
+			"gift": "axon",
+			"cup": true,
+			"story": "Drei Rennen, eine Punktwertung. Alles oder nichts.",
+			"events": [
+				{
+					"id": "v_1",
+					"name": "Cup 1: Hafen",
+					"track_id": "harbor_night",
+					"mode": "circuit",
+					"laps": 3,
+					"rivals": [
+						"vito",
+						"mara",
+						"nika",
+						"tarek",
+						"kaito"
+					],
+					"opponents": 5,
+					"reward": 18000,
+					"intro": [
+						{
+							"who": "vito",
+							"text": "Werkstätten wie deine sind Folklore. Ich kaufe Folklore. Oder ich schließe sie."
+						}
+					]
+				},
+				{
+					"id": "v_2",
+					"name": "Cup 2: Pass",
+					"track_id": "alpine_pass",
+					"mode": "sprint",
+					"laps": 1,
+					"rivals": [
+						"vito",
+						"mara",
+						"nika",
+						"tarek",
+						"kaito"
+					],
+					"opponents": 5,
+					"reward": 18000
+				},
+				{
+					"id": "v_3",
+					"name": "Cup 3: Wüste",
+					"track_id": "desert_loop",
+					"mode": "circuit",
+					"laps": 3,
+					"rivals": [
+						"mara",
+						"nika",
+						"tarek",
+						"kaito",
+						"vito"
+					],
+					"opponents": 5,
+					"reward": 40000,
+					"outro": [
+						{
+							"who": "mara",
+							"text": "Ich sage aus. Jedes Wort."
+						},
+						{
+							"who": "lea",
+							"text": "Das Schild leuchtet wieder. Und Jo – neue Kundschaft steht schon vor dem Tor."
+						}
+					]
+				}
+			]
+		}
+	]
+}

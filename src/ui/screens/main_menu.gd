@@ -8,15 +8,23 @@ func _init() -> void:
 
 func _build() -> void:
 	var menu: VBoxContainer = Ui.column(16)
-	for entry: Array in [["KARRIERE", "career"], ["GARAGE", "garage"],
-			["EINSTELLUNGEN", "settings"], ["CREDITS", "credits"]]:
+	var bottom_row: HBoxContainer = Ui.row(16)
+	for entry: Array in [["KAMPAGNE", "campaign", 392], ["SERIEN", "career", 392], ["GARAGE", "garage", 392],
+			["EINSTELLUNGEN", "settings", 244], ["CREDITS", "credits", 132]]:
 		var target: String = entry[1]
-		var button: Button = Ui.button(entry[0], func() -> void: app.call("go", target), "", Vector2(360, 96))
+		var button: Button = Ui.button(entry[0], func() -> void: app.call("go", target), "", Vector2(entry[2], 96))
 		button.name = target
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		menu.add_child(button)
+		if target in ["settings", "credits"]:
+			button.add_theme_font_size_override("font_size", 26)
+			bottom_row.add_child(button)
+		else:
+			menu.add_child(button)
+	menu.add_child(bottom_row)
 	var logo: VBoxContainer = Ui.column(0)
-	logo.add_child(Ui.label("RACE", "Logo"))
+	var word: Label = Ui.label("RACE", "Logo")
+	word.add_theme_font_size_override("font_size", 112)
+	logo.add_child(word)
 	logo.add_child(Ui.label("STRASSEN BEI NACHT", "Accent"))
 	place(logo, PRESET_TOP_LEFT).position.y -= 112.0
 	place(menu, PRESET_BOTTOM_LEFT)

@@ -1,4 +1,5 @@
 extends Screen
+class_name CareerScreen
 ## The series on the left, their events as cards, start bottom right.
 
 var _series_index: int = 0
@@ -9,7 +10,7 @@ static var _last_series: int = 0
 
 
 func _init() -> void:
-	title = "KARRIERE"
+	title = "SERIEN"
 	car_framing = 2.0
 
 
