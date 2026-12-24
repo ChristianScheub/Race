@@ -1,37 +1,52 @@
 # Was bis „Bombe“ noch fehlt
 
-Stand: 24.12.2026, 17:25 UTC. Gepflegt von der UX-Session, wird bei jeder Lieferung aktualisiert.
+Stand: 24.12.2026, 18:15 UTC. Neu priorisiert nach dem Urteil „Auflösung und Effekte noch ultra unrealistisch“ (`docs/GRAFIKOFFENSIVE.md`). Gepflegt von der UX-Session.
 
-**Grundlage:** Rennbilder (`claude/race-ui`: `docs/previews/ui/race_*.jpg`), Fahrbilder (`claude/driving`: `docs/previews/driving/`), Hafen auf `main` (`docs/previews/tracks/`, `mobile`-Renderer), Auto (`claude/cars`) und Play-Store-Bilder von NFS No Limits, Asphalt Legends und CarX Street (Werbematerial, also eher geschönt).
+## Wie belastbar das ist
 
-**Nicht beurteilt:** Bildrate, Fahrgefühl, Ton, Touch auf echtem Gerät. Tuning lag noch in keinem Bild vor.
+**Bilder in Stufe „Hoch“, Forward+, 2400×1080 und in Stufe „Mittel“ lagen noch nicht vor.** Verglichen habe ich die neuesten Bilder (1920×1080 bis 2340×1080, Software-Rendering, Grafikstufe meist nicht angegeben) direkt neben Play-Store-Bildern von NFS No Limits (Werbematerial, eher geschönt). Die Noten sind deshalb vorläufig. Die Ursachen in der Spalte „Verdacht“ stammen aus `GRAFIKOFFENSIVE.md` bzw. sind Vermutungen; ich habe sie nicht nachgemessen.
 
-Die Rennbilder zeigen noch den alten Low-Poly-Hafen; sie zählen hier nur für HUD und Gegner.
+## Schärfe und Effekte (1 = weit weg, 5 = auf Vorbildniveau)
+
+| Merkmal | Note | Was man im Vergleich sieht |
+|---|---|---|
+| Schärfe, Kanten | 2 | Zäune, Gitter und ferne Kräne zerfallen in Flimmermuster, Fensterpunkte statt Fassaden, gestrichelte Kanten am Auto. |
+| Nitro | 1 | Vorbild: breite blauviolette Flamme, die Heck und Straße einfärbt. Wir: zwei kleine weiße Kegel. |
+| Reifenrauch | 1 | Vorbild: dichte, beleuchtete Staubwolke. Wir: grauer Schleier. |
+| Reifenspuren | 1 | Vorbild: kräftige schwarze Bögen. Wir: in keinem Bild erkennbar. |
+| Nässe, Spiegelungen auf der Straße | 2 | Zwei helle Streifen statt Spiegelungen von Lampen und Neon. |
+| Lack und Spiegelung am Auto | 2 | Nachts stumpf und dunkel, keine wandernden Lichtbänder, keine Flocken. |
+| Farbe, Bloom, Kamerabild | 2 | Vorbild: warm-kalt, leuchtende Himmel. Wir: grau-braun, flau. |
+| Tempogefühl (Unschärfe) | 2 | Verschmiert grob, auch das Heck des eigenen Autos. |
+| Funken, Gischt, Staub, Hitzeflimmern | 1 | In keinem Bild gesehen. |
 
 ## Priorisierte Liste
 
-| Rang | Was fehlt (Vorbild → wir) | Paket | Stand |
+| Rang | Was fehlt | Paket | Verdacht / erster Schritt |
 |---|---|---|---|
-| 1 | Gegner sind richtige Autos. Bei uns fahren **Quaderautos** mit; im Vorbild hat jedes Feld verschiedene, detaillierte Wagen. Erst ein Auto von sechs ist da. | Autos, Menüs | offen |
-| 2 | Nasse Nachtstraße mit Spiegelungen von Neon und Lampen. Auf `main` liegen **zwei gerade helle Streifen** auf jeder Ansicht, ohne Quelle; Nässe und Spiegelungen aus dem Muster sind kaum noch da. | Strecken | offen |
-| 3 | Das Auto ist der Star: Lack spiegelt Lichtbänder, leuchtet an den Kanten, Flocken, satter Kontaktschatten. Bei uns nachts stumpf, Schatten schwach. | Fahren, Autos | offen |
-| 4 | Nitro mit langen Flammen, Licht auf der Straße, Blickwinkelstoß, Randeffekt. Bei uns zwei kleine Kegel; Bild fast wie ohne Nitro. | Fahren | offen |
-| 5 | Drift mit dicken Rauchwolken und schwarzen Spuren. Bei uns ein blasser Schleier, keine Spuren sichtbar. | Fahren | offen |
-| 6 | Kulisse ohne Grundkörper: Hochhäuser sind schwarze Klötze mit Fensterpunkten, das Schiff ein schwarzer Balken, die Brücke eine glatte weiße Platte, Kräne dünne gelbe Drähte. | Strecken | offen |
-| 7 | Farbe und Kontrast: Vorbilder sind satt mit warm-kalt-Kontrast; unser Bild ist grau-braun und flau. | Strecken, Fahren | offen |
-| 8 | Containerwände mit Tiefe: gebackene Verdeckung, Rost, Dellen, versetzte Stapel statt identischer Blöcke mit riesiger Schrift. | Strecken | offen |
-| 9 | Leben am Rand und Wahrzeichen: Fahnen, Bögen, Kurvenpfeile, Funken, Dampf, Lichtmasten in dichter Folge. | Strecken | offen |
-| 10 | Unschärfe nur am Rand: bei uns verschmiert bei 220 km/h und Nitro auch das Heck des eigenen Autos. | Fahren | offen |
-| 11 | Touch-Knöpfe im Spielstil statt großer dünner Kreise; Bremse und Handbremse sind als Symbol nicht erkennbar. | Fahren | offen |
-| 12 | Heck und Innenraum: weißer Überrollkäfig zieht den Blick, Heckanbauten wirken angeklebt. | Autos | offen |
-| 13 | Menüs mit Auto in beleuchteter Halle. Geprüft (PR #20): Oberflächen gut; die Studioszene ist überstrahlt, spiegelt falsch und hat keinen Raum. Tuning noch ungesehen. | Menüs | offen |
-| 14 | Rennmomente: Ereignisse („Drift +125“, Überholen, Zieleinlauf), Countdown, der keine Gegner verdeckt. | Menüs | offen |
-| 15 | Alpenpass und Wüstenring im Foto-Look (die Kampagne braucht beide). Alpenpass knapp vor der Freigabe (Felsanschnitte, helle Büschel, Häuser); Wüste geliefert, noch deutlich offen (Felsen, Kacheln, Gebäude, Boden, Sonnenuntergang). | Strecken | in Arbeit |
+| 1 | **Schärfe:** native Auflösung, saubere Kanten, keine vergröberten Modelle. | Fahren | 77 %/67 % Renderauflösung, MSAA 2x, LOD-Schwelle 2–4 |
+| 2 | **Autos verbeult:** In Godot haben mehrere Karosserien Knitterfalten und gezackte Kanten an den Scheiben. | Autos, Fahren | vermutlich automatische LODs oder Normalen; auch Netz nach der Verformung prüfen |
+| 3 | **Nitro** mit Bildfolge, Licht auf der Straße, Blickwinkelstoß, Hitzeflimmern. | Fahren | |
+| 4 | **Drift:** beleuchteter Rauch (Flipbook), Reifenspuren. | Fahren | 36 Teilchen, Deckkraft 0,22, unbeleuchtet |
+| 5 | **Nasse Straße** mit Lampen- und Neonspiegelungen, auch auf „Mittel“. | Strecken | Glanzlichter auf „medium“ aus |
+| 6 | **Lack:** Reflexionssonde ab „Mittel“, Flocken, Klarlack, Kontaktschatten. | Fahren, Autos | Sonde erst ab „Hoch“ |
+| 7 | **Kamerabild:** Farbkorrektur je Strecke, Bloom, Vignette; Unschärfe ohne eigenes Auto. | Fahren | |
+| 8 | **Kulisse:** Hochhäuser, Schiff, Brücke, ferne Berge, Felswände als Scan bzw. Panorama. | Strecken | Grundkörper |
+| 9 | **Nahe Flächen** mit 2048 px und Detail-Normalmap, ASTC. | Strecken | |
+| 10 | **Sechs Autos unterscheidbar:** gleiche Front, gleiche Leuchten, vier fast gleiche Umrisse. | Autos | |
+| 11 | **Garage und Menü:** Kontaktschatten, echte Halle statt schwarzer Felder. | Menüs | |
+| 12 | **Leben am Rand:** Masten, Fahnen, Bögen, Dampf, Zuschauer. | Strecken | |
+| 13 | **Touch-Knöpfe** im Spielstil statt großer dünner Kreise. | Fahren | |
+| 14 | **Rennmomente:** Ereignisanzeigen, Überholen, Zieleinlauf. | Menüs | |
 
 ## Schon gut
 
-- HUD-Anordnung und Lesbarkeit entsprechen den Vorbildern.
-- Verfolgerkamera: Auto etwa 29 % der Bildbreite, Sichtweite passt.
-- Tempo 220 ist im Standbild klar von 50 zu unterscheiden.
-- Axon One besteht in den Blender-Bildern den Foto-Test.
-- Die Fahrbahntextur ist echter Asphalt.
+- Acht Bildschirme freigegeben (Schnelles Rennen, Karriere, Pause, Credits, Ergebnis, Kampagne, Einstellungen, Renn-HUD).
+- Alle sechs Autos, alle drei Strecken sind geliefert.
+- Kamera, HUD-Anordnung, echte Asphalttextur, Blender-Bilder der Autos.
+
+## Nächste Lieferungen für die Prüfung
+
+Je Grafik-PR Vorher/Nachher, jeweils **2400×1080 in „Hoch“ (Forward+) und in „Mittel“**, mit Angabe der Stufe im Dateinamen: Fahrt bei 220, Nitro, Drift, Hafen nass, ein Auto nah von hinten.
+
+**Nicht beurteilt:** Bildrate (auf keinem Handy gemessen), Fahrgefühl, Ton.
