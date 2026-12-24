@@ -34,6 +34,7 @@ var _kick: float = 0.0
 var _boost: float = 0.0
 var _was_nitro: bool = false
 var _probe: ReflectionProbe
+var _car_lights: Array[DirectionalLight3D] = []
 
 
 func _ready() -> void:
@@ -46,7 +47,28 @@ func _ready() -> void:
 	add_child(_blur)
 	Graphics.quality_changed.connect(_update_probe)
 	_update_probe()
+	_add_car_lights.call_deferred()
 
+
+## Photographer's lights that only touch the cars: a soft fill from behind the
+## camera and an edge light from the front. Strong at night, almost off in
+## sunshine.
+func _add_car_lights() -> void:
+	var sun_energy: float = 0.0
+	for node: Node in get_tree().root.find_children("*", "DirectionalLight3D", true, false):
+		sun_energy = maxf(sun_energy, (node as DirectionalLight3D).light_energy)
+	var strength: float = clampf(1.15 - sun_energy, 0.1, 1.0)
+	# pitch, yaw relative to the camera, energy, colour
+	for setup: Array in [[-25.0, 30.0, 0.9, Color("#cfd8ff")], [-30.0, 195.0, 1.6, Color("#ffd9b0")]]:
+		var light := DirectionalLight3D.new()
+		light.light_cull_mask = VehicleVisuals.CAR_LAYER
+		light.light_energy = float(setup[2]) * strength
+		light.light_color = setup[3]
+		light.shadow_enabled = false
+		light.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+		light.rotation_degrees = Vector3(setup[0], setup[1], 0.0)
+		add_child(light)
+		_car_lights.append(light)
 
 ## Surroundings in the paint of the followed car (from "medium" on). The probe
 ## is re-rendered over a few frames each time it is moved; on "medium" it moves
@@ -129,7 +151,9 @@ func _process(delta: float) -> void:
 			_probe.global_position = spot
 	_impact = move_toward(_impact, 0.0, delta * 2.5)
 	look_at_from_position(at, look, Vector3.UP)
-	_blur.amount = speed_factor if motion_blur_enabled else 0.0
+	# Barely any blur in normal driving, so the track stays crisp; it is the
+	# nitro that smears the edges.
+	_blur.amount = speed_factor * 0.2 + _boost * 0.8 if motion_blur_enabled else 0.0
 	_blur.boost = _boost
 	_keep_car_sharp(car)
 	_snap = false
