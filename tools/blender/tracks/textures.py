@@ -44,8 +44,8 @@ def lum(a):
 
 
 save("asphalt_albedo", load("tex/asphalt_pit_lane_diff.jpg", (2048, 2048)), 84)
-save("asphalt_normal", load("tex/asphalt_pit_lane_normal.jpg", (1024, 1024)))
-save("asphalt_rough", load("tex/asphalt_pit_lane_rough.jpg", (1024, 1024)))
+save("asphalt_normal", load("tex/asphalt_pit_lane_normal.jpg", (2048, 2048)), 86)
+save("asphalt_rough", load("tex/asphalt_pit_lane_rough.jpg", (2048, 2048)), 86)
 save("concrete_albedo", load("tex/concrete_floor_worn_001_diff.jpg", (1024, 1024)))
 save("concrete_normal", load("tex/concrete_floor_worn_001_normal.jpg", (1024, 1024)))
 rusty = load("tex/rusty_metal_02_diff.jpg", (1024, 1024))
@@ -73,8 +73,9 @@ elif TRACK == "desert_loop":
 else:
     scans(("rock_moss_set_01", 1024), ("boulder_01", 512))
     for name, asset in (("grass", "aerial_grass_rock"), ("rock", "rock_face_03"), ("snow", "snow_02")):
-        save(name + "_albedo", load(f"tex/{asset}_diff.jpg", (1024, 1024)))
-        save(name + "_normal", load(f"tex/{asset}_normal.jpg", (1024, 1024)))
+        size = 1024 if name == "snow" else 2048
+        save(name + "_albedo", load(f"tex/{asset}_diff.jpg", (size, size)), 84)
+        save(name + "_normal", load(f"tex/{asset}_normal.jpg", (size, size)), 84)
     for name, asset in (("planks", "brown_planks_05"), ("plaster", "painted_plaster_wall"),
                         ("rooftile", "grey_roof_tiles"), ("stone", "old_stone_wall")):
         save(name + "_albedo", load(f"tex/{asset}_diff.jpg", (1024, 1024)))
@@ -180,6 +181,13 @@ for k, (label, fg, bg) in enumerate(SIGNS):
         for j in range(8):
             x0 = 40 + j * 122
             d.polygon([(x0, 16), (x0 + 60, 16), (x0 + 112, 64), (x0 + 60, 112), (x0, 112), (x0 + 52, 64)], fill=fg)
+    if TRACK == "alpine_pass":  # daylight: printed banners that have seen weather, not neon
+        a = np.asarray(im, np.float32) / 255
+        a = lum(a)[..., None] * 0.35 + a * 0.65
+        dirt = noise(128, 1024, 16, 40 + k)
+        a = a * (0.72 + 0.2 * dirt)[..., None] + 0.05
+        a[96:] *= np.linspace(1.0, 0.7, 32)[:, None, None]
+        im = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8))
     atlas.paste(im, (0, k * 128))
 atlas.save(os.path.join(OUT, "signs_albedo.jpg"), quality=90)
 shutil.copyfile(os.path.join(SRC, f"sky_{TRACK}.hdr"), os.path.join(os.path.dirname(OUT.rstrip("/")), "sky.hdr"))

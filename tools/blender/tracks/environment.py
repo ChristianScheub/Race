@@ -36,15 +36,15 @@ def settings(path, text):
 
 
 DAY = {"energy_multiplier = 0.17": "energy_multiplier = 0.9",
-       "ambient_light_source = 2": "ambient_light_source = 3", "ambient_light_energy = 0.9": "ambient_light_energy = 0.72",
-       "tonemap_exposure = 1.35": "tonemap_exposure = 1.0", "glow_intensity = 0.6": "glow_intensity = 0.25",
+       "ambient_light_source = 2": "ambient_light_source = 3", "ambient_light_energy = 0.9": "ambient_light_energy = 0.62",
+       "tonemap_exposure = 1.35": "tonemap_exposure = 0.82", "glow_intensity = 0.6": "glow_intensity = 0.25",
        "fog_light_color = Color(0.07, 0.09, 0.14, 1)": "fog_light_color = Color(0.62, 0.72, 0.85, 1)",
-       "fog_density = 0.0018": "fog_density = 0.00038", "adjustment_saturation = 1.22": "adjustment_saturation = 1.0",
-       "Color(0.6, 0.72, 1, 1)": "Color(1, 0.94, 0.84, 1)", "light_energy = 0.45": "light_energy = 1.25",
+       "fog_density = 0.0018": "fog_density = 0.00008", "adjustment_saturation = 1.22": "adjustment_saturation = 0.96",
+       "Color(0.6, 0.72, 1, 1)": "Color(1, 0.94, 0.84, 1)", "light_energy = 0.45": "light_energy = 1.7",
        "directional_shadow_max_distance = 80.0": "directional_shadow_max_distance = 110.0",
        # where the sun stands in the sky picture
        "Transform3D(0.79828, 0.38379, -0.46416, -0.00000, 0.77068, 0.63723, 0.60228, -0.50869, 0.61522, 0, 60, 0)":
-       "Transform3D(0.82743, 0.41718, -0.37594, -0.00000, 0.66943, 0.74287, 0.56157, -0.61467, 0.55391, 0, 60, 0)"}
+       "Transform3D(0.58785, 0.54273, -0.59990, -0.00000, 0.74156, 0.67089, 0.80897, -0.39438, 0.43593, 0, 60, 0)"}
 
 
 def mountains(tscn, track_id):
@@ -104,6 +104,8 @@ def write(track_id):
         if not name.endswith(".import"):
             normal = 1 if "_normal" in name else 0
             text = TEXTURE_SETTINGS.format(mode=2, normal=normal, mipmaps="true")
+            if name.startswith("asphalt"):  # the surface seen closest: best block format
+                text += "compress/high_quality=true\n"
             if name.startswith("mountains"):  # seen 1:1 by the sky shader, best block format
                 text = TEXTURE_SETTINGS.format(mode=2, normal=0, mipmaps="false") + "compress/high_quality=true\n"
             settings(os.path.join(out, "tex", name), text)
