@@ -84,8 +84,8 @@ Verglichen mit einem Real-Racing-3-Rennbild.
 
 | Rang | Was | Prüfung | Paket |
 |---|---|---|---|
-| 1 | Serien, Kapitel und Rennen als große Bildkarten mit eigenen Renderbildern | keine reine Textkachel mehr | Menüs, Autos |
-| 2 | Hauptmenü als Übersicht: große Karte „Kampagne“ mit Auto in Szene, daneben Serien, schnelles Rennen, Garage | Bildschirmfoto neben Vorbild | Menüs |
+| 1 | Serien, Kapitel und Rennen als große Bildkarten mit eigenen Renderbildern (Autoauswahl erledigt, PR #59) | keine reine Textkachel mehr | Menüs, Autos |
+| 2 | ~~Hauptmenü als Übersicht~~ freigegeben (PR #59) | – | – |
 | 3 | Tuningteile als Karten mit Detailbild und „2 von 3 eingebaut“, Werte mit Einheiten (km/h, s, m) oben | Bildschirmfoto | Menüs, Autos |
 | 4 | Fortschritt: Prozentband, Autozahl, Medaillenleiste | auf jeder Serienkarte | Menüs |
 | 5 | Feste Kopfleiste mit Guthaben, unscharfe 3D-Szene als Hintergrund | alle Menüseiten | Menüs |
