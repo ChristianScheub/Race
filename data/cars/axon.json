@@ -1,0 +1,17 @@
+{
+  "id": "axon",
+  "name": "Axon One",
+  "class": "A",
+  "model": "res://assets/cars/axon/axon.glb",
+  "mass_kg": 1500,
+  "top_speed_kmh": 345,
+  "accel_0_100_s": 2.7,
+  "handling": 0.9,
+  "braking": 0.9,
+  "nitro": 0.85,
+  "wheelbase_m": 2.711,
+  "track_width_m": 1.891,
+  "wheel_radius_m": 0.372,
+  "price": 120000,
+  "default_color": "#d40000"
+}

@@ -17,6 +17,10 @@ const DEFAULT_SETTINGS: Dictionary = {
 	"controls_scale": 1.0,
 	"controls_opacity": 0.8,
 	"controls_mirrored": false,
+	"controls_inset": 0.0,
+	"controls_raise": 0.0,
+	"steering_sensitivity": 1.0,
+	"countersteer_assist": 0.6,
 	"vibration": true,
 	"camera_shake": true,
 	"motion_blur": true,
@@ -36,6 +40,9 @@ var selected_car: String = START_CAR
 var owned: Array = [START_CAR]
 var colors: Dictionary = {}
 var upgrades: Dictionary = {}
+## Per car: the free sliders (Upgrades.SLIDERS) and the looks (CarLook).
+var setups: Dictionary = {}
+var looks: Dictionary = {}
 var medals: Dictionary = {}
 ## Story progress, see Campaign.
 var campaign: Dictionary = {}
@@ -55,6 +62,8 @@ func reset() -> void:
 	owned = [START_CAR]
 	colors = {}
 	upgrades = {}
+	setups = {}
+	looks = {}
 	medals = {}
 	campaign = {}
 	best_times = {}
@@ -82,6 +91,8 @@ func load_save() -> void:
 		selected_car = START_CAR
 	colors = data.get("colors", {})
 	upgrades = data.get("upgrades", {})
+	setups = data.get("setups", {})
+	looks = data.get("looks", {})
 	medals = data.get("medals", {})
 	campaign = data.get("campaign", {})
 	best_times = data.get("best_times", {})
@@ -100,7 +111,8 @@ func load_save() -> void:
 func save() -> bool:
 	var data: Dictionary = {
 		"version": VERSION, "money": money, "selected_car": selected_car, "owned": owned,
-		"colors": colors, "upgrades": upgrades, "medals": medals,
+		"colors": colors, "upgrades": upgrades,
+		"setups": setups, "looks": looks, "medals": medals,
 		"campaign": campaign,
 		"best_times": best_times, "best_scores": best_scores, "settings": settings,
 	}
@@ -145,6 +157,33 @@ func select_car(car_id: String) -> bool:
 
 func upgrades_of(car_id: String) -> Dictionary:
 	return (upgrades.get(car_id, {}) as Dictionary).duplicate()
+
+
+func setup_of(car_id: String) -> Dictionary:
+	return (setups.get(car_id, {}) as Dictionary).duplicate()
+
+
+func set_slider(car_id: String, key: String, value: float) -> void:
+	var setup: Dictionary = setup_of(car_id)
+	setup[key] = clampf(value, -1.0, 1.0)
+	setups[car_id] = setup
+	_commit()
+
+
+func look_of(car_id: String) -> Dictionary:
+	return (looks.get(car_id, {}) as Dictionary).duplicate()
+
+
+func set_look(car_id: String, key: String, value: String) -> void:
+	var look: Dictionary = look_of(car_id)
+	look[key] = value
+	looks[car_id] = look
+	_commit()
+
+
+## The car as it is raced: parts and sliders applied.
+func tuned(car: Dictionary) -> Dictionary:
+	return Upgrades.apply(car, upgrades_of(car["id"]), setup_of(car["id"]))
 
 
 func buy_car(car: Dictionary) -> bool:

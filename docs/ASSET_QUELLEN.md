@@ -46,3 +46,21 @@ Alles von Poly Haven, CC0. Die Fotos und Scans werden beim Bauen geladen (`tools
 | https://polyhaven.com/a/namaqualand_boulder_02 | Greg Zaal, Rico Cilliers | CC0 | Felsen (Wüstenring) |
 | https://polyhaven.com/a/namaqualand_boulder_05 | Jenelle van Heerden, Dario Barresi | CC0 | Steine (Wüstenring) |
 | https://polyhaven.com/a/qwantani_sunset_puresky | Greg Zaal, Jarod Guest | CC0 | Abendhimmel (Wüstenring) |
+
+## Autos
+
+### Car Concept (Grundlage für alle sechs Autos)
+
+- Quelle: https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept
+- Autor: Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH
+- Lizenz: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Ursprung laut Quelle: [„Free Concept Car 004“ von Unity Fan](https://sketchfab.com/3d-models/free-concept-car-004-public-domain-cc0-4cba124633eb494eadc3bb0c4660ad7e) (CC0)
+- Credits-Text: „Car Concept“ von Eric Chadwick (Darmstadt Graphics Group GmbH), CC BY 4.0, verändert.
+- Änderungen: Logos und Marken entfernt (Kennzeichen, Reifenflanke mit Relief, Lenkrad-Emblem; alle drei sind von der Lizenz ausgenommen), Ersatztexturen selbst erzeugt; Vorderräder gerade gestellt; ausgerichtet und skaliert; Knoten und Materialien auf den Projektvertrag umbenannt; Türen und Hauben zu `Body` zusammengefasst; Glas von Transmission auf Alpha-Blend umgestellt; Bremsscheiben-Textur ersetzt; Diffusor, Endrohre, Gitter, Lufteinlässe, Splitter, Leuchten-Innenleben und Kontaktschatten ergänzt (eigene Arbeit); Flocken-Normalmap im Lack entfernt; Farbvarianten entfernt. Die anderen fünf Autos sind davon abgeleitet: Proportionen und Dachlinie verformt, eigene Felgen, Anbauteile, Farben und Kennzeichen (eigene Arbeit). Die CC-BY-Nennung gilt für alle sechs.
+
+## Autos: HDRIs und Schrift (nur Vorschaubilder bzw. erzeugte Texturen)
+
+`quarry_01` (2k) von [Poly Haven](https://polyhaven.com/a/quarry_01), Lizenz CC0.
+Die Godot-Testbilder verwendeten zusätzlich `venice_sunset` (CC0, Poly Haven).
+
+DejaVu Sans Bold (freie DejaVu-Lizenz), als Pixel in Reifen- und Kennzeichentextur.

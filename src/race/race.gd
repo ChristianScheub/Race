@@ -87,7 +87,7 @@ func _spawn_field() -> void:
 		var color: Color
 		if is_player:
 			racer.name = "Du"
-			data = Upgrades.apply(own, Profile.upgrades_of(own["id"]))
+			data = Profile.tuned(own)
 			color = Color(str(config["color"]))
 			player = racer
 		else:
@@ -114,6 +114,8 @@ func _spawn_field() -> void:
 		vehicle.transform = pose
 		add_child(vehicle)
 		vehicle.call("reset_to", pose)
+		if is_player:
+			CarLook.apply(vehicle, Profile.look_of(own["id"]), color)
 		vehicle.set("controls_enabled", false)
 		racer.vehicle = vehicle
 		if not is_player:
@@ -136,11 +138,14 @@ func _spawn_player_parts() -> void:
 	_controls = Parts.player_input()
 	_controls.set("vehicle", player.vehicle)
 	for key: String in ["scheme", "auto_throttle", "steering_assist", "tilt_sensitivity",
-			"controls_scale", "controls_opacity", "controls_mirrored"]:
+			"controls_scale", "controls_opacity", "controls_mirrored", "steering_sensitivity",
+			"countersteer_assist", "vibration"]:
 		Parts.put(_controls, key, Profile.setting(key))
 	# Names used by the input scene of the driving package.
 	Parts.put(_controls, "button_scale", Profile.setting("controls_scale"))
 	Parts.put(_controls, "button_opacity", Profile.setting("controls_opacity"))
+	Parts.put(_controls, "controls_offset", Vector2(float(Profile.setting("controls_inset")),
+			float(Profile.setting("controls_raise"))))
 	Parts.put(_controls, "tilt_range_deg", 28.0 / float(Profile.setting("tilt_sensitivity")))
 	add_child(_controls)
 	_controls.call("set_track", path.points)
@@ -151,7 +156,7 @@ func _spawn_player_parts() -> void:
 
 func _setup_time_trial() -> void:
 	var key: String = "%s:time_trial:%d" % [config["track_id"], config["laps"]]
-	var car: Dictionary = Upgrades.apply(Catalog.car(str(config["car_id"])), Profile.upgrades_of(str(config["car_id"])))
+	var car: Dictionary = Profile.tuned(Catalog.car(str(config["car_id"])))
 	# Medal times follow from the distance and what the car can do.
 	var pace: float = float(car["top_speed_kmh"]) / 3.6 * 0.6
 	var base: float = rules.finish_distance / pace + 3.0

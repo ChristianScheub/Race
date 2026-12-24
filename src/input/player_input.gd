@@ -4,6 +4,14 @@ extends Node
 ## vehicle. Creates its own touch controls on devices with a touch screen.
 
 const TILT_DEAD_ZONE_DEG: float = 2.0
+## Button steering in two stages: a tap gives a small correction quickly, holding
+## on turns further towards full lock.
+const FIRST_STAGE: float = 0.45
+const FIRST_STAGE_RATE: float = 4.5
+const SECOND_STAGE_RATE: float = 1.8
+const RETURN_RATE: float = 8.0
+## Slip angle from which the countersteer help starts.
+const COUNTERSTEER_FROM_DEG: float = 6.0
 
 var vehicle: Vehicle
 ## "buttons" or "tilt".
@@ -19,6 +27,19 @@ var auto_throttle: bool = false:
 			_touch.show_throttle = not value
 ## 0 = off, 1 = strong. Nudges the car along the track.
 var steering_assist: float = 0.3
+## 0.5 to 2: how fast the buttons turn the wheel.
+var steering_sensitivity: float = 1.0
+## 0 = off, 1 = strong. Steers into a slide, so drifts can be caught.
+var countersteer_assist: float = 0.6
+## Short buzz when nitro kicks in; follows the "vibration" setting.
+var vibration: bool = true
+## Moves the touch buttons in from the screen edges (x) and up (y), in pixels
+## of the 1280x720 base resolution.
+var controls_offset := Vector2.ZERO:
+	set(value):
+		controls_offset = value
+		if _touch != null:
+			_touch.inset = value
 ## Degrees of roll for full lock (tilt steering).
 var tilt_range_deg: float = 28.0
 ## Flips tilt steering, for devices that report the sensor the other way round.
@@ -52,6 +73,7 @@ var _wants_touch: bool = false
 var _track := PackedVector3Array()
 var _nearest: int = 0
 var _steer: float = 0.0
+var _nitro_held: bool = false
 var _tilt_zero: float = 0.0
 var _reported_go: bool = false
 var _reported_moving: bool = false
@@ -74,6 +96,12 @@ func _ready() -> void:
 	_touch.show_throttle = not auto_throttle
 	_touch.button_scale = button_scale
 	_touch.mirrored = controls_mirrored
+	_touch.inset = controls_offset
+	var profile: Node = get_node_or_null("/root/Profile")
+	if profile != null and profile.has_method("setting"):
+		var wanted: Variant = profile.call("setting", "vibration")
+		if wanted is bool:
+			vibration = wanted
 	_touch.modulate.a = button_opacity
 	_touch.visible = _wants_touch and controls_visible
 	add_child(_touch)
@@ -106,11 +134,14 @@ func _physics_process(delta: float) -> void:
 	if auto_throttle and brake < 0.1:
 		throttle = 1.0
 
-	# Buttons and keys are on/off: ramp them so small corrections are possible.
-	var rate: float = 3.2 if absf(wanted) > absf(_steer) and wanted * _steer >= 0.0 else 7.0
-	_steer = move_toward(_steer, wanted, rate * delta) if scheme != "tilt" else wanted
-	var steer: float = assisted_steer(_steer)
+	# Buttons and keys are on/off: shape them into a wheel that can be fed.
+	_steer = wanted if scheme == "tilt" and absf(_tilt_steer()) > 0.0 else ramp_steer(_steer, wanted, delta)
+	var steer: float = countersteered(assisted_steer(_steer))
+	var was_boosting: bool = vehicle.nitro_active
 	vehicle.set_input(throttle, brake, steer, handbrake, nitro)
+	if vibration and nitro and not _nitro_held and vehicle.nitro_charge > 0.05 and not was_boosting:
+		Input.vibrate_handheld(40)
+	_nitro_held = nitro
 	_report()
 
 
@@ -122,6 +153,33 @@ func _report() -> void:
 	if not _reported_moving and vehicle.controls_enabled and vehicle.speed_kmh > 8.0:
 		_reported_moving = true
 		print("RACE_DRIVE_OK fps=%.1f" % Engine.get_frames_per_second())
+
+
+## Next wheel position for on/off input held at `wanted` (-1, 0 or 1; analog
+## sticks give values in between).
+func ramp_steer(current: float, wanted: float, delta: float) -> float:
+	var sensitivity: float = clampf(steering_sensitivity, 0.5, 2.0)
+	if is_zero_approx(wanted) or wanted * current < 0.0:
+		return move_toward(current, 0.0 if is_zero_approx(wanted) else wanted,
+				RETURN_RATE * delta)
+	var target: float = absf(wanted)
+	var now: float = absf(current)
+	var rate: float = FIRST_STAGE_RATE if now < FIRST_STAGE else SECOND_STAGE_RATE
+	if now > target:
+		rate = RETURN_RATE
+	return move_toward(current, signf(wanted) * target, rate * sensitivity * delta)
+
+
+## Adds opposite lock while the car slides.
+func countersteered(steer: float) -> float:
+	if countersteer_assist <= 0.0 or vehicle.handbrake_input \
+			or vehicle.slip_angle_deg < COUNTERSTEER_FROM_DEG:
+		return steer
+	var local: Vector3 = vehicle.global_basis.inverse() * vehicle.linear_velocity
+	# Positive: the car travels to the right of where it points.
+	var towards: float = atan2(local.x, -local.z)
+	var help: float = clampf(towards / Vehicle.MAX_STEER_RAD, -1.0, 1.0)
+	return clampf(steer + help * clampf(countersteer_assist, 0.0, 1.0), -1.0, 1.0)
 
 
 ## The player's steering, nudged towards the line of the track.

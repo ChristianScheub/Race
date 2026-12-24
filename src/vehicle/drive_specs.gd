@@ -17,6 +17,12 @@ var nitro_refill: float = 1.0
 var wheelbase: float = 2.6
 var track_width: float = 1.6
 var wheel_radius: float = 0.33
+## Tuning sliders, 0 in the middle. Drift: how loose the rear is (-1 grip,
+## +1 drift).
+var rear_grip: float = 1.0
+var yaw_hold: float = 1.0
+## -1 brakes in front (stable), +1 at the rear (turns in under braking).
+var brake_balance: float = 0.0
 
 ## The pull fades with speed; the curve ends slightly above top speed so that
 ## top speed is actually reached.
@@ -45,6 +51,12 @@ static func from_car_data(data: Dictionary) -> DriveSpecs:
 	var vm: float = specs.top_speed * CURVE_MARGIN
 	var v100: float = minf(100.0 / 3.6, vm * 0.95)
 	specs.base_accel = vm / seconds * atanh(v100 / vm)
+	var drift: float = clampf(float(data.get("grip_drift", 0.0)), -1.0, 1.0)
+	specs.rear_grip = 1.0 - 0.24 * maxf(drift, 0.0) + 0.1 * maxf(-drift, 0.0)
+	specs.yaw_hold = 1.0 - 0.4 * maxf(drift, 0.0) + 0.25 * maxf(-drift, 0.0)
+	specs.brake_balance = clampf(float(data.get("brake_balance", 0.0)), -1.0, 1.0)
+	# Braking is best with the balance in the middle.
+	specs.brake_decel *= 1.0 - 0.07 * absf(specs.brake_balance)
 	return specs
 
 

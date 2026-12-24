@@ -102,3 +102,11 @@ func test_events_are_valid_and_reachable() -> void:
 			assert_true(tracks.has(event["track_id"]), str(event["track_id"]))
 			if tracks.has(event["track_id"]):
 				assert_true(RaceSetup.modes_for(tracks[event["track_id"]]["type"]).has(event["mode"]), str(event["id"]))
+
+
+func test_every_part_improves_something() -> void:
+	var car: Dictionary = Catalog.car("lumo")
+	var stock: Dictionary = Upgrades.apply(car, {})
+	for part: String in Upgrades.PARTS:
+		var tuned: Dictionary = Upgrades.apply(car, {part: 3})
+		assert_ne(Upgrades.ratings(tuned), Upgrades.ratings(stock), part)
