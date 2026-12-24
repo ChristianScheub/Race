@@ -1,0 +1,48 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://assets/tracks/_import/track_environment.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/tracks/alpine_pass/sky.hdr" id="2"]
+
+[sub_resource type="PanoramaSkyMaterial" id="sky_material"]
+panorama = ExtResource("2")
+energy_multiplier = 0.9
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_material")
+radiance_size = 2
+
+[sub_resource type="Environment" id="environment"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 3
+ambient_light_color = Color(0.3, 0.4, 0.62, 1)
+ambient_light_energy = 0.9
+reflected_light_source = 2
+tonemap_mode = 3
+tonemap_exposure = 1.0
+glow_enabled = true
+glow_intensity = 0.25
+glow_bloom = 0.04
+fog_enabled = true
+fog_light_color = Color(0.62, 0.72, 0.85, 1)
+fog_density = 0.00038
+fog_sky_affect = 0.0
+adjustment_enabled = true
+adjustment_contrast = 1.06
+adjustment_saturation = 1.12
+
+[node name="TrackEnvironment" type="Node3D"]
+script = ExtResource("1")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("environment")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.57358, -0.50508, -0.64503, 0, 0.7874, -0.61646, 0.81915, 0.35359, 0.45156, 0, 60, 0)
+light_color = Color(1, 0.94, 0.84, 1)
+light_energy = 1.5
+directional_shadow_mode = 1
+directional_shadow_max_distance = 110.0
+
+[node name="Lamps" type="Node3D" parent="."]
+

@@ -32,7 +32,7 @@ Modi wie gehabt; „Duell“ ist ein Rundkurs oder Sprint mit genau einem Gegner
 
 ### Kapitel 1: Kai 7 (Klasse C)
 1. Rundkurs gegen Jonas und zwei Unbekannte. 2. Sprint am Pass. 3. **Duell gegen Kaito**.
-- Kaito vorher: „Rosas Kind? Die hat doch nicht mal eine Kurve halten können.“
+- Kaito vorher: „Rosas Kind? Rosa hat doch nicht mal eine Kurve halten können.“
 - Danach: Lea findet ein Pfändungsschreiben von Voltara. 30 Tage.
 
 ### Kapitel 2: Nachtliga (Klasse C)

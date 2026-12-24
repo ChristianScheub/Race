@@ -6,10 +6,15 @@ const SHADERS := "res://assets/tracks/_import/shaders/"
 
 
 static func build(folder: String) -> Dictionary:
-	var world: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder + "/lights.json"))
-	var lightmap: Texture2D = load(folder + "/lightmap.png")
-	var origin := Vector2(world["origin"][0], world["origin"][1])
-	var size := Vector2(world["size"][0], world["size"][1])
+	# only night tracks have a baked light map; by day the sun does the work
+	var lightmap: Texture2D = null
+	var origin := Vector2.ZERO
+	var size := Vector2.ONE
+	if FileAccess.file_exists(folder + "/lights.json"):
+		var world: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder + "/lights.json"))
+		lightmap = load(folder + "/lightmap.png")
+		origin = Vector2(world["origin"][0], world["origin"][1])
+		size = Vector2(world["size"][0], world["size"][1])
 	var tex := func(name: String) -> Texture2D:
 		return load("%s/tex/%s" % [folder, name]) as Texture2D
 
@@ -30,6 +35,8 @@ static func build(folder: String) -> Dictionary:
 		parameters.merge(extra)
 		return make.call("lit", parameters)
 
+	if not ResourceLoader.exists(folder + "/tex/containers_albedo.jpg"):
+		return _mountains(tex, make, lit)
 	var result: Dictionary = {
 		"road": make.call("road", {"albedo_map": tex.call("asphalt_albedo.jpg"),
 				"normal_map": tex.call("asphalt_normal.jpg"), "rough_map": tex.call("asphalt_rough.jpg"),
@@ -50,4 +57,45 @@ static func build(folder: String) -> Dictionary:
 	}
 	for model: String in ["concrete_road_barrier", "Barrel_01", "barrel_03", "wooden_crate_02", "old_tyre"]:
 		result["scan_" + model] = lit.call(model + "_albedo.jpg", model + "_normal.jpg", {"roughness": 0.65})
+	return result
+
+
+static func _mountains(tex: Callable, make: Callable, lit: Callable) -> Dictionary:
+	var result: Dictionary = {
+		"road": make.call("road", {"albedo_map": tex.call("asphalt_albedo.jpg"),
+				"normal_map": tex.call("asphalt_normal.jpg"), "rough_map": tex.call("asphalt_rough.jpg"),
+				"noise_map": tex.call("noise.jpg"), "wetness": 0.0, "road_half": 5.5,
+				"centre_paint": Color(0.75, 0.55, 0.05)}),
+		"terrain": make.call("terrain", {"grass_map": tex.call("grass_albedo.jpg"),
+				"grass_normal": tex.call("grass_normal.jpg"), "rock_map": tex.call("rock_albedo.jpg"),
+				"snow_map": tex.call("snow_albedo.jpg"), "noise_map": tex.call("noise.jpg")}),
+		"cliff": make.call("terrain", {"grass_map": tex.call("grass_albedo.jpg"),
+				"grass_normal": tex.call("grass_normal.jpg"), "rock_map": tex.call("rock_albedo.jpg"),
+				"snow_map": tex.call("snow_albedo.jpg"), "noise_map": tex.call("noise.jpg"), "all_rock": 1.0}),
+		"concrete": lit.call("concrete_albedo.jpg", "concrete_normal.jpg", {"roughness": 0.85}),
+		"wood": lit.call("concrete_albedo.jpg", "concrete_normal.jpg", {"roughness": 0.8, "tint": Color(0.45, 0.27, 0.15)}),
+		"steel": lit.call("metal_albedo.jpg", "metal_normal.jpg", {"roughness": 0.38, "metallic": 0.75}),
+		"signs": lit.call("signs_albedo.jpg", "", {"roughness": 0.4}),
+		"emit": make.call("emit", {}),
+	}
+	var folder: String = (result["road"] as ShaderMaterial).get_shader_parameter("albedo_map").resource_path.get_base_dir()
+	for card: String in ["fir_a", "fir_b", "quiver", "shrub", "tuft"]:
+		if ResourceLoader.exists("%s/%s.png" % [folder, card]):
+			result[card] = lit.call(card + ".png", "", {"roughness": 1.0, "cutout": 0.45, "foliage": 1.0})
+	for model: String in ["rock_moss_set_01", "boulder_01", "namaqualand_boulder_02", "namaqualand_boulder_05",
+			"concrete_road_barrier", "old_tyre"]:
+		if ResourceLoader.exists("%s/%s_albedo.jpg" % [folder, model]):
+			result["scan_" + model] = lit.call(model + "_albedo.jpg", model + "_normal.jpg", {"roughness": 0.85})
+	for surface: String in ["planks", "plaster", "rooftile", "stone"]:
+		if ResourceLoader.exists("%s/%s_albedo.jpg" % [folder, surface]):
+			result[surface] = lit.call(surface + "_albedo.jpg", surface + "_normal.jpg", {"roughness": 0.85})
+	if ResourceLoader.exists(folder + "/quiver.png"):
+		# the desert: red sand instead of meadow, no snow, warm sandstone
+		for key: String in ["terrain", "cliff"]:
+			var ground := result[key] as ShaderMaterial
+			ground.set_shader_parameter("ground_a", Color(0.82, 0.66, 0.55))
+			ground.set_shader_parameter("ground_b", Color(1.05, 0.9, 0.72))
+			ground.set_shader_parameter("rock_tint", Color(1.1, 0.78, 0.6))
+			ground.set_shader_parameter("snow_line", 9000.0)
+		(result["road"] as ShaderMaterial).set_shader_parameter("centre_paint", Color(0.8, 0.45, 0.05))
 	return result

@@ -126,10 +126,10 @@ if ! wait_for RACE_LOADED 36; then
 fi
 step "race loaded, waiting for the start"
 wait_for RACE_GO 60 || fail "the race did not start (RACE_GO)"
-# Hold the bottom right button: the throttle, or nitro while auto throttle hides
-# it. Either way a touch must arrive and the car must move.
+# Throttle is manual by default: holding the throttle button moves the car and
+# proves that touches arrive. Repeat until both are seen.
 for round in $(seq 8); do
-	step "holding the button ($round)"
+	step "holding the throttle ($round)"
 	ADB_TIMEOUT=60 adb shell input swipe 2232 912 2232 912 20000 || true
 	healthy
 	if seen RACE_TOUCH_OK && seen RACE_DRIVE_OK; then break; fi
