@@ -6,10 +6,8 @@ extends RefCounted
 const ENTRIES: Array = [
 	{"title": "Car Concept (Auto „Axon One“)",
 		"text": "„Car Concept“ von Eric Chadwick (Darmstadt Graphics Group GmbH), CC BY 4.0, verändert.\ngithub.com/KhronosGroup/glTF-Sample-Assets · creativecommons.org/licenses/by/4.0"},
-	{"title": "Studio-HDRI „Studio Small 09“",
+	{"title": "Hallenfoto „Empty Warehouse 01“",
 		"text": "Sergej Majboroda, Poly Haven, CC0"},
-	{"title": "Betonboden „Concrete Floor 02“",
-		"text": "Rob Tuytel, Poly Haven, CC0"},
 	{"title": "Schriften Barlow und Barlow Condensed",
 		"text": "© 2017 The Barlow Project Authors, SIL Open Font License 1.1"},
 	{"title": "Godot Engine",
