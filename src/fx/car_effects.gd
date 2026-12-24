@@ -4,11 +4,15 @@ extends Node3D
 
 const MARK_SEGMENTS: int = 400
 const MARK_WIDTH: float = 0.32
-const FLAME_SHADER := preload("res://src/fx/nitro_flame.gdshader")
+const FLAME_SHADER := preload("res://src/fx/nitro_flipbook.gdshader")
+## Rendered with tools/blender/fx/render_flipbooks.py.
+const FLAME_FRAMES := preload("res://src/fx/textures/nitro_flame.png")
+const SMOKE_FRAMES := preload("res://src/fx/textures/smoke.png")
+const FLAME_LENGTH: float = 1.3
 
 var _vehicle: Vehicle
 var _smoke: Array[GPUParticles3D] = []
-var _flames: Array[MeshInstance3D] = []
+var _flames: Array[Node3D] = []
 var _flame_light := OmniLight3D.new()
 var _sparks: GPUParticles3D
 var _marks := ImmediateMesh.new()
@@ -34,12 +38,10 @@ func build(vehicle: Vehicle, visuals: VehicleVisuals) -> void:
 		smoke.position = Vector3(x * specs.track_width * 0.5, 0.15, rear + 0.15)
 		add_child(smoke)
 		_smoke.append(smoke)
-		# A hot narrow core inside a wider, softer glow.
-		for layer: Array in [[0.06, 0.8, 1.0], [0.14, 1.25, 0.45]]:
-			var flame := _flame(x * 2.3 + float(layer[0]) * 40.0, layer[0], layer[1], layer[2])
-			flame.position = Vector3(x * 0.54, 0.4, visuals.rear_z + float(layer[1]) * 0.5 - 0.06)
-			add_child(flame)
-			_flames.append(flame)
+		var flame := _flame(x * 2.3)
+		flame.position = Vector3(x * 0.54, 0.4, visuals.rear_z - 0.04)
+		add_child(flame)
+		_flames.append(flame)
 	_flame_light.position = Vector3(0.0, 0.3, visuals.rear_z + 1.3)
 	# On the road only: on the paint it showed as a stray red dot.
 	_flame_light.light_cull_mask = 0xFFFFF & ~VehicleVisuals.CAR_LAYER
@@ -85,7 +87,7 @@ func _physics_process(_delta: float) -> void:
 		_smoke[index].emitting = skidding and Graphics.particles
 		_extend_mark(index, wheel, skidding)
 		index += 1
-	for flame: MeshInstance3D in _flames:
+	for flame: Node3D in _flames:
 		flame.visible = _vehicle.nitro_active
 	_flame_light.visible = _vehicle.nitro_active
 	if _marks_dirty:
@@ -203,36 +205,44 @@ func _smoke_emitter() -> GPUParticles3D:
 	process.damping_max = 1.0
 	process.scale_min = 0.8
 	process.scale_max = 1.3
-	process.scale_curve = _growth(0.5, 2.8)
+	process.scale_curve = _growth(0.7, 2.1)
 	# Thin enough that the next corner stays visible (UX bar T9).
-	process.color_ramp = _ramp(PackedColorArray([Color(0.75, 0.75, 0.78, 0.0),
-			Color(0.74, 0.73, 0.76, 0.5), Color(0.6, 0.6, 0.63, 0.0)]), PackedFloat32Array([0.0, 0.12, 1.0]))
-	var particles := _emitter(80, 1.5, _particle_quad(1.1, false, _puff), process, false)
-	return particles
+	process.color_ramp = _ramp(PackedColorArray([Color(0.66, 0.66, 0.7, 0.0),
+			Color(0.66, 0.65, 0.69, 0.85), Color(0.5, 0.5, 0.54, 0.0)]), PackedFloat32Array([0.0, 0.12, 1.0]))
+	var quad: QuadMesh = _particle_quad(1.3, false, SMOKE_FRAMES)
+	var material := quad.material as StandardMaterial3D
+	material.particles_anim_h_frames = 8
+	material.particles_anim_v_frames = 8
+	material.particles_anim_loop = false
+	# Fades out where a billboard would cut into the road or the car.
+	material.proximity_fade_enabled = true
+	material.proximity_fade_distance = 0.6
+	# One run through the frames over each particle's life.
+	process.anim_speed_min = 1.0
+	process.anim_speed_max = 1.0
+	return _emitter(60, 1.5, quad, process, false)
 
 
-func _flame(seed_value: float, radius: float, length: float, strength: float) -> MeshInstance3D:
-	var cone := CylinderMesh.new()
-	cone.bottom_radius = radius
-	cone.top_radius = radius * 0.1
-	cone.height = length
-	cone.radial_segments = 20
-	cone.rings = 10
-	cone.cap_top = false
-	cone.cap_bottom = false
+## Two crossed planes starting at the pipe and reaching backwards (+Z).
+func _flame(seed_value: float) -> Node3D:
+	var root := Node3D.new()
 	var material := ShaderMaterial.new()
 	material.shader = FLAME_SHADER
-	material.set_shader_parameter("seed", seed_value)
-	material.set_shader_parameter("height", length)
-	material.set_shader_parameter("strength", strength)
-	cone.material = material
-	var flame := MeshInstance3D.new()
-	flame.mesh = cone
-	# Lay the cone down so that it points backwards.
-	flame.rotation_degrees.x = 90.0
-	flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	flame.visible = false
-	return flame
+	material.set_shader_parameter("frames", FLAME_FRAMES)
+	material.set_shader_parameter("seed", seed_value * 3.0)
+	for turn: float in [0.0, 90.0]:
+		var quad := QuadMesh.new()
+		quad.size = Vector2(FLAME_LENGTH * 0.375, FLAME_LENGTH)
+		quad.material = material
+		var plane := MeshInstance3D.new()
+		plane.mesh = quad
+		# Top of the frame (the tip) points backwards.
+		plane.basis = Basis(Vector3.BACK, deg_to_rad(turn)) * Basis(Vector3.RIGHT, PI * 0.5)
+		plane.position.z = FLAME_LENGTH * 0.5
+		plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(plane)
+	root.visible = false
+	return root
 
 
 ## Short glowing streaks along their flight path (round sprites bloomed into
