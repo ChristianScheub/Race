@@ -15,7 +15,9 @@ func test_input_actions_have_bindings() -> void:
 
 
 func test_platform_settings() -> void:
-	assert_eq(ProjectSettings.get_setting("rendering/renderer/rendering_method"), "mobile")
+	# Forward+ on phones too: the Mobile renderer of 4.7.2 can deadlock (godot#123060).
+	assert_eq(ProjectSettings.get_setting("rendering/renderer/rendering_method"), "forward_plus")
+	assert_eq(ProjectSettings.get_setting("rendering/renderer/rendering_method.mobile"), "forward_plus")
 	assert_eq(ProjectSettings.get_setting("physics/3d/physics_engine"), "Jolt Physics")
 	assert_eq(ProjectSettings.get_setting("display/window/handheld/orientation"),
 			DisplayServer.SCREEN_SENSOR_LANDSCAPE)
