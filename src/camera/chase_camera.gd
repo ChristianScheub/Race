@@ -22,7 +22,8 @@ var motion_blur_enabled: bool = true
 ## Read only, 0..1: how fast it feels, for the screen effects.
 var speed_factor: float = 0.0
 
-var _heading := Vector3.FORWARD
+## Direction the camera looks along, as an angle around the up axis.
+var _yaw: float = 0.0
 var _snap: bool = true
 var _impact: float = 0.0
 var _blur: SpeedBlur
@@ -69,22 +70,22 @@ func _process(delta: float) -> void:
 	var car: Transform3D = target.get_global_transform_interpolated()
 	var speed: float = 0.0
 	var nitro: bool = false
-	var heading: Vector3 = -car.basis.z
+	var yaw: float = _yaw_of(-car.basis.z, _yaw)
 	if vehicle != null:
 		if _snap and not vehicle.collided.is_connected(_on_collided):
 			vehicle.collided.connect(_on_collided)
 		speed = vehicle.speed_kmh
 		nitro = vehicle.nitro_active
 		# Lean towards the direction of travel so drifts stay readable.
-		if speed > 25.0 and vehicle.forward_speed() > 0.0:
-			heading = heading.slerp(vehicle.linear_velocity.normalized(), 0.45)
-	heading.y = 0.0
-	heading = heading.normalized()
-	if _snap or _heading.dot(heading) < -0.999:
-		_heading = heading
+		var velocity: Vector3 = vehicle.linear_velocity
+		if speed > 25.0 and velocity.dot(-car.basis.z) > 0.0:
+			yaw = lerp_angle(yaw, _yaw_of(velocity, yaw), 0.45)
+	if _snap:
+		_yaw = yaw
 		speed_factor = 0.0
 	else:
-		_heading = _heading.slerp(heading, 1.0 - exp(-7.0 * delta)).normalized()
+		_yaw = lerp_angle(_yaw, yaw, 1.0 - exp(-7.0 * delta))
+	var heading := Vector3(-sin(_yaw), 0.0, -cos(_yaw))
 
 	var wanted: float = clampf((speed - 60.0) / 240.0, 0.0, 1.0)
 	if nitro:
@@ -95,8 +96,8 @@ func _process(delta: float) -> void:
 	var zoom: float = tan(deg_to_rad(BASE_FOV * 0.5)) / tan(deg_to_rad(fov * 0.5))
 	var distance: float = BASE_DISTANCE * lerpf(1.0, zoom, 0.75)
 
-	var at: Vector3 = car.origin - _heading * distance + Vector3.UP * HEIGHT
-	var look: Vector3 = car.origin + _heading * LOOK_AHEAD + Vector3.UP * 0.75
+	var at: Vector3 = car.origin - heading * distance + Vector3.UP * HEIGHT
+	var look: Vector3 = car.origin + heading * LOOK_AHEAD + Vector3.UP * 0.75
 	if is_inside_tree():
 		var query := PhysicsRayQueryParameters3D.create(car.origin + Vector3.UP * 1.2, at)
 		if target is CollisionObject3D:
@@ -117,6 +118,13 @@ func _process(delta: float) -> void:
 	look_at_from_position(at, look, Vector3.UP)
 	_blur.amount = speed_factor if motion_blur_enabled else 0.0
 	_snap = false
+
+
+## Yaw of a direction (0 = towards -Z); `fallback` if it points straight up.
+func _yaw_of(direction: Vector3, fallback: float) -> float:
+	if Vector2(direction.x, direction.z).length_squared() < 0.0001:
+		return fallback
+	return atan2(-direction.x, -direction.z)
 
 
 func _on_collided(impact: float) -> void:

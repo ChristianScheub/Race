@@ -53,6 +53,24 @@ func test_touching_the_buttons_steers_and_drives() -> void:
 	assert_true(car.speed_kmh > 8.0, "speed %f" % car.speed_kmh)
 
 
+## Sliding backwards or spinning must not produce engine errors in the camera.
+func test_camera_survives_opposite_and_tilted_motion() -> void:
+	flat_ground()
+	var car: Vehicle = await spawn(SLOW_CAR)
+	var camera: ChaseCamera = add_node(ChaseCamera.new())
+	camera.target = car
+	await wait_frames(2)
+	for i in 120:
+		var yaw: float = i * 0.37
+		car.reset_to(Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, 0.2), Vector3(0, 0.1, 0)))
+		# Faster than the threshold, almost exactly against the nose.
+		car.linear_velocity = car.global_basis.z * 20.0 + Vector3(0.001 * (i % 3 - 1), 0, 0)
+		car.speed_kmh = 72.0
+		await wait_frames(1)
+	assert_true(camera.global_position.is_finite())
+	assert_true(camera.global_position.distance_to(car.global_position) < 12.0)
+
+
 func test_touch_controls_can_be_mirrored() -> void:
 	var touch := TouchControls.new()
 	add_node(touch)
