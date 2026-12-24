@@ -1,0 +1,35 @@
+{
+  "id": "loop",
+  "name": "Loop",
+  "type": "circuit",
+  "model": "res://assets/tracks/loop/loop.glb",
+  "environment": "day",
+  "length_m": 100,
+  "road_width_m": 10,
+  "centerline": [
+    [
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      -5
+    ]
+  ],
+  "checkpoints": [
+    0,
+    1
+  ],
+  "start_grid": [
+    {
+      "pos": [
+        0,
+        0.2,
+        0
+      ],
+      "yaw_deg": 0
+    }
+  ]
+}
