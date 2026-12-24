@@ -6,8 +6,7 @@ Alle fremden Assets mit Quelle, Autor und Lizenz. CC-BY-Einträge müssen auch i
 
 | Datei | Quelle | Autor | Lizenz |
 |---|---|---|---|
-| `studio/studio_small_09_1k.hdr` | https://polyhaven.com/a/studio_small_09 | Sergej Majboroda | CC0 |
-| `studio/floor_diff.jpg`, `floor_rough.jpg`, `floor_nor_gl.jpg` | https://polyhaven.com/a/concrete_floor_02 | Rob Tuytel | CC0 |
+| `studio/warehouse.jpg` (aus dem Tonemapped-JPG auf 4096 × 2048 verkleinert) | https://polyhaven.com/a/empty_warehouse_01 | Sergej Majboroda | CC0 |
 | `fonts/Barlow*.ttf` | https://github.com/google/fonts/tree/main/ofl/barlow und `barlowcondensed` | The Barlow Project Authors | SIL OFL 1.1 (`fonts/OFL.txt`) |
 
 Die Schriften stehen unter der OFL statt CC0/CC-BY: Für Schriften ist das die übliche freie Lizenz, kostenlos und ohne Nennungspflicht im Spiel (wird trotzdem in den Credits genannt).
@@ -45,7 +44,7 @@ Alles von Poly Haven, CC0. Die Fotos und Scans werden beim Bauen geladen (`tools
 | https://polyhaven.com/a/shrub_04 | Rico Cilliers | CC0 | Büsche, als Karten gerendert (Wüstenring) |
 | https://polyhaven.com/a/namaqualand_boulder_02 | Greg Zaal, Rico Cilliers | CC0 | Felsen (Wüstenring) |
 | https://polyhaven.com/a/namaqualand_boulder_05 | Jenelle van Heerden, Dario Barresi | CC0 | Steine (Wüstenring) |
-| https://polyhaven.com/a/belfast_sunset_puresky | Greg Zaal, Dimitrios Savva, Jarod Guest | CC0 | Abendhimmel (Wüstenring) |
+| https://polyhaven.com/a/qwantani_sunset_puresky | Greg Zaal, Jarod Guest | CC0 | Abendhimmel (Wüstenring) |
 
 ## Autos
 

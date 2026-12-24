@@ -19,6 +19,13 @@ ARCH = 0.47            # half length of an arch zone that must not be stretched
 BELT = 0.80            # beltline height of the base car
 
 
+def linear(keys, t):
+    for (a, va), (b, vb) in zip(keys, keys[1:]):
+        if t <= b or b == keys[-1][0]:
+            return va + (vb - va) * (t - a) / (b - a)
+    return keys[-1][1]
+
+
 def smooth(t):
     t = max(0.0, min(1.0, t))
     return t * t * (3 - 2 * t)
@@ -41,43 +48,33 @@ class Warp:
             (front, front + half),
             (nose, front + half + (nose - front) * s.get("front_overhang", 1.0)),
         ]
-        # a smooth mapping: straight segments would crease the panels at every knot.
-        # The extra end keys keep the slope for parts that stick out (diffuser).
-        first, second, last, before = self.y_keys[0], self.y_keys[1], self.y_keys[-1], self.y_keys[-2]
-        for edge, inner, step in ((first, second, -0.6), (last, before, 0.6)):
-            slope = (inner[1] - edge[1]) / (inner[0] - edge[0])
-            self.y_keys.append((edge[0] + step, edge[1] + step * slope))
-        self.y_map = Curve(self.y_keys)
         self.roof = Curve(s["roof"]) if "roof" in s else None
         self.hood = Curve(s["hood"]) if "hood" in s else None
 
     def __call__(self, p):
         s = self.shape
         size = s.get("size", 1.0)
-        y = self.y_map(p.y)
+        y = linear(self.y_keys, p.y)
         z = p.z
         # greenhouse: stretched linearly above the belt, so it stays smooth
         if self.roof:
-            d, soft = p.z - BELT, 0.16
-            ramp = d if d > soft else max(0.0, d + soft) ** 2 / (4 * soft)
-            # only the cabin moves; wings and haunches keep their shape
-            inner = smooth((0.92 - abs(p.x)) / 0.42)
-            z += (self.roof(p.y) - 1.0) * ramp * inner
+            d = p.z - BELT
+            ramp = d if d > 0.05 else max(0.0, d + 0.05) ** 2 / 0.2
+            z += (self.roof(p.y) - 1.0) * ramp
         if self.hood:
             z += self.hood(p.y) * smooth((p.z - 0.2) / 0.55)
         width = s.get("width", 1.0)
         flare = s.get("flare", 0.0)
         x = p.x * width
-        if flare and abs(p.x) > 0.55:
+        if flare and abs(p.x) > 0.7 and p.z < 0.9:
             near = min(abs(p.y - HUB_Y), abs(p.y + HUB_Y))
-            amount = smooth((abs(p.x) - 0.55) / 0.4) * smooth((1.05 - p.z) / 0.4)
-            x += math.copysign(flare * amount * smooth(1 - near / 0.9), p.x)
+            x += math.copysign(flare * smooth((abs(p.x) - 0.7) / 0.2) * smooth(1 - near / 0.75), p.x)
         return Vector((x, y, z)) * size
 
     def hub(self, p):
         s = self.shape
         size = s.get("size", 1.0)
-        y = self.y_map(p.y)
+        y = linear(self.y_keys, p.y)
         return Vector((p.x * s.get("width", 1.0) + math.copysign(s.get("flare", 0.0) * 0.6, p.x),
                        y, p.z)) * size
 

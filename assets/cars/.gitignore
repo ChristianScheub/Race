@@ -1,5 +1,4 @@
-# written by the Godot import; the models carry their textures.
-# <car>.glb.import is committed: it switches the automatic LODs off.
-*.png.import
+# written by the Godot import; the models carry their textures
+*.import
 */*.png
 !*/*_shadow.png

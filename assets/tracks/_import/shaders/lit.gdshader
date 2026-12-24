@@ -4,8 +4,8 @@ shader_type spatial;
 render_mode cull_disabled;
 
 uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D normal_map : hint_normal, filter_linear_mipmap, repeat_enable;
-uniform sampler2D emission_map : source_color, hint_default_black, filter_linear_mipmap, repeat_enable;
+uniform sampler2D normal_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D emission_map : source_color, hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D lightmap : hint_default_black, filter_linear, repeat_disable;
 uniform vec2 map_origin;
 uniform vec2 map_size;
@@ -37,6 +37,7 @@ void fragment() {
 	NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, foliage));
 	ROUGHNESS = roughness;
 	METALLIC = metallic;
+	SPECULAR = 0.5 * (1.0 - foliage);  // flat leaf cards would glare pale
 	NORMAL_MAP = texture(normal_map, UV * uv_scale).rgb;
 	vec3 stored = texture(lightmap, (lookup - map_origin) / map_size).rgb;
 	float falloff = exp(-max(world.y - 4.0, 0.0) / 7.0);
