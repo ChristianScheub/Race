@@ -2,6 +2,26 @@
 
 Stand: 24.12.2026. Gilt für jedes UI- und Blender-Asset. Gepflegt von der UX-Session.
 
+## Oberstes Muss: der Foto-Test (P0)
+
+Der Auftraggeber hat die bisherige Grafik am 24.12.2026 als „Roblox“ abgelehnt und verlangt maximalen Fotorealismus. **Jedes Bild mit 3D-Inhalt wird zuerst so geprüft, und wer durchfällt, bekommt ohne Ausnahme `UX-Freigabe: NEIN`**, egal wie viele andere Kriterien erfüllt sind.
+
+Prüfung: Das Bild liegt in voller Größe neben Referenzbildern (Foto, NFS, Real Racing 3, für Autos das CarConcept). Auf den ersten Blick darf **nichts** nach Low-Poly, Spielzeug oder Plastik aussehen.
+
+Jeder dieser Punkte lässt durchfallen:
+
+- sichtbare Ecken in Umrissen oder Facetten auf Rundungen (Räder, Felsen, Berge, Bäume, Karosserie)
+- große einfarbige Flächen ohne Texturvariation, Schmutz oder Fugen
+- überall gleicher Glanz; Material (Lack, Metall, Gummi, Beton, Stein, Laub) ist nicht am Licht erkennbar
+- fehlende Kontaktschatten und Umgebungsverdeckung, Objekte wirken aufgesetzt oder schweben
+- Kegelbäume, Klumpenfelsen, Würfelmenschen, Kastengebäude ohne Tiefe
+- Pixelschrift, leere Schilder, kachelndes Rauschen als Asphalt oder Boden
+- glatter Verlauf oder Punkte als Himmel statt Foto-HDRI
+
+**Mindestniveau für Autos:** der [Screenshot des Khronos CarConcept](https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CarConcept/screenshot/screenshot_Large.jpg). Darauf gesehen (B): durchgehend glatte Flächen, sichtbare Metallic-Flocken unter Klarlack, Umgebung spiegelt in Lack und Dach, vollständiger Innenraum (Sitze mit Nähten bzw. Rippen, Lenkrad) hinter durchsichtigem Glas, Scheibenwischer, Spiegel, Reifenprofil als Geometrie, feine LED-Leuchtenlinien.
+
+**Erlaubte Quellen** (`CLAUDE.md`): Modelle, Texturen, HDRIs und Töne unter CC0 oder CC-BY, mit Quelle, Autor und Lizenz in `docs/ASSET_QUELLEN.md`; CC-BY auch in den Credits.
+
 ## 0. Woher die Angaben stammen
 
 | Kürzel | Bedeutung |
@@ -37,7 +57,9 @@ Stufen: **M** = Muss (sonst keine Freigabe), **S** = Soll (Abweichung braucht Be
 - **Menüs CarX:** dunkle Flächen, eine Akzentfarbe, Kopfzeile mit Zurück, Erfahrung und Währungen; Gesperrtes ausgegraut; Tuning mit Werten als Balken rechts und Preiskarten unten.
 - **Garage Asphalt:** Autos in einer Halle mit Lichtbändern, Spiegelung im Lack und Kontaktschatten, niedrige Kamera.
 
-## 2. Technischer Rahmen (Godot 4.7, Renderer `mobile`)
+## 2. Technischer Rahmen (Godot 4.7)
+
+Laut `KONZEPT.md` läuft auf starken Geräten Forward+, sonst `mobile` als Rückfall (noch zu prüfen). **Beide Wege müssen den Foto-Test bestehen.** Die folgenden Grenzen gelten für `mobile`:
 
 Laut Suchtreffern aus der Godot-Doku (T): **kein SSR, kein SSAO, kein SDFGI/VoxelGI**; Glow und LightmapGI gehen; höchstens 8 Reflection Probes und 8 Decals je Mesh. Aus Fachwissen, hier nicht nachgeprüft (E): Klarlack im StandardMaterial3D geht, Bewegungsunschärfe gibt es nicht fertig.
 
@@ -57,7 +79,7 @@ Folgerung: Umgebungsverdeckung wird in Blender gebacken, Lack-Spiegelungen komme
 | A8 | M | Keine Anlehnung an ein bestimmtes echtes Modell (auch keine typischen Markenzeichen wie Grillform oder Leuchtensignatur), keine Logos. |
 | A9 | M | Heckansicht besonders sorgfältig: Sie ist im Rennen dauernd zu sehen. |
 | A10 | S | Gebackene Umgebungsverdeckung in Fugen, Radhäusern, unter Spoiler und Spiegeln. |
-| A11 | S | Detailverteilung nach Sichtbarkeit; Dreiecke im Budget (≤ 150.000), LODs ohne sichtbares Zusammenfallen in 20 m. |
+| A11 | S | Detailverteilung nach Sichtbarkeit; Dreiecke im Budget (≤ 250.000, ≤ 25 MB), LODs ohne sichtbares Zusammenfallen in 20 m. |
 
 ## 4. Lack
 
@@ -119,7 +141,7 @@ Budget: ≤ 1 Mio. Dreiecke, sichtbar ca. 300.000, ≤ 60 MB.
 | T5 | M | Reifenrauch und Reifenspuren beim Driften, Funken bei Bandenkontakt. |
 | T6 | S | Unschärfe nur an den Bildrändern; Auto, Fahrbahnmitte und HUD bleiben scharf. |
 | T7 | S | Leichtes Kamerawackeln, abschaltbar. Gischt auf nasser Fahrbahn. |
-| T8 | M | 60 fps haben Vorrang: Jeder teure Effekt ist in den Stufen Niedrig bis Ultra geregelt. |
+| T8 | M | Grafik hat Vorrang: Mittelklasse mindestens 30 fps, Topgeräte 60 fps; teure Effekte sind in den Stufen Niedrig bis Ultra geregelt. |
 | T9 | M | Rauch und Gischt verdecken nie mehr als kurz die Sicht auf die Kurve. |
 | T10 | M | Verfolgerkamera (B): eigenes Auto 28–40 % der Bildbreite in Geradeausfahrt, unteres Bilddrittel bis -hälfte, Fahrbahn mindestens 2 s voraus sichtbar. |
 
@@ -181,7 +203,7 @@ Die Werte 44 pt bzw. 48 dp und „häufige Knöpfe nahe am Daumen, Menüs oben�
 
 ## 13. Was eine Lieferung mitbringen muss
 
-Bilder unter `docs/previews/<bereich>/` (PNG oder JPG, je ≤ 300 KB).
+Bilder unter `docs/previews/<bereich>/` (PNG oder JPG, je ≤ 300 KB, möglichst 1920 × 1080), dazu die Einträge in `docs/ASSET_QUELLEN.md` für fremde Assets.
 
 - **Autos:** je Auto ein Kontaktbogen ≥ 1920 px breit mit ¾ vorn, ¾ hinten, Seite, hinten, Felge nah; neutrales Studiolicht mit Umgebung zum Spiegeln. Dazu ein Umrissvergleich aller 6 in gleichem Maßstab. Für die Endfreigabe ein Bild **in Godot** mit dem Spiel-Lack.
 - **Strecken:** je Strecke mindestens 4 Bilder aus Fahrerhöhe (ca. 2 m, Verfolgerblick) an verschiedenen Stellen, eine Draufsicht; Endfreigabe mit Bildern aus Godot.
@@ -190,7 +212,8 @@ Bilder unter `docs/previews/<bereich>/` (PNG oder JPG, je ≤ 300 KB).
 
 ## 14. Urteil
 
-- **UX-Freigabe: JA**, wenn alle anwendbaren M erfüllt sind und fehlende S begründet oder unwesentlich sind.
+- Zuerst der Foto-Test (P0). Durchgefallen heißt NEIN.
+- **UX-Freigabe: JA**, wenn P0 bestanden ist, alle anwendbaren M erfüllt sind und fehlende S begründet oder unwesentlich sind.
 - **UX-Freigabe: NEIN** mit Punkten nach Wichtigkeit, jeweils mit Kriteriennummer.
 - Freigaben auf Blender-Rendern sind **vorläufig** („Modell“); endgültig erst mit Godot-Bildern.
 - Nach 4 Runden ohne Freigabe geht es an die Koordination.
