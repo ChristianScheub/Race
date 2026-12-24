@@ -16,6 +16,8 @@ var target: Node3D:
 	set(value):
 		target = value
 		_snap = true
+		if target != null:
+			VehicleVisuals.set_full_detail.call_deferred(target)
 
 ## Camera shake; the settings menu may switch it off.
 var shake_enabled: bool = true
@@ -153,7 +155,8 @@ func _process(delta: float) -> void:
 		at += Vector3(sin(_time * 47.0), sin(_time * 61.0 + 1.7), 0.0) * shake
 	if _probe != null:
 		var spot: Vector3 = car.origin + Vector3.UP * 1.4
-		if _snap or _probe.global_position.distance_to(spot) > (5.0 if Graphics.quality >= Graphics.Quality.HIGH else 11.0):
+		var step: float = 5.0 if Graphics.quality >= Graphics.Quality.HIGH else 11.0
+		if _snap or (Graphics.probe_may_move() and _probe.global_position.distance_to(spot) > step):
 			_probe.global_position = spot
 	_impact = move_toward(_impact, 0.0, delta * 2.5)
 	look_at_from_position(at, look, Vector3.UP)

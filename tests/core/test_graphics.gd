@@ -48,13 +48,33 @@ func test_native_resolution_and_clean_edges_from_medium_on() -> void:
 	graphics.quality = before
 
 
-func test_resolution_only_drops_when_frames_are_slow() -> void:
+func test_a_slow_device_gives_up_msaa_first_then_resolution() -> void:
 	var graphics: GDScript = load("res://src/core/graphics.gd")
-	assert_almost(graphics.next_scale(1.0, 16.7), 1.0)
-	assert_almost(graphics.next_scale(1.0, 33.4), 1.0)
-	assert_almost(graphics.next_scale(1.0, 45.0), 0.95)
-	assert_almost(graphics.next_scale(0.8, 60.0), 0.8)
-	assert_almost(graphics.next_scale(0.8, 17.0), 0.85)
+	assert_eq(graphics.next_relief(0, 16.7), 0)
+	assert_eq(graphics.next_relief(2, 30.0), 2)
+	assert_eq(graphics.next_relief(2, 45.0), 3)
+	assert_eq(graphics.next_relief(6, 60.0), 6)
+	assert_eq(graphics.next_relief(3, 17.0), 2)
+	assert_eq(graphics.msaa_for("forward_plus", 1, 0), Viewport.MSAA_2X)
+	assert_eq(graphics.msaa_for("forward_plus", 1, 1), Viewport.MSAA_DISABLED)
+	assert_eq(graphics.msaa_for("forward_plus", 2, 1), Viewport.MSAA_2X)
+	assert_almost(graphics.scale_for(2), 1.0)
+	assert_almost(graphics.scale_for(3), 0.95)
+	assert_almost(graphics.scale_for(6), 0.8)
+
+
+func test_relief_stops_flipping_back_and_forth() -> void:
+	var graphics: Node = tree.root.get_node("Graphics")
+	var before: int = graphics.quality
+	graphics.set_quality(1)
+	for frame_ms: float in [50.0, 50.0, 17.0, 50.0]:
+		graphics._adapt(frame_ms)
+	assert_eq(graphics.relief, 2)
+	assert_false(graphics.probe_may_move())
+	graphics._adapt(17.0)
+	assert_eq(graphics.relief, 2, "after two turns it only goes down")
+	graphics.set_quality(before)
+	assert_eq(graphics.relief, 0)
 
 
 func test_frame_counter_and_sharp_textures() -> void:
