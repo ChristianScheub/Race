@@ -20,5 +20,6 @@ printf 'config_version=5\n[application]\nconfig/name="preview"\n[rendering]\nren
 "$godot" --headless --path "$proj" --import
 # keep the import settings and uids that Godot wrote, so the repo stays stable
 (cd "$proj" && find assets -name '*.import' -o -name '*.uid') | while read -r f; do cp "$proj/$f" "$repo/$f"; done
-xvfb-run -a -s "-screen 0 1920x1080x24" "$godot" --path "$proj" --rendering-driver vulkan --rendering-method "$method" \
-  --resolution 1920x1080 -s res://preview.gd -- "$out/$track-$method-$quality" "$quality" "$track" "$@"
+res="${RES:-1920x1080}"
+xvfb-run -a -s "-screen 0 ${res}x24" "$godot" --path "$proj" --rendering-driver vulkan --rendering-method "$method" \
+  --resolution "$res" -s res://preview.gd -- "$out/$track-$method-$quality" "$quality" "$track" "$@"

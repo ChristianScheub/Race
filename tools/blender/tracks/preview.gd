@@ -40,7 +40,8 @@ func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var id := args[2]
 	var views: Dictionary = VIEW_SETS[id]
-	root.size = Vector2i(1920, 1080)
+	var res := (OS.get_environment("RES") if OS.has_environment("RES") else "1920x1080").split("x")
+	root.size = Vector2i(int(res[0]), int(res[1]))
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/tracks/%s.json" % id))
 	var line := PackedVector3Array()
 	for p: Array in data["centerline"]:

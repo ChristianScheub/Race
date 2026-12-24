@@ -1,6 +1,6 @@
 shader_type spatial;
 // Harbor water: ripples, sky reflection and long reflections of the far shore lights.
-uniform sampler2D noise_map : filter_linear_mipmap, repeat_enable;
+uniform sampler2D noise_map : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D lightmap : hint_default_black, filter_linear, repeat_disable;
 uniform vec2 map_origin;
 uniform vec2 map_size;

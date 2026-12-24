@@ -1,6 +1,6 @@
 # Was bis „Bombe“ noch fehlt
 
-Stand: 24.12.2026, 18:45 UTC. Neu priorisiert nach dem Urteil „Auflösung und Effekte noch ultra unrealistisch“ (`docs/GRAFIKOFFENSIVE.md`). Gepflegt von der UX-Session.
+Stand: 24.12.2026, 19:00 UTC. Neu priorisiert nach dem Urteil „Auflösung und Effekte noch ultra unrealistisch“ (`docs/GRAFIKOFFENSIVE.md`). Gepflegt von der UX-Session.
 
 ## Wie belastbar das ist
 
@@ -14,7 +14,7 @@ Stand: 24.12.2026, 18:45 UTC. Neu priorisiert nach dem Urteil „Auflösung und 
 | Nitro | 1 | Vorbild: breite blauviolette Flamme, die Heck und Straße einfärbt. Wir: zwei kleine weiße Kegel. |
 | Reifenrauch | 1 | Vorbild: dichte, beleuchtete Staubwolke. Wir: grauer Schleier. |
 | Reifenspuren | 1 | Vorbild: kräftige schwarze Bögen. Wir: in keinem Bild erkennbar. |
-| Nässe, Spiegelungen auf der Straße | 2 | Zwei helle Streifen statt Spiegelungen von Lampen und Neon. |
+| Nässe, Spiegelungen auf der Straße | 3 | Im Hafen jetzt nass mit Lampenspiegelungen; Neon und Umgebung spiegeln noch nicht. |
 | Lack und Spiegelung am Auto | 2 | Nachts stumpf und dunkel, keine wandernden Lichtbänder, keine Flocken. |
 | Farbe, Bloom, Kamerabild | 2 | Vorbild: warm-kalt, leuchtende Himmel. Wir: grau-braun, flau. |
 | Tempogefühl (Unschärfe) | 2 | Verschmiert grob, auch das Heck des eigenen Autos. |
@@ -28,7 +28,7 @@ Stand: 24.12.2026, 18:45 UTC. Neu priorisiert nach dem Urteil „Auflösung und 
 | 2 | **Autos verbeult:** In Godot haben mehrere Karosserien Knitterfalten und gezackte Kanten an den Scheiben. | Autos, Fahren | vermutlich automatische LODs oder Normalen; auch Netz nach der Verformung prüfen |
 | 3 | **Nitro** mit Bildfolge, Licht auf der Straße, Blickwinkelstoß, Hitzeflimmern. | Fahren | |
 | 4 | **Drift:** beleuchteter Rauch (Flipbook), Reifenspuren. | Fahren | 36 Teilchen, Deckkraft 0,22, unbeleuchtet |
-| 5 | **Nasse Straße** mit Lampen- und Neonspiegelungen, auch auf „Mittel“. | Strecken | Glanzlichter auf „medium“ aus |
+| 5 | **Nasse Straße:** im Hafen freigegeben (PR #38, „Hoch“ und „Mittel“). Rest: Neon und Farben mitspiegeln, Vordergrund aufhellen, Pfützen; Compatibility-Renderer noch zu dunkel. | Strecken | klein |
 | 6 | **Lack:** Reflexionssonde ab „Mittel“, Flocken, Klarlack, Kontaktschatten. | Fahren, Autos | Sonde erst ab „Hoch“ |
 | 7 | **Kamerabild:** Farbkorrektur je Strecke, Bloom, Vignette; Unschärfe ohne eigenes Auto. | Fahren | |
 | 8 | **Kulisse:** Hochhäuser, Schiff, Brücke, ferne Berge, Felswände als Scan bzw. Panorama. | Strecken | Grundkörper |
