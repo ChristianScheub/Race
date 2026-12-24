@@ -23,12 +23,41 @@ import concept          # noqa: E402
 import details          # noqa: E402
 import previews         # noqa: E402
 import shadow           # noqa: E402
+import variants         # noqa: E402
+from fleet import CARS  # noqa: E402
+from kit import Kit     # noqa: E402
 
-CARS = {
-    "axon": {"name": "Axon One", "class": "A", "price": 120000, "color": "#d40000",
-             "stats": {"mass_kg": 1500, "top_speed_kmh": 345, "accel_0_100_s": 2.7,
-                       "handling": 0.9, "braking": 0.9, "nitro": 0.85}},
-}
+def paint_color(hex_color):
+    def lin(c):
+        c /= 255
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+    value = tuple(lin(int(hex_color[i:i + 2], 16)) for i in (1, 3, 5)) + (1.0,)
+    bsdf = bpy.data.materials["paint"].node_tree.nodes["Principled BSDF"]
+    bsdf.inputs["Base Color"].default_value = value
+
+
+def build_scene(car_id):
+    """Create the car in the Blender scene; returns its spec and measurements."""
+    spec = CARS[car_id]
+    body, wheels, info = concept.load(spec["name"].upper())
+    details.apply(body, {**spec.get("style", {}), "lid": "shape" not in spec})
+    if spec.get("paint_roof"):
+        variants.paint_roof(body)
+    paint_color(spec["color"])
+    if "shape" in spec:
+        variants.apply_warp(body, wheels, spec["shape"])
+        design, finish, dish = spec["rim"]
+        for wheel in wheels.values():
+            variants.replace_rim(wheel, design, finish, dish)
+        kit = Kit(body)
+        spec["extras"](kit)
+        kit.finish()
+    bpy.context.view_layer.update()
+    fl, rl, fr = (wheels[n].location for n in ("Wheel_FL", "Wheel_RL", "Wheel_FR"))
+    info = {"wheelbase_m": round(fl.y - rl.y, 3), "track_width_m": round(fr.x - fl.x, 3),
+            "wheel_radius_m": round(fl.z, 3)}
+    return spec, info
 
 
 def export(car_id, spec, info):
@@ -53,10 +82,9 @@ def main():
     ap.add_argument("ids", nargs="*", default=[])
     ap.add_argument("--render", action="store_true", help="write preview images")
     args = ap.parse_args()
+    outlines = Path(tempfile.mkdtemp())
     for car_id in args.ids or CARS:
-        spec = CARS[car_id]
-        body, _, info = concept.load(spec["name"].upper())
-        details.apply(body)
+        spec, info = build_scene(car_id)
         path = export(car_id, spec, info)
         shadow.bake(path.with_name(car_id + "_shadow.png"))
         tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons)
@@ -65,7 +93,12 @@ def main():
               flush=True)
         if args.render:
             with tempfile.TemporaryDirectory() as tmp:
-                previews.make(car_id, ROOT / "docs" / "previews" / "cars", Path(tmp))
+                previews.make(car_id, ROOT / "docs" / "previews" / "cars", Path(tmp),
+                              colour_sheet=car_id == "axon")
+            previews.silhouette(outlines / (car_id + ".png"))
+    if args.render and not args.ids:
+        previews.silhouette_sheet([(CARS[c]["name"], outlines / (c + ".png")) for c in CARS],
+                                  ROOT / "docs" / "previews" / "cars" / "silhouettes.png")
 
 
 if __name__ == "__main__":

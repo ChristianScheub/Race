@@ -59,29 +59,35 @@ def front(kit):
                   0.016, "x", x, m["carbon"], bevel=0.005)
 
 
-def rear(kit):
+STYLE = {"exhaust": (-0.50, -0.365, 0.365, 0.50), "exhaust_r": 0.056, "squash": 0.86,
+         "fins": (-0.52, -0.31, -0.105, 0.105, 0.31, 0.52), "vents": True, "lid": True}
+
+
+def rear(kit, style):
     m = kit.mats
     # diffuser: floor plate and curved fins below the lower panel
     hit, _ = kit.surface.end(0.0, 0.27, -1)
     tail = hit.y
     kit.prism([(-0.66, tail - 0.015), (0.66, tail - 0.015), (0.58, tail + 0.42),
                (-0.58, tail + 0.42)], 0.018, "z", 0.205, m["carbon"], bevel=0.005)
-    for x in (-0.52, -0.31, -0.105, 0.105, 0.31, 0.52):
+    for x in style["fins"]:
         kit.prism([(tail - 0.075, 0.095), (tail + 0.10, 0.10), (tail + 0.40, 0.175),
                    (tail + 0.40, 0.22), (tail - 0.03, 0.235), (tail - 0.08, 0.165)],
                   0.017, "x", x, m["carbon"], bevel=0.005)
 
     # two exhaust tips per side with real depth
-    for x in (-0.50, -0.365, 0.365, 0.50):
+    r, squash = style["exhaust_r"], style["squash"]
+    for x in style["exhaust"]:
         hit, _ = kit.surface.end(x, 0.305, -1)
         base = Vector((x, hit.y, 0.305))
-        kit.lathe(base, (0, -1, 0), [(-0.06, 0.056), (0.042, 0.062), (0.052, 0.058),
-                                     (0.052, 0.050), (0.040, 0.047)], m["chrome"], squash=0.86)
-        kit.lathe(base, (0, -1, 0), [(0.040, 0.047), (-0.045, 0.040), (-0.046, 0.0)],
-                  m["black"], squash=0.86)
+        kit.lathe(base, (0, -1, 0), [(-0.06, r), (0.042, r + 0.006), (0.052, r + 0.002),
+                                     (0.052, r - 0.006), (0.040, r - 0.009)], m["chrome"],
+                  squash=squash)
+        kit.lathe(base, (0, -1, 0), [(0.040, r - 0.009), (-0.045, r - 0.016), (-0.046, 0.0)],
+                  m["black"], squash=squash)
 
     # outlet grilles under the lamps
-    for sign in (1, -1):
+    for sign in (1, -1) if style["vents"] else ():
         def s(pts):
             return [(sign * x, z) for x, z in pts]
 
@@ -91,10 +97,12 @@ def rear(kit):
              surround="carbon")
 
     # engine lid shut lines, centre brake light, chrome strip above the plate
-    kit.bead([(-0.86, 0.80), (-0.70, 0.815), (0.70, 0.815), (0.86, 0.80)], -1, m["black"],
-             0.009, 0.0035)
-    for sign in (1, -1):
-        kit.bead([(sign * 0.265, 0.815), (sign * 0.285, 0.93)], -1, m["black"], 0.009, 0.0035)
+    if style["lid"]:    # thin lines only survive on the unwarped body
+        kit.bead([(-0.86, 0.80), (-0.70, 0.815), (0.70, 0.815), (0.86, 0.80)], -1, m["black"],
+                 0.009, 0.0035)
+        for sign in (1, -1):
+            kit.bead([(sign * 0.265, 0.815), (sign * 0.285, 0.93)], -1, m["black"], 0.009,
+                     0.0035)
     kit.bead([(-0.17, 0.865), (0.17, 0.865)], -1, m["black"], 0.05, 0.014)
     light_rear = bpy.data.materials["light_rear"]
     for k in range(8):
@@ -152,10 +160,10 @@ def lamp_insides(kit, lamp_name, housing, light, side):
             kit.sweep(lower[1:-1], mat, 0.0045)
 
 
-def apply(body):
+def apply(body, style=None):
     kit = Kit(body)
     lamp_insides(kit, "light_front", "lens", "light_front", 1)
     lamp_insides(kit, "light_rear", "lens_red", "light_rear", -1)
     front(kit)
-    rear(kit)
+    rear(kit, {**STYLE, **(style or {})})
     kit.finish()

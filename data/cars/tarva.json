@@ -1,0 +1,17 @@
+{
+  "id": "tarva",
+  "name": "Tarva GT",
+  "class": "C",
+  "model": "res://assets/cars/tarva/tarva.glb",
+  "mass_kg": 1280,
+  "top_speed_kmh": 235,
+  "accel_0_100_s": 6.0,
+  "handling": 0.68,
+  "braking": 0.64,
+  "nitro": 0.45,
+  "wheelbase_m": 2.469,
+  "track_width_m": 1.706,
+  "wheel_radius_m": 0.357,
+  "price": 12000,
+  "default_color": "#1456c8"
+}

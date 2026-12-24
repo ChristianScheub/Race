@@ -27,7 +27,7 @@ def save_png(img, path):
     raise RuntimeError("%s is larger than %d bytes" % (path, LIMIT))
 
 
-def make(car_id, out, tmp):
+def make(car_id, out, tmp, colour_sheet=False):
     """Contact sheet: front 3/4, rear 3/4, side, rear, wheel, front."""
     out.mkdir(parents=True, exist_ok=True)
     cam = render.setup(sources.fetch("quarry_01_2k.hdr"), samples=48)
@@ -42,7 +42,8 @@ def make(car_id, out, tmp):
                                font=textures.font(18), fill=(235, 235, 235))
     save_jpg(sheet, out / (car_id + "_sheet.jpg"))
     save_png(cells["front34"].resize((800, 450), Image.LANCZOS), out / (car_id + ".png"))
-    colours(car_id, cam, out, tmp)
+    if colour_sheet:
+        colours(car_id, cam, out, tmp)
 
 
 def colours(car_id, cam, out, tmp):
@@ -71,3 +72,37 @@ def godot_sheet(prefix, out_path, label):
     sheet.paste(close.resize((960, 540), Image.LANCZOS), (960, 1080))
     ImageDraw.Draw(sheet).text((16, 1052), label, font=textures.font(18), fill=(255, 255, 255))
     save_jpg(sheet, out_path)
+
+
+def silhouette(path, scale=170):
+    """Black side outline of the car in the scene, same scale for every car."""
+    scene = bpy.context.scene
+    scene.render.engine = "BLENDER_WORKBENCH"
+    scene.display.shading.light = "FLAT"
+    scene.display.shading.color_type = "SINGLE"
+    scene.display.shading.single_color = (0.0, 0.0, 0.0)
+    scene.render.film_transparent = True
+    for o in scene.objects:
+        o.hide_render = o.type == "MESH" and not (o.name == "Body" or o.name.startswith("Wheel_"))
+    camera = bpy.data.cameras.new("outline")
+    camera.type = "ORTHO"
+    camera.ortho_scale = 960 / scale
+    ob = bpy.data.objects.new("outline", camera)
+    scene.collection.objects.link(ob)
+    ob.location = (20.0, 0.0, 0.8)
+    ob.rotation_euler = (1.5707963, 0.0, 1.5707963)
+    scene.camera = ob
+    scene.render.resolution_x, scene.render.resolution_y = 960, 300
+    scene.render.filepath = str(path)
+    bpy.ops.render.render(write_still=True)
+
+
+def silhouette_sheet(paths, out_path):
+    """All outlines, two columns, on white with their names."""
+    sheet = Image.new("RGB", (1920, 300 * ((len(paths) + 1) // 2)), "white")
+    for i, (name, path) in enumerate(paths):
+        outline = Image.open(path).convert("RGBA")
+        x, y = (i % 2) * 960, (i // 2) * 300
+        sheet.paste(outline, (x, y), outline)
+        ImageDraw.Draw(sheet).text((x + 20, y + 12), name, font=textures.font(26), fill=(0, 0, 0))
+    sheet.save(out_path, optimize=True)
