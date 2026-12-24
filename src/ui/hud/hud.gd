@@ -154,8 +154,10 @@ class View extends Control:
 		_draw_nitro(player, mid)
 		_draw_extras(rules, player, mid)
 		_draw_minimap(rules, player)
-		_draw_tags(rules, player)
 		var countdown: float = race.get("countdown")
+		# During the countdown the number has the middle of the screen to itself.
+		if countdown <= 0.0:
+			_draw_tags(rules, player)
 		if countdown > -0.8:
 			var text: String = str(int(ceilf(countdown))) if countdown > 0.0 else "LOS!"
 			_text(Vector2(mid - 300.0, size.y * 0.42), text, 176, UiTheme.INK if countdown > 0.0 else UiTheme.ACCENT,

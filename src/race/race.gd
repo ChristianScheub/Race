@@ -34,6 +34,7 @@ var _result_sent: bool = false
 var _wrong_s: float = 0.0
 var _lost_s: float = 0.0
 var _last_progress: float = 0.0
+var _tick_ms: int = 0
 
 
 func _ready() -> void:
@@ -164,7 +165,11 @@ func _physics_process(delta: float) -> void:
 	# Runs on below zero for a moment, that is how long "LOS!" stays.
 	if countdown > -1.0:
 		var waiting: bool = countdown > 0.0
-		countdown -= delta
+		# By the clock: a slow device must not stretch three seconds into minutes.
+		var now: int = Time.get_ticks_msec()
+		var passed: float = (now - _tick_ms) / 1000.0 if _tick_ms > 0 else delta
+		_tick_ms = now
+		countdown -= clampf(passed, delta, 0.5)
 		if waiting and countdown <= 0.0:
 			for racer: Racer in rules.racers:
 				racer.vehicle.set("controls_enabled", true)
