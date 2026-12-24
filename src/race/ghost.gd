@@ -17,6 +17,31 @@ func record(time: float, position: Vector3, yaw: float) -> void:
 		samples.append_array(PackedFloat32Array([position.x, position.y, position.z, yaw]))
 
 
+## A ghost that was never recorded: along `line` at the speeds a driver of
+## this `skill` manages with that car. Used for the ghosts of the story.
+static func from_line(line: RacingLine, car: Dictionary, skill: float, distance: float, start_s: float) -> Ghost:
+	var path: TrackPath = line.path
+	var speeds: PackedFloat32Array = line.speeds(float(car["top_speed_kmh"]) / 3.6 * lerpf(0.85, 1.0, skill),
+			(5.0 + 5.0 * float(car["handling"])) * skill, (5.0 + 5.0 * float(car["braking"])) * skill)
+	var launch: float = (100.0 / 3.6) / float(car["accel_0_100_s"])
+	var ghost := Ghost.new()
+	var time: float = 0.0
+	var speed: float = 0.0
+	var driven: float = 0.0
+	var step: float = 1.0 / RATE
+	while driven < distance and time < 900.0:
+		var s: float = start_s + driven
+		var i: int = path.segment_at(s)
+		speed = minf(speed + launch * step, speeds[i])
+		var position: Vector3 = path.sample(s) + path.right(s) * line.offsets[i]
+		var forward: Vector3 = path.direction(s)
+		ghost.record(time, position, atan2(-forward.x, -forward.z))
+		driven += maxf(speed, 1.0) * step
+		time += step
+	ghost.total_time = time
+	return ghost
+
+
 func count() -> int:
 	return samples.size() / 4
 

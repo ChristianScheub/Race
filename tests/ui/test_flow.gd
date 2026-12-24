@@ -35,7 +35,7 @@ func _press(name: String) -> void:
 
 
 func test_every_screen_opens_and_goes_back() -> void:
-	for name: String in ["career", "garage", "settings", "credits", "quick_race"]:
+	for name: String in ["campaign", "career", "garage", "settings", "credits", "quick_race"]:
 		await _press(name)
 		assert_eq(_app.screen_name, name)
 		await _press("BackButton")
@@ -112,6 +112,16 @@ func test_opponents_keep_up_over_a_lap() -> void:
 			assert_true(racer.driver.resets <= 1, "%s needed %d resets" % [racer.name, racer.driver.resets])
 		race.queue_free()
 		await wait_frames(2)
+
+
+func test_story_prologue_runs_with_its_cards() -> void:
+	await _press("campaign")
+	await _press("start")
+	assert_eq(_app.screen_name, "dialog")
+	await _press("continue")
+	await wait_frames(4)
+	assert_true(_app.race != null, "race after the last card")
+	assert_eq(_app.race.config["mode"], "time_trial")
 
 
 func test_credits_name_every_cc_by_author() -> void:

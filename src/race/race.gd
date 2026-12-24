@@ -75,6 +75,8 @@ func _spawn_field() -> void:
 			func(car: Dictionary) -> bool: return car["class"] == own["class"])
 	var line := RacingLine.new(path)
 	var grid: Array = track["start_grid"]
+	var cast: Dictionary = Campaign.drivers()
+	var rivals_named: Array = config["rivals"]
 	for i in opponents + 1:
 		# The player starts last of the field.
 		var is_player: bool = i == opponents
@@ -89,6 +91,8 @@ func _spawn_field() -> void:
 			color = Color(str(config["color"]))
 			player = racer
 		else:
+			# Named drivers of the story first, then unknown ones.
+			var who: String = str(rivals_named[i]) if i < rivals_named.size() else ""
 			racer.name = AI_NAMES[i % AI_NAMES.size()]
 			# Opponents get as many upgrades as the player on harder settings.
 			var levels: Dictionary = {}
@@ -96,6 +100,12 @@ func _spawn_field() -> void:
 				levels = Profile.upgrades_of(own["id"])
 			data = Upgrades.apply(rivals[i % rivals.size()], levels)
 			color = Color(AI_COLORS[i % AI_COLORS.size()])
+			if cast.has(who):
+				racer.driver_id = who
+				racer.name = cast[who]["name"]
+				color = Color(str(cast[who]["color"]))
+			elif config["story"]:
+				racer.name = "Fahrer %d" % (i + 1)
 		racer.car_id = data["id"]
 		var vehicle: Node3D = Parts.vehicle()
 		vehicle.call("setup", data, color)
@@ -146,7 +156,13 @@ func _setup_time_trial() -> void:
 	var base: float = rules.finish_distance / pace + 3.0
 	time_targets = [roundf(base), roundf(base * 1.1), roundf(base * 1.25)]
 	_recording = Ghost.new()
-	ghost = Ghost.load_from(Ghost.path_for(key))
+	var rival: String = config["ghost_driver"]
+	if rival.is_empty():
+		ghost = Ghost.load_from(Ghost.path_for(key))
+	else:
+		var skill: float = float(Campaign.drivers()[rival]["skill"]) \
+				* float({"easy": 0.82, "medium": 0.9, "hard": 1.0}[config["difficulty"]])
+		ghost = Ghost.from_line(RacingLine.new(path), car, skill, rules.finish_distance, rules.start_s)
 	if ghost == null:
 		return
 	_ghost_car = CarVisual.build(car, Color(0.3, 0.85, 1.0))
@@ -303,7 +319,7 @@ func _send_result() -> void:
 			return rules.estimated_time(a) < rules.estimated_time(b))
 	for racer: Racer in order:
 		entries.append({"name": racer.name, "car_id": racer.car_id, "is_player": racer.is_player,
-				"eliminated": racer.eliminated > 0,
+				"driver": racer.driver_id, "eliminated": racer.eliminated > 0,
 				"time": rules.estimated_time(racer) if racer.eliminated == 0 else 0.0})
 	var distance: float = clampf(player.progress, 0.0, rules.finish_distance)
 	var result: Dictionary = {
@@ -313,8 +329,9 @@ func _send_result() -> void:
 		"time": player.finish_time if player.finished else rules.time, "best_lap": player.best_lap,
 		"distance_m": distance, "score": drift.total if drift != null else 0,
 		"targets": time_targets,
+		"ghost_time": ghost.total_time if ghost != null else 0.0,
 	}
-	if _recording != null and player.finished:
+	if _recording != null and player.finished and str(config["ghost_driver"]).is_empty():
 		var key: String = "%s:time_trial:%d" % [config["track_id"], config["laps"]]
 		if ghost == null or player.finish_time < ghost.total_time:
 			_recording.total_time = player.finish_time
