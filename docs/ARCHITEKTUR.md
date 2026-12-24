@@ -112,6 +112,7 @@ KI-Fahrer steuern ihre Fahrzeuge ausschließlich über `set_input`.
 - `PlayerInput`: zusätzlich `controls_visible`, `button_scale`, `button_opacity`, `tilt_range_deg`, `tilt_inverted`, `calibrate_tilt()`. Die Touch-Knöpfe erzeugt `PlayerInput` selbst; unten links und rechts muss das HUD frei bleiben. Den Pause-Knopf stellt das HUD (Aktion `pause`).
 - `PlayerInput` (Runde 2): `steering_sensitivity` (0,5–2), `countersteer_assist` (0–1), `vibration` (liest die Einstellung selbst), `controls_offset` (Vector2, rückt die Knöpfe bis 120 px nach innen/oben), `controls_mirrored`.
 - `ChaseCamera`: `shake_enabled`, `motion_blur_enabled`, `speed_factor`.
+- Fahrverhalten aus `car_data`: zusätzlich `grip_drift` und `brake_balance` (je -1…1, fehlen = 0); Upgrades wirken wie bisher über die Grundwerte.
 - Lackfarben: `CarPaint.COLORS` (7 Stück, Name → Hex).
 - Physik-Interpolation ist eingeschaltet: nach dem Versetzen von Körpern `reset_physics_interpolation()` aufrufen (`reset_to` tut das).
 

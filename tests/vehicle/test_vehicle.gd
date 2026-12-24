@@ -185,3 +185,40 @@ func test_car_on_its_roof_gets_back_up() -> void:
 	car.reset_to(Transform3D(Basis(Vector3.FORWARD, PI), Vector3(0, 1.4, 0)))
 	await drive(car, 4.0, 0.0, 0.0, 0.0)
 	assert_true(car.global_basis.y.y > 0.95, "still up.y = %.2f" % car.global_basis.y.y)
+
+
+## Turns hard at speed; returns [largest slip angle, degrees turned].
+func _corner(extra: Dictionary, brake: float, handbrake: bool) -> Array[float]:
+	var car: Vehicle = await spawn(SLOW_CAR.merged(extra, true))
+	await launch(car, 120.0)
+	var slip: float = 0.0
+	var turned: float = 0.0
+	var last: Vector3 = -car.global_basis.z
+	for i in 60:
+		await drive(car, DT, 0.0 if brake > 0.0 else 0.8, brake, 1.0, handbrake)
+		slip = maxf(slip, car.slip_angle_deg)
+		turned += rad_to_deg(last.angle_to(-car.global_basis.z))
+		last = -car.global_basis.z
+	car.queue_free()
+	await wait_physics_frames(2)
+	return [slip, turned]
+
+
+func test_grip_drift_slider_changes_how_loose_the_rear_is() -> void:
+	flat_ground()
+	var grip: Array[float] = await _corner({"grip_drift": -1.0}, 0.0, false)
+	var loose: Array[float] = await _corner({"grip_drift": 1.0}, 0.0, false)
+	print("      full lock slip: grip %.1f, drift %.1f deg" % [grip[0], loose[0]])
+	assert_true(loose[0] > grip[0] + 2.0, "no difference")
+	assert_true(loose[0] < 35.0, "uncontrollable: %f" % loose[0])
+
+
+func test_brake_balance_changes_turn_in_and_stopping() -> void:
+	flat_ground()
+	var front: Array[float] = await _corner({"brake_balance": -1.0}, 0.6, false)
+	var rear: Array[float] = await _corner({"brake_balance": 1.0}, 0.6, false)
+	print("      braking turn: front bias %.0f deg, rear bias %.0f deg" % [front[1], rear[1]])
+	assert_true(rear[1] > front[1] + 3.0, "no difference")
+	var middle: DriveSpecs = DriveSpecs.from_car_data(SLOW_CAR)
+	var biased: DriveSpecs = DriveSpecs.from_car_data(SLOW_CAR.merged({"brake_balance": 1.0}))
+	assert_true(biased.brake_decel < middle.brake_decel)

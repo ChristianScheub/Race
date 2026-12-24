@@ -335,9 +335,14 @@ func _apply_tyres(state: PhysicsDirectBodyState3D, ground_normal: Vector3, handb
 		wheel.lateral_speed = lateral
 		var limit: float = _specs.lateral_accel * 1.15
 		var response: float = 14.0
-		if handbrake and not wheel.is_front:
-			limit *= 0.32
-			response = 3.0
+		if not wheel.is_front:
+			limit *= _specs.rear_grip
+			# Braking moves grip away from the braked axle.
+			if brake_input > 0.2 and controls_enabled:
+				limit *= 1.0 - 0.3 * maxf(_specs.brake_balance, 0.0) * brake_input
+			if handbrake:
+				limit *= 0.32
+				response = 3.0
 		var accel: float = clampf(-lateral * response, -limit, limit)
 		wheel.skidding = absf(lateral) > 2.6 or (handbrake and not wheel.is_front and absf(forward_speed()) > 4.0)
 		# Applied level with the centre of mass so cornering does not roll the car over.
@@ -353,7 +358,11 @@ func _apply_yaw_control(state: PhysicsDirectBodyState3D, up: Vector3, along: flo
 	var wanted: float = -along * tan(steer_angle) / _specs.wheelbase
 	var cap: float = _specs.lateral_accel * 1.05 / maxf(absf(along), 6.0)
 	wanted = clampf(wanted, -cap, cap)
-	var strength: float = 7.0
+	var strength: float = 7.0 * _specs.yaw_hold
+	if brake_input > 0.2 and not handbrake:
+		# Rear bias turns in harder under braking, front bias pushes wide.
+		wanted *= 1.0 + 0.2 * _specs.brake_balance * brake_input
+		strength *= 1.0 - 0.45 * maxf(_specs.brake_balance, 0.0)
 	if handbrake and absf(along) > 6.0:
 		wanted *= 1.8
 		strength = 2.5
