@@ -15,9 +15,11 @@ config/version="0.1.0"
 run/main_scene="res://src/core/boot.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://src/core/icon.svg"
+config/project_settings_override="user://override.cfg"
 
 [autoload]
 
+Graphics="*res://src/core/graphics.gd"
 GameData="*res://src/core/game_data.gd"
 Profile="*res://src/career/profile.gd"
 
@@ -96,6 +98,7 @@ sensors/enable_gyroscope=true
 [physics]
 
 3d/physics_engine="Jolt Physics"
+common/physics_interpolation=true
 
 [rendering]
 

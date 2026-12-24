@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Installs the x86_64 APK in a headless emulator, starts it, waits for the
-# start scene and takes a screenshot (GitHub Linux runner with KVM). The
-# emulator cannot present Vulkan frames, so this APK uses the OpenGL renderer
-# (feature tag "emulator"); the released APK uses Vulkan.
+# start scene and takes a screenshot (GitHub Linux runner with KVM). It runs
+# the same Vulkan renderer as the released APK.
 #   tools/ci/emulator_smoke.sh <apk> <output dir>
 set -euo pipefail
 apk="${1:?apk}" out="${2:?output dir}"
@@ -77,6 +76,15 @@ done
 [ -n "$started" ] || { echo "::error::start scene did not report RACE_BOOT_OK"; exit 1; }
 sleep 15
 adb exec-out screencap -p >"$out/emulator.png"
+
+# Open the test drive (button bottom right) and hold the throttle for a while.
+# Positions are for the 2400x1080 screen of the device profile.
+step "test drive"
+adb shell input tap 2088 936
+sleep 25
+ADB_TIMEOUT=40 adb shell input swipe 2232 912 2232 912 12000
+adb exec-out screencap -p >"$out/drive.png"
+adb shell pidof "$package" >/dev/null || { echo "::error::app died in the test drive"; exit 1; }
 adb logcat -d -s godot | tee "$out/godot.log"
 # A plain black 2400x1080 PNG is about 13 kB; the start scene is far larger.
 size="$(stat -c %s "$out/emulator.png")"

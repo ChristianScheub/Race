@@ -5,6 +5,7 @@ Eigenes 3D-Rennspiel für Android und iOS, gebaut mit Godot 4.7. Im Aufbau.
 - [Konzept](docs/KONZEPT.md)
 - [Architektur und Schnittstellen](docs/ARCHITEKTUR.md)
 - [Arbeitspakete](docs/ARBEITSPAKETE.md)
+- [Messlatte Grafik und Bedienung](docs/ux/MESSLATTE.md)
 
 ## App herunterladen
 
@@ -33,6 +34,17 @@ Die IPA ist **unsigniert** und lässt sich so nicht installieren. Kostenlos geht
 
 Mit kostenloser Apple-ID läuft die App 7 Tage, dann neu signieren. Mit dem Apple Developer Program (99 $/Jahr) ein Jahr.
 
+## Probefahrt
+
+Auf dem Startbildschirm „Probefahrt“ antippen (bis die Menüs fertig sind). Fährt die Strecke „Hafen bei Nacht“, solange sie fehlt eine Teststrecke.
+
+| | Touch | Tastatur | Gamepad |
+|---|---|---|---|
+| Lenken | Pfeile links unten (oder Neigen) | Pfeile / A, D | linker Stick |
+| Gas, Bremse/Rückwärts | rechts unten | ↑, ↓ / W, S | Trigger |
+| Nitro | Blitz | Umschalt | X |
+| Driften (Handbremse) | Reifenspuren | Leertaste | A |
+
 ## Entwickeln
 
 Godot 4.7.2, keine Add-ons.
@@ -49,4 +61,4 @@ tools/ci/screenshot.sh res://src/core/boot.tscn build/shot.png 45
 
 ## Pipeline
 
-`.github/workflows/build.yml` läuft bei Pull Requests, Pushes auf `main` und von Hand: Tests und Bildschirmfoto, APK, Start-Test im Android-Emulator (dort mit OpenGL, weil der Emulator kein Vulkan-Bild ausgeben kann), unsignierte IPA auf einem macOS-Runner; auf `main` zusätzlich das Vorab-Release `latest`. Es braucht keine Konten, Secrets oder bezahlten Dienste.
+`.github/workflows/build.yml` läuft bei Pull Requests, Pushes auf `main` und von Hand: Tests und Bildschirmfoto, APK, Start-Test im Android-Emulator, unsignierte IPA auf einem macOS-Runner; auf `main` zusätzlich das Vorab-Release `latest`. Es braucht keine Konten, Secrets oder bezahlten Dienste.

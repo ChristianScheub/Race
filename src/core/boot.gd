@@ -93,6 +93,17 @@ func _build_labels() -> void:
 	_add_label(box, "Grundgerüst %s" % ProjectSettings.get_setting("application/config/version"), 28)
 	_add_label(box, "Autos: %d · Strecken: %d" % [
 		GameData.list_cars().size(), GameData.list_tracks().size()], 28)
+	var drive := Button.new()
+	drive.text = "Probefahrt"
+	drive.custom_minimum_size = Vector2(320.0, 112.0)
+	drive.add_theme_font_size_override("font_size", 40)
+	drive.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	drive.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	drive.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	drive.position -= Vector2(48.0, 40.0)
+	drive.pressed.connect(func() -> void:
+		get_tree().change_scene_to_file("res://scenes/vehicle/test_drive.tscn"))
+	layer.add_child(drive)
 
 
 func _add_label(parent: Control, text: String, size: int) -> void:

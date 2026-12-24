@@ -103,6 +103,21 @@ func reset_to(where: Transform3D) -> void
 
 KI-Fahrer steuern ihre Fahrzeuge ausschließlich über `set_input`.
 
+## Ergänzungen aus „Fahren“
+
+- `Vehicle`: zusätzlich nur lesbar `nitro_active`, `wheels`, `steer_angle`, `car_data`; Methoden `forward_speed()`, `is_grounded()`, `get_specs()`, `get_visuals()` (`set_color()`, `set_headlights()`).
+- `Vehicle.collided(impact)`: `impact` ist die Geschwindigkeitsänderung beim Aufprall in m/s.
+- `PlayerInput`: zusätzlich `controls_visible`, `button_scale`, `button_opacity`, `tilt_range_deg`, `tilt_inverted`, `calibrate_tilt()`. Die Touch-Knöpfe erzeugt `PlayerInput` selbst; unten links und rechts muss das HUD frei bleiben. Den Pause-Knopf stellt das HUD (Aktion `pause`).
+- `ChaseCamera`: `shake_enabled`, `speed_factor`.
+- Lackfarben: `CarPaint.COLORS` (7 Stück, Name → Hex).
+- Physik-Interpolation ist eingeschaltet: nach dem Versetzen von Körpern `reset_physics_interpolation()` aufrufen (`reset_to` tut das).
+
+## Grafikstufen: Autoload `Graphics` (`src/core/graphics.gd`)
+
+- `quality` (0 Niedrig … 3 Ultra, Namen in `QUALITY_NAMES`), `set_quality()`; `motion_blur`, `particles` mit Settern; Signal `quality_changed`.
+- `renderer_choice` und `set_renderer_choice("auto" | "forward_plus" | "mobile" | "gl_compatibility")`; wirkt beim nächsten Start (`restart_required`).
+- Nach dem Laden einer Szene mit eigener Umgebung oder Sonne: `Graphics.apply(szene)`.
+
 ## Rennen starten
 
 `scenes/race/race.tscn` erhält vor dem Start:
