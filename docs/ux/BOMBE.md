@@ -15,7 +15,7 @@ Stand: 24.12.2026, 21:45 UTC. Gepflegt von der UX-Session. Auftraggeber: „in a
 
 Offen aus den Spielbildern, nach Wirkung: (1) bei 229 km/h kein Tempogefühl, das Bild wirkt wie im Stand (T1 nicht erfüllt, Fahren); (2) der Hang füllt das Bild als Sandwand, kaum Himmel (Strecken); (3) flaches Licht ohne tiefe Sonne (Strecken); (4) Lack spiegelt noch keine erkennbare Umgebung (Fahren).
 
-**T1 (Tempogefühl) ist zurückgestellt** (Koordination, 24.12.2026): Unschärfe ohne Nitro bleibt vorerst fast aus. Zuerst muss die Straße sichtbar scharf sein (Abschnitt 0); danach Unschärfe nur in den äußeren ca. 15 % ab ca. 180 km/h. Die Farbkorrektur von „Fahren“ ist aus UX-Sicht in Ordnung.
+**T1 (Tempogefühl): Randunschärfe freigegeben** (PR #64). Rest: Stufen und Doppelbilder am Rand (Fahren). Wirkung in Bewegung ungeprüft. Die Farbkorrektur ist ebenfalls in Ordnung.
 
 ## 0. Die Straße (Auftraggeber: „Welten“ bei Auflösung und Schärfe)
 
