@@ -1,0 +1,32 @@
+extends Screen
+
+
+func _init() -> void:
+	has_back = false
+	car_framing = 0.14
+
+
+func _build() -> void:
+	var menu: VBoxContainer = Ui.column(16)
+	for entry: Array in [["KARRIERE", "career"], ["GARAGE", "garage"],
+			["EINSTELLUNGEN", "settings"], ["CREDITS", "credits"]]:
+		var target: String = entry[1]
+		var button: Button = Ui.button(entry[0], func() -> void: app.call("go", target), "", Vector2(360, 96))
+		button.name = target
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		menu.add_child(button)
+	var logo: VBoxContainer = Ui.column(0)
+	logo.add_child(Ui.label("RACE", "Logo"))
+	logo.add_child(Ui.label("STRASSEN BEI NACHT", "Accent"))
+	place(logo, PRESET_TOP_LEFT).position.y -= 112.0
+	place(menu, PRESET_BOTTOM_LEFT)
+
+	var car: Dictionary = Catalog.car(Profile.selected_car)
+	var right: VBoxContainer = Ui.column(16)
+	right.alignment = BoxContainer.ALIGNMENT_END
+	right.add_child(Ui.label(str(car["name"]), "Title", HORIZONTAL_ALIGNMENT_RIGHT))
+	right.add_child(Ui.label("Klasse %s" % car["class"], "Muted", HORIZONTAL_ALIGNMENT_RIGHT))
+	var race: Button = Ui.button("RENNEN  ›", func() -> void: app.call("go", "quick_race"), "Primary", Vector2(440, 144))
+	race.name = "quick_race"
+	right.add_child(race)
+	place(right, PRESET_BOTTOM_RIGHT)

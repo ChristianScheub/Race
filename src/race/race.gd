@@ -1,0 +1,308 @@
+extends Node3D
+## One race, from the countdown to the result. Set `config` before add_child
+## (see docs/ARCHITEKTUR.md "Rennen starten").
+
+signal finished(result: Dictionary)
+signal restart_requested
+signal quit_requested
+
+const COUNTDOWN_S: float = 3.0
+const END_DELAY_S: float = 3.0
+const AI_NAMES: PackedStringArray = ["Mara", "Jonas", "Kaito", "Lea", "Tarek", "Nika", "Vito"]
+const AI_COLORS: PackedStringArray = ["#1d4ed8", "#f59e0b", "#0f766e", "#e8e8ea", "#7c3aed", "#111418", "#15803d"]
+
+var config: Dictionary = {}
+var track: Dictionary = {}
+var path: TrackPath
+var rules: RaceRules
+var player: Racer
+var drift: DriftScorer
+var countdown: float = COUNTDOWN_S
+var ghost: Ghost
+## Seconds behind (+) or ahead (-) of the ghost.
+var ghost_delta: float = 0.0
+var time_targets: Array = []
+var wrong_way: bool = false
+var camera: Node3D
+var hud: CanvasLayer
+
+var _recording: Ghost
+var _ghost_car: Node3D
+var _input: Node
+var _end_left: float = -1.0
+var _result_sent: bool = false
+var _wrong_s: float = 0.0
+var _lost_s: float = 0.0
+var _last_progress: float = 0.0
+
+
+func _ready() -> void:
+	track = Catalog.track(str(config.get("track_id", "harbor_night")))
+	config = RaceSetup.normalized(config, track)
+	path = TrackPath.from_track(track)
+	rules = RaceRules.new(track, path, config["mode"], config["laps"])
+	rules.racer_finished.connect(_on_finished)
+	rules.racer_eliminated.connect(_on_eliminated)
+	rules.lap_completed.connect(_on_lap)
+	add_child(TrackWorld.build(track, path))
+	_spawn_field()
+	_spawn_player_parts()
+	if config["mode"] == "drift":
+		drift = DriftScorer.new()
+		player.vehicle.connect("collided", func(_impact: float) -> void: drift.collided())
+	if config["mode"] == "time_trial":
+		_setup_time_trial()
+	if player.vehicle.has_signal("collided"):
+		player.vehicle.connect("collided", _on_player_collided)
+	hud = (load("res://scenes/ui/hud.tscn") as PackedScene).instantiate()
+	hud.set("race", self)
+	add_child(hud)
+	hud.connect("restart_pressed", func() -> void: restart_requested.emit())
+	hud.connect("quit_pressed", func() -> void: quit_requested.emit())
+	MenuGraphics.apply(self, str(Profile.setting("quality")))
+
+
+func _spawn_field() -> void:
+	var own: Dictionary = Catalog.car(str(config["car_id"]))
+	var opponents: int = config["opponents"]
+	var rivals: Array[Dictionary] = Catalog.cars().filter(
+			func(car: Dictionary) -> bool: return car["class"] == own["class"])
+	var line := RacingLine.new(path)
+	var grid: Array = track["start_grid"]
+	for i in opponents + 1:
+		# The player starts last of the field.
+		var is_player: bool = i == opponents
+		var slot: Dictionary = grid[mini(i, grid.size() - 1)]
+		var racer := Racer.new()
+		racer.is_player = is_player
+		var data: Dictionary
+		var color: Color
+		if is_player:
+			racer.name = "Du"
+			data = Upgrades.apply(own, Profile.upgrades_of(own["id"]))
+			color = Color(str(config["color"]))
+			player = racer
+		else:
+			racer.name = AI_NAMES[i % AI_NAMES.size()]
+			# Opponents get as many upgrades as the player on harder settings.
+			var levels: Dictionary = {}
+			if config["difficulty"] != "easy":
+				levels = Profile.upgrades_of(own["id"])
+			data = Upgrades.apply(rivals[i % rivals.size()], levels)
+			color = Color(AI_COLORS[i % AI_COLORS.size()])
+		racer.car_id = data["id"]
+		var vehicle: Node3D = Parts.vehicle()
+		vehicle.call("setup", data, color)
+		var pose := Transform3D(Basis(Vector3.UP, deg_to_rad(float(slot["yaw_deg"]))),
+				Vector3(slot["pos"][0], slot["pos"][1], slot["pos"][2]))
+		vehicle.transform = pose
+		add_child(vehicle)
+		vehicle.call("reset_to", pose)
+		vehicle.set("controls_enabled", false)
+		racer.vehicle = vehicle
+		if not is_player:
+			racer.driver = AiDriver.new(line, vehicle, data, config["difficulty"], randf_range(-1.6, 1.6))
+		elif config.get("autopilot", false):
+			racer.driver = AiDriver.new(line, vehicle, data, "hard", 0.0)
+		rules.add(racer, pose.origin)
+	_last_progress = player.progress
+
+
+func _spawn_player_parts() -> void:
+	camera = Parts.camera()
+	camera.set("target", player.vehicle)
+	Parts.put(camera, "shake_enabled", Profile.setting("camera_shake"))
+	Parts.put(camera, "motion_blur_enabled", Profile.setting("motion_blur"))
+	add_child(camera)
+	if config.get("autopilot", false):
+		return
+	_input = Parts.player_input()
+	_input.set("vehicle", player.vehicle)
+	for key: String in ["scheme", "auto_throttle", "steering_assist", "tilt_sensitivity",
+			"controls_scale", "controls_opacity", "controls_mirrored"]:
+		Parts.put(_input, key, Profile.setting(key))
+	# Names used by the input scene of the driving package.
+	Parts.put(_input, "button_scale", Profile.setting("controls_scale"))
+	Parts.put(_input, "button_opacity", Profile.setting("controls_opacity"))
+	Parts.put(_input, "tilt_range_deg", 28.0 / float(Profile.setting("tilt_sensitivity")))
+	add_child(_input)
+	_input.call("set_track", path.points)
+	# Takes the way the phone is held at the start as straight ahead.
+	if Profile.setting("scheme") == "tilt" and _input.has_method("calibrate_tilt"):
+		_input.call("calibrate_tilt")
+
+
+func _setup_time_trial() -> void:
+	var key: String = "%s:time_trial:%d" % [config["track_id"], config["laps"]]
+	var car: Dictionary = Upgrades.apply(Catalog.car(str(config["car_id"])), Profile.upgrades_of(str(config["car_id"])))
+	# Medal times follow from the distance and what the car can do.
+	var pace: float = float(car["top_speed_kmh"]) / 3.6 * 0.6
+	var base: float = rules.finish_distance / pace + 3.0
+	time_targets = [roundf(base), roundf(base * 1.1), roundf(base * 1.25)]
+	_recording = Ghost.new()
+	ghost = Ghost.load_from(Ghost.path_for(key))
+	if ghost == null:
+		return
+	_ghost_car = CarVisual.build(car, Color(0.3, 0.85, 1.0))
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.3, 0.85, 1.0, 0.28)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for node: Node in _ghost_car.find_children("*", "MeshInstance3D", true, false):
+		(node as MeshInstance3D).material_override = glass
+		(node as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ghost_car.transform = ghost.sample(0.0)
+	add_child(_ghost_car)
+
+
+func _physics_process(delta: float) -> void:
+	if countdown > 0.0:
+		countdown -= delta
+		if countdown <= 0.0:
+			for racer: Racer in rules.racers:
+				racer.vehicle.set("controls_enabled", true)
+		return
+	var positions: Array[Vector3] = []
+	for racer: Racer in rules.racers:
+		positions.append(racer.vehicle.global_position)
+	if not rules.over:
+		rules.advance(delta, positions)
+		_drive_opponents(delta)
+		_watch_player(delta)
+	if _end_left >= 0.0:
+		_end_left -= delta
+		if _end_left < 0.0:
+			_send_result()
+
+
+func _drive_opponents(delta: float) -> void:
+	for racer: Racer in rules.racers:
+		if racer.driver == null or not racer.active():
+			continue
+		if not racer.is_player:
+			var gap: float = player.progress - racer.progress
+			racer.driver.boost = 1.0 + clampf(gap / 1500.0, -0.05, 0.05)
+			racer.driver.avoid = 0.0
+			for other: Racer in rules.racers:
+				var ahead: float = other.progress - racer.progress
+				if other != racer and ahead > 0.0 and ahead < 9.0 and absf(other.lateral - racer.lateral) < 2.2:
+					racer.driver.avoid = 2.8 if racer.lateral >= other.lateral else -2.8
+		racer.driver.drive(delta, racer)
+
+
+func _watch_player(delta: float) -> void:
+	if not player.active():
+		return
+	var vehicle: Node3D = player.vehicle
+	var speed: float = absf(float(vehicle.get("speed_kmh")))
+	var forward: Vector3 = -vehicle.global_transform.basis.z
+	_wrong_s = _wrong_s + delta if forward.dot(path.direction(player.s)) < -0.4 and speed > 15.0 else 0.0
+	wrong_way = _wrong_s > 1.0
+	# Fallen off or far outside: back onto the road.
+	var off: bool = absf(player.lateral) > path.width * 0.5 + 10.0 \
+			or vehicle.global_position.y < path.sample(player.s).y - 6.0 \
+			or vehicle.global_transform.basis.y.y < 0.3 \
+			or (speed < 4.0 and absf(player.lateral) > path.width * 0.5 - 0.5)
+	_lost_s = _lost_s + delta if off else 0.0
+	if _lost_s > 2.5:
+		reset_player()
+	if drift != null:
+		drift.update(delta, float(vehicle.get("slip_angle_deg")), speed)
+	if _recording != null:
+		_recording.record(rules.time, vehicle.global_position, vehicle.global_rotation.y)
+		if ghost != null:
+			_ghost_car.transform = ghost.sample(rules.time)
+			ghost_delta = rules.time - _ghost_time_at(vehicle.global_position)
+
+
+## When the ghost was at the place closest to `position`.
+func _ghost_time_at(position: Vector3) -> float:
+	var around: int = int(rules.time * Ghost.RATE)
+	var best: float = INF
+	var best_i: int = around
+	for i in range(maxi(0, around - 200), mini(ghost.count(), around + 200)):
+		var p := Vector3(ghost.samples[i * 4], ghost.samples[i * 4 + 1], ghost.samples[i * 4 + 2])
+		var d: float = p.distance_squared_to(position)
+		if d < best:
+			best = d
+			best_i = i
+	return best_i / Ghost.RATE
+
+
+func reset_player() -> void:
+	_lost_s = 0.0
+	player.vehicle.call("reset_to", AiDriver.pose_on_track(path, player.s))
+	if drift != null:
+		drift.collided()
+
+
+func _on_player_collided(impact: float) -> void:
+	if Profile.setting("vibration") and impact > 6.0:
+		Input.vibrate_handheld(int(clampf(impact * 8.0, 30.0, 200.0)))
+
+
+func _on_lap(racer: Racer, lap_time: float) -> void:
+	if racer.is_player and not racer.finished and racer.lap <= rules.laps:
+		if rules.mode != "elimination" and racer.lap == rules.laps and rules.laps > 1:
+			hud.call("announce", "LETZTE RUNDE")
+		else:
+			hud.call("announce", "RUNDE  %s" % Hud.format_time(lap_time))
+
+
+func _on_eliminated(racer: Racer) -> void:
+	racer.vehicle.set("controls_enabled", false)
+	racer.vehicle.call("set_input", 0.0, 1.0, 0.0, false, false)
+	if racer.is_player:
+		hud.call("announce", "AUSGESCHIEDEN")
+		_end()
+	else:
+		racer.vehicle.visible = false
+		racer.vehicle.process_mode = Node.PROCESS_MODE_DISABLED
+		hud.call("announce", "%s ist raus" % racer.name)
+
+
+func _on_finished(racer: Racer) -> void:
+	if not racer.is_player:
+		return
+	hud.call("announce", "SIEG!" if rules.mode == "elimination" else "ZIEL!")
+	_end()
+
+
+func _end() -> void:
+	player.vehicle.set("controls_enabled", false)
+	player.vehicle.call("set_input", 0.0, 0.6, 0.0, false, false)
+	_end_left = END_DELAY_S
+
+
+## Builds the result at the end. Cars still driving get an estimated time.
+func _send_result() -> void:
+	if _result_sent:
+		return
+	_result_sent = true
+	rules.over = true
+	if drift != null:
+		drift.bank()
+	var entries: Array = []
+	var order: Array[Racer] = rules.standings()
+	if rules.mode != "elimination":
+		order.sort_custom(func(a: Racer, b: Racer) -> bool:
+			return rules.estimated_time(a) < rules.estimated_time(b))
+	for racer: Racer in order:
+		entries.append({"name": racer.name, "car_id": racer.car_id, "is_player": racer.is_player,
+				"eliminated": racer.eliminated > 0,
+				"time": rules.estimated_time(racer) if racer.eliminated == 0 else 0.0})
+	var distance: float = clampf(player.progress, 0.0, rules.finish_distance)
+	var result: Dictionary = {
+		"mode": config["mode"], "track_id": config["track_id"], "car_id": config["car_id"],
+		"difficulty": config["difficulty"], "laps": config["laps"],
+		"finished": player.finished, "place": order.find(player) + 1, "racers": entries,
+		"time": player.finish_time if player.finished else rules.time, "best_lap": player.best_lap,
+		"distance_m": distance, "score": drift.total if drift != null else 0,
+		"targets": time_targets,
+	}
+	if _recording != null and player.finished:
+		var key: String = "%s:time_trial:%d" % [config["track_id"], config["laps"]]
+		if ghost == null or player.finish_time < ghost.total_time:
+			_recording.total_time = player.finish_time
+			_recording.save(Ghost.path_for(key))
+	finished.emit(result)

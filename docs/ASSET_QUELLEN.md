@@ -1,0 +1,29 @@
+# Asset-Quellen
+
+Alle fremden Assets mit Quelle, Autor und Lizenz. CC-BY-Einträge müssen auch im Credits-Bildschirm stehen.
+
+## Oberfläche (`src/ui/`)
+
+| Datei | Quelle | Autor | Lizenz |
+|---|---|---|---|
+| `studio/studio_small_09_1k.hdr` | https://polyhaven.com/a/studio_small_09 | Sergej Majboroda | CC0 |
+| `studio/floor_diff.jpg`, `floor_rough.jpg`, `floor_nor_gl.jpg` | https://polyhaven.com/a/concrete_floor_02 | Rob Tuytel | CC0 |
+| `fonts/Barlow*.ttf` | https://github.com/google/fonts/tree/main/ofl/barlow und `barlowcondensed` | The Barlow Project Authors | SIL OFL 1.1 (`fonts/OFL.txt`) |
+
+Die Schriften stehen unter der OFL statt CC0/CC-BY: Für Schriften ist das die übliche freie Lizenz, kostenlos und ohne Nennungspflicht im Spiel (wird trotzdem in den Credits genannt).
+
+## Strecken (`assets/tracks/`)
+
+Alles von Poly Haven, CC0. Die Fotos und Scans werden beim Bauen geladen (`tools/blender/tracks/fetch_ph.py`, Prüfsumme der Schnittstelle); im Repo liegen daraus erzeugte Texturen und Modelle.
+
+| Asset | Autor | Lizenz | Wofür |
+|---|---|---|---|
+| https://polyhaven.com/a/asphalt_pit_lane | Dimitrios Savva | CC0 | Fahrbahn |
+| https://polyhaven.com/a/concrete_floor_worn_001 | Dimitrios Savva, Rico Cilliers | CC0 | Beton, Kai, Vorfeld |
+| https://polyhaven.com/a/rusty_metal_02 | Rob Tuytel | CC0 | Rost, Stahl, Container |
+| https://polyhaven.com/a/concrete_road_barrier | Amal Kumar | CC0 | Banden |
+| https://polyhaven.com/a/Barrel_01 | Jorge Camacho | CC0 | Fässer |
+| https://polyhaven.com/a/barrel_03 | Serhii Khromov | CC0 | Fässer |
+| https://polyhaven.com/a/wooden_crate_02 | James Ray Cock, Jurita Burger | CC0 | Kisten |
+| https://polyhaven.com/a/old_tyre | MP | CC0 | Reifenstapel |
+| https://polyhaven.com/a/kloppenheim_07_puresky | Greg Zaal, Jarod Guest | CC0 | Nachthimmel |

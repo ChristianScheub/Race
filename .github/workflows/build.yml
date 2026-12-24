@@ -1,0 +1,180 @@
+name: Build
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Godot
+        run: tools/ci/setup_godot.sh
+      - name: Run tests
+        run: tools/ci/run_tests.sh
+      - name: Screenshot of the start scene
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb mesa-vulkan-drivers
+          tools/ci/screenshot.sh res://scenes/ui/main.tscn build/screenshot.png 45
+      - uses: actions/upload-artifact@v7
+        with:
+          name: screenshot
+          path: build/screenshot.png
+          if-no-files-found: error
+
+  android:
+    name: Android APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      KEYSTORE: ${{ github.workspace }}/build/keys/test.keystore
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Godot and Android templates
+        run: tools/ci/setup_godot.sh android_release.apk android_debug.apk
+      - name: Restore the test signing key
+        id: key
+        uses: actions/cache/restore@v6
+        with:
+          path: build/keys
+          key: android-test-keystore-v1
+      - name: Create the test signing key if there is none
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          tools/ci/android_keystore.sh "$KEYSTORE"
+      - name: Keep the test signing key
+        if: steps.key.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: build/keys
+          key: android-test-keystore-v1
+      - name: Export APKs
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ env.KEYSTORE }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          tools/ci/configure_android.sh
+          tools/ci/set_version.sh "$GITHUB_RUN_NUMBER"
+          "$GODOT" --headless --path . --import
+          tools/ci/export.sh Android build/race.apk build/race.apk
+          tools/ci/export.sh "Android Emulator" build/race-emulator.apk build/race-emulator.apk
+      - name: Check signature and contents
+        run: |
+          build_tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$build_tools/apksigner" verify --verbose --print-certs build/race.apk
+          "$build_tools/aapt2" dump badging build/race.apk | grep -E "^(package|sdkVersion|targetSdkVersion|native-code)"
+          unzip -l build/race.apk | grep -q lib/arm64-v8a/libgodot_android.so
+          ls -l build/race.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: race-android-apk
+          path: build/race.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: race-emulator-apk
+          path: build/race-emulator.apk
+          retention-days: 3
+          if-no-files-found: error
+
+  emulator:
+    name: Android start test (emulator)
+    needs: android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: race-emulator-apk
+          path: build
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Start the app
+        timeout-minutes: 18
+        run: tools/ci/emulator_smoke.sh build/race-emulator.apk build/emulator
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: emulator-result
+          path: build/emulator
+
+  ios:
+    name: iOS IPA (unsigned)
+    # Godot 4.7.2 needs the iOS 26 SDK; macos-15 defaults to Xcode 16.
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Godot and the iOS template
+        run: tools/ci/setup_godot.sh ios.zip
+      - name: Export the Xcode project
+        run: |
+          tools/ci/set_version.sh "$GITHUB_RUN_NUMBER"
+          "$GODOT" --headless --path . --import
+          tools/ci/export.sh iOS build/ios/race.ipa build/ios/race.xcodeproj/project.pbxproj
+      - name: Build without signing and package
+        run: tools/ci/package_ipa.sh build/ios build/race-unsigned.ipa
+      - uses: actions/upload-artifact@v7
+        with:
+          name: race-ios-unsigned-ipa
+          path: build/race-unsigned.ipa
+          if-no-files-found: error
+
+  release:
+    name: Publish pre-release "latest"
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [test, android, ios]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: release-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: race-android-apk
+          path: files
+      - uses: actions/download-artifact@v8
+        with:
+          name: race-ios-unsigned-ipa
+          path: files
+      - name: Replace the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release delete latest --cleanup-tag --yes || true
+          gh release create latest --prerelease --target "$GITHUB_SHA" \
+            --title "Latest build (0.1.$GITHUB_RUN_NUMBER)" \
+            --notes "Automatic test build of $GITHUB_SHA. race.apk installs directly on Android (arm64). race-unsigned.ipa must be signed before installing, see README." \
+            files/race.apk files/race-unsigned.ipa

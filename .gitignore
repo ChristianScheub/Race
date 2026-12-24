@@ -1,0 +1,8 @@
+.godot/
+/build/
+*.apk
+*.ipa
+*.keystore
+__pycache__/
+*.blend1
+*.idsig
