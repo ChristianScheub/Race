@@ -71,6 +71,58 @@ func test_camera_survives_opposite_and_tilted_motion() -> void:
 	assert_true(camera.global_position.distance_to(car.global_position) < 12.0)
 
 
+## Response of the buttons: a tap corrects a little, holding reaches full lock,
+## letting go returns quickly.
+func test_button_steering_responds_in_stages() -> void:
+	var player_input := PlayerInput.new()
+	add_node(player_input)
+	var steer: float = 0.0
+	for i in 6:  # 0.1 s
+		steer = player_input.ramp_steer(steer, 1.0, DT)
+	assert_true(steer > 0.3 and steer < 0.55, "tap: %f" % steer)
+	for i in 30:  # 0.6 s in total
+		steer = player_input.ramp_steer(steer, 1.0, DT)
+	assert_almost(steer, 1.0, 0.01, "held")
+	for i in 8:
+		steer = player_input.ramp_steer(steer, 0.0, DT)
+	assert_true(steer < 0.1, "released: %f" % steer)
+	player_input.steering_sensitivity = 2.0
+	var fast: float = 0.0
+	for i in 6:
+		fast = player_input.ramp_steer(fast, -1.0, DT)
+	assert_true(fast < -0.45, "sensitive: %f" % fast)
+
+
+func test_countersteer_help_steers_into_the_slide() -> void:
+	flat_ground()
+	var car: Vehicle = await spawn(SLOW_CAR)
+	var player_input := PlayerInput.new()
+	player_input.vehicle = car
+	player_input.set_physics_process(false)
+	add_node(player_input)
+	for side: float in [1.0, -1.0]:
+		car.linear_velocity = Vector3(5.0 * side, 0.0, -20.0)
+		car.slip_angle_deg = 14.0
+		var helped: float = player_input.countersteered(0.0)
+		assert_true(helped * side > 0.15, "side %f: %f" % [side, helped])
+	car.slip_angle_deg = 2.0
+	assert_eq(player_input.countersteered(0.25), 0.25)
+
+
+func test_touch_buttons_are_big_enough_and_movable() -> void:
+	var touch := TouchControls.new()
+	add_node(touch)
+	await wait_frames(2)
+	var before: Dictionary = touch.button_rects()
+	for id: String in ["left", "right", "throttle", "brake", "nitro"]:
+		assert_true((before[id] as Rect2).size.x >= 160.0, "%s: %s" % [id, before[id]])
+	touch.inset = Vector2(40.0, 30.0)
+	var after: Dictionary = touch.button_rects()
+	assert_almost((after["left"] as Rect2).position.x - (before["left"] as Rect2).position.x, 40.0)
+	assert_almost((before["throttle"] as Rect2).position.x - (after["throttle"] as Rect2).position.x, 40.0)
+	assert_almost((before["throttle"] as Rect2).position.y - (after["throttle"] as Rect2).position.y, 30.0)
+
+
 func test_touch_controls_can_be_mirrored() -> void:
 	var touch := TouchControls.new()
 	add_node(touch)
