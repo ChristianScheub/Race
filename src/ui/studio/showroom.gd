@@ -56,12 +56,10 @@ func _build_environment() -> void:
 	environment.sky = sky
 	environment.sky_rotation = Vector3(0.0, 1.9, 0.0)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 0.32
-	# Softboxes in the HDRI must not burn light paints out.
-	panorama.energy_multiplier = 0.7
+	environment.ambient_light_energy = 0.4
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
-	environment.tonemap_exposure = 0.64
+	environment.tonemap_exposure = 0.74
 	environment.glow_enabled = true
 	environment.glow_intensity = 0.25
 	environment.glow_bloom = 0.0
@@ -129,30 +127,8 @@ func _build_hall() -> void:
 	var tube := BoxMesh.new()
 	tube.size = Vector3(0.1, 2.6, 0.06)
 	tube.material = glow
-	# Each light sits in a steel frame that stands on the floor and reaches up
-	# into a beam, so that nothing floats.
-	var steel := StandardMaterial3D.new()
-	steel.albedo_color = Color(0.05, 0.055, 0.065)
-	steel.metallic = 0.7
-	steel.roughness = 0.45
-	var post := BoxMesh.new()
-	post.size = Vector3(0.16, 7.0, 0.3)
-	post.material = steel
-	var sill := BoxMesh.new()
-	sill.size = Vector3(0.66, 0.16, 0.3)
-	sill.material = steel
 	for x: float in [-13.5, -9.0, -4.5, 4.5, 9.0, 13.5]:
-		tube.size = Vector3(0.18, 2.6, 0.06)
-		_add_static(tube, Vector3(x, 1.85, -12.9))
-		for side: float in [-0.25, 0.25]:
-			_add_static(post, Vector3(x + side, 3.5, -12.82))
-		for y: float in [0.45, 3.25]:
-			_add_static(sill, Vector3(x, y, -12.82))
-	var beam := BoxMesh.new()
-	beam.size = Vector3(56.0, 0.45, 0.5)
-	beam.material = steel
-	for y: float in [0.1, 4.6]:
-		_add_static(beam, Vector3(0.0, y, -12.75))
+		_add_static(tube, Vector3(x, 1.8, -12.9))
 
 
 func _add_static(mesh: Mesh, where: Vector3) -> void:

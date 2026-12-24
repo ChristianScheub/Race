@@ -57,6 +57,7 @@ class Alpine(Harbor):
         self.length = self.track.length
         self.start, self.finish = 70.0, self.length - 80.0
         self.chunks, self.lights, self.taken, self.prefabs, self.count = {}, [], [], {}, {}
+        self.houses_trees = []
         self.big = value_noise(31, 620.0)
         self.mid = value_noise(32, 140.0)
 
@@ -255,6 +256,9 @@ class Alpine(Harbor):
         self.card("TreeA", "fir_a")
         self.card("TreeB", "fir_b")
         self.card("Shrub", "fir_b")
+        for x, z in self.houses_trees:
+            if self.track.nearest([(x, z)])[0][0] > WALL + 6:
+                self.scaled("TreeA", (x, self.height(x, z) - 0.4, z), self.rng.uniform(0, 6.3), self.rng.uniform(7, 11))
         self.card("Tuft", "tuft")
         side_band = (self.track.p[:, 0].min() - 40, self.track.p[:, 0].max() + 40,
                      self.track.p[:, 2].min() - 40, self.track.p[:, 2].max() + 40)
@@ -294,23 +298,26 @@ class Alpine(Harbor):
             self.cutting(k, self.length * f0, self.length * f1, side)
 
     def cutting(self, key, s0, s1, side):
-        """A blasted rock face right beside the road, with boulders fallen to its foot."""
-        steps = int((s1 - s0) / 2.5)
-        levels = 9
+        """A rock face right beside the road: buttresses and clefts, scree and boulders at its foot."""
+        step, levels = 1.3, 18
+        steps = int((s1 - s0) / step)
         grid = np.zeros((steps + 1, levels + 3, 3))
         ok = np.ones(steps + 1, bool)
         for i in range(steps + 1):
-            s = s0 + i * 2.5
-            ramp = smooth(min(i, steps - i) / 8.0)
-            tall = (6.0 + 13.0 * self.mid(s * 2.3, key * 40.0, 3)) * (0.15 + 0.85 * ramp)
+            s = s0 + i * step
+            ramp = smooth(min(i, steps - i) / 14.0)
+            tall = (5.0 + 16.0 * self.mid(s * 2.3, key * 40.0, 4)) * (0.12 + 0.88 * ramp)
             base = self.at(s, side * (self.wall + 2.4))
             out = self.frame(s)[2] * side
+            cleft = max(0.0, 1.0 - abs(float(self.mid(s * 17.0, key * 91.0, 2)) - 0.5) * 16.0)
             for j in range(levels + 1):
                 f = j / levels
-                bulge = (self.mid(s * 9.0, j * 37.0 + key, 4) - 0.45) * 5.0
-                ledge = 1.1 * (j // 3)
-                grid[i, j] = base + out * (f * 2.0 + ledge + max(bulge, -1.0) + self.rng.uniform(-0.25, 0.25)) + [0, f * tall - 0.8, 0]
-            for j, (back, drop) in enumerate(((9.0, 0.2), (18.0, 1.0)), levels + 1):
+                lump = (self.mid(s * 7.0 + j * 9.0, j * 23.0 + key, 4) - 0.45) * 4.5
+                fine = (self.mid(s * 31.0, j * 71.0 + key, 3) - 0.5) * 3.2
+                depth = f * 3.2 + max(lump + fine, -1.2) + cleft * 2.2 * (1.0 - 0.3 * f) + self.rng.uniform(-0.2, 0.2)
+                lift = (self.mid(s * 13.0, j * 41.0, 3) - 0.5) * 1.6 if 0 < j < levels else 0.0
+                grid[i, j] = base + out * depth + [0, f * tall - 0.8 + lift, 0]
+            for j, (back, drop) in enumerate(((7.0, 0.25), (17.0, 1.0)), levels + 1):
                 q = grid[i, levels] + out * back
                 q[1] = grid[i, levels][1] * (1 - drop) + (self.height(q[0], q[2]) - 1.0) * drop + (1.0 - drop) * 0.8
                 grid[i, j] = q
@@ -327,12 +334,17 @@ class Alpine(Harbor):
         me = bpy.data.meshes.new(f"Cutting_{key}")
         me.from_pydata(verts, [], faces)
         me.materials.append(material("cliff"))
+        me.polygons.foreach_set("use_smooth", np.ones(len(faces), bool))
         me.update()
         add(me, f"Cutting_{key}")
-        for i in range(4, steps - 4, 5):
-            q = self.at(s0 + i * 2.5, side * (self.wall + 2.0))
-            self.scaled("Boulder", (q[0], q[1] - 0.25, q[2]), self.rng.uniform(0, 6.3), self.rng.uniform(0.35, 0.8))
-            self.taken.append((q[0], q[2], 16.0))
+        for i in range(3, steps - 3, 2):
+            q = self.at(s0 + i * step, side * (self.wall + self.rng.uniform(1.6, 2.6)))
+            self.scaled("Boulder", (q[0], q[1] - 0.3, q[2]), self.rng.uniform(0, 6.3), self.rng.uniform(0.2, 0.75))
+            if i % 6 == 3 and ok[i]:
+                top = grid[i, levels]
+                self.scaled("Boulder", (top[0], top[1] - 0.5, top[2]), self.rng.uniform(0, 6.3), self.rng.uniform(0.6, 1.5))
+            if i % 4 == 1:
+                self.taken.append((q[0], q[2], 10.0))
 
     # ------------------------------------------------------------ landmarks
     def gallery(self, s0, length=56.0):
@@ -379,12 +391,32 @@ class Alpine(Harbor):
         def box(mat, x, h, z, sx, sh, sz, colour=(1, 1, 1)):
             m.box(mat, at(x, h, z), (sx, sh, sz), yaw=yaw, colour=colour)
 
-        depth, eave, ridge = 8.0, 5.9, 8.6
+        kind = int(self.count.get("houses", 0))
+        self.count["houses"] = kind + 1
+        wall_tone = [(1, 1, 1), (1.0, 0.9, 0.7), (0.78, 0.84, 0.9), (1.0, 0.82, 0.72)][kind % 4]
+        wood_tone = [(1, 1, 1), (0.6, 0.45, 0.35), (0.85, 0.72, 0.6)][kind % 3]
+        roof_tone = [(1, 1, 1), (1.25, 0.6, 0.45), (0.6, 0.65, 0.7)][(kind + 1) % 3]
+        timber = kind % 3 == 1
+        depth, eave, ridge = [8.0, 9.0, 7.2][kind % 3], 5.9, [8.6, 9.4, 8.2][kind % 3]
+        # stone apron, fence, stacked firewood and a tree or two
+        box("stone", 0, -0.55, 0, depth + 3.0, 1.0, wide + 3.0, (0.62, 0.6, 0.56))
+        for z in np.arange(-wide / 2 - 3.0, wide / 2 + 3.1, 1.6):
+            box("planks", front * (depth / 2 + 3.4), 0.4, z, 0.12, 1.1, 0.12, (0.5, 0.4, 0.3))
+        for h in (0.45, 0.85):
+            box("planks", front * (depth / 2 + 3.4), h, 0, 0.07, 0.1, wide + 6.0, (0.55, 0.45, 0.35))
+        for row in range(4):
+            for k in range(7):
+                m.tube("planks", at(-2.0 + k * 0.3, 0.2 + row * 0.27, -wide / 2 - 0.9), at(-2.0 + k * 0.3, 0.2 + row * 0.27, -wide / 2 - 0.15),
+                       0.14, sides=7, colour=(0.75, 0.55, 0.35))
+        for end in (-1, 1):
+            tree = at(-2.5, 0, end * (wide / 2 + 4.5))
+            self.houses_trees.append((tree[0], tree[2]))
         box("stone", 0, 0.1, 0, depth + 0.3, 2.2, wide + 0.3)
-        box("plaster", 0, 2.45, 0, depth, 2.5, wide)
-        box("planks", 0, 4.8, 0, depth + 0.25, 2.2, wide + 0.25)
+        box("planks" if timber else "plaster", 0, 2.45, 0, depth, 2.5, wide, wood_tone if timber else wall_tone)
+        box("planks", 0, 4.8, 0, depth + 0.25, 2.2, wide + 0.25, wood_tone)
+        box("concrete", 0, 1.22, 0, depth + 0.06, 0.12, wide + 0.06, (0.3, 0.28, 0.26))
         for end in (-wide / 2 - 0.12, wide / 2 + 0.12):
-            m.face([at(-depth / 2 - 0.12, eave, end), at(depth / 2 + 0.12, eave, end), at(0, ridge - 0.05, end)], "planks")
+            m.face([at(-depth / 2 - 0.12, eave, end), at(depth / 2 + 0.12, eave, end), at(0, ridge - 0.05, end)], "planks", colour=wood_tone)
             box("planks", 0, eave + 0.05, end, depth + 0.6, 0.2, 0.14, (0.6, 0.55, 0.5))
         reach = depth / 2 + 1.2
         for sx in (-1, 1):
@@ -392,7 +424,7 @@ class Alpine(Harbor):
             top = [at(sx * reach, low + 0.22, -wide / 2 - 1.1), at(sx * reach, low + 0.22, wide / 2 + 1.1),
                    at(0, high + 0.22, wide / 2 + 1.1), at(0, high + 0.22, -wide / 2 - 1.1)]
             under = [v - [0, 0.22, 0] for v in top]
-            m.face(top, "rooftile")
+            m.face(top, "rooftile", colour=roof_tone)
             m.face(under[::-1], "planks", colour=(0.55, 0.5, 0.45))
             for i, j in ((0, 1), (1, 2), (3, 0)):
                 m.face([under[i], under[j], top[j], top[i]], "planks", colour=(0.45, 0.4, 0.36))

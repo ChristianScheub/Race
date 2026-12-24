@@ -28,7 +28,7 @@ vec3 mirrored(float across, float along, vec3 view) {
 	for (float k = nearest - 1.0; k <= nearest + 1.0; k += 1.0) {
 		float side = mod(k, 2.0) > 0.5 ? 1.0 : -1.0;
 		vec2 off = hit - vec2(side * 8.5, 10.0 + 24.0 * k);
-		sum += vec3(1.0, 0.66, 0.36) * 2.6 * exp(-off.x * off.x / 0.6 - off.y * off.y / (4.0 + reach * 1.4));
+		sum += vec3(1.0, 0.66, 0.36) * 2.6 * exp(-off.x * off.x / 0.5 - off.y * off.y / (1.5 + reach * 0.35));
 	}
 	if (abs(view.x) > 0.001) {
 		float wall = view.x < 0.0 ? 9.75 : -9.75;
@@ -88,7 +88,8 @@ void fragment() {
 	vec2 right = vec2(-ahead.y, ahead.x);
 	vec2 ripple = texture(normal_map, p / 3.6).rg - 0.5;
 	vec3 local = vec3(dot(to_eye.xz, right), dot(to_eye.xz, ahead), to_eye.y);
-	local.xy += ripple * mix(0.06, 0.008, puddle);
-	float wet = mix(0.34, 1.35, puddle) * (0.25 + 0.75 * grazing) * wetness;
+	local.xy += ripple * mix(0.22, 0.03, puddle);
+	// mirror images only where water stands, broken up by the grain of the asphalt
+	float wet = (0.04 + 1.3 * puddle * puddle) * (0.25 + 0.75 * grazing) * wetness * (0.6 + 0.8 * mid.r);
 	EMISSION = colour * light + light * grazing * mix(0.05, 0.18, puddle) + mirrored(across, along, local) * wet;
 }
