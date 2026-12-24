@@ -89,6 +89,8 @@ func _build_floor() -> void:
 	plane.size = Vector2(30.0, 30.0)
 	var material: ShaderMaterial = _floor_material
 	material.shader = load(FLOOR_SHADER)
+	# Over the shadow, so that the reflection starts right at the tyres.
+	material.render_priority = 1
 	plane.material = material
 	var floor_mesh := MeshInstance3D.new()
 	floor_mesh.mesh = plane
@@ -97,7 +99,7 @@ func _build_floor() -> void:
 	var quad := PlaneMesh.new()
 	quad.size = Vector2(4.0, 7.0)
 	_shadow_material.shader = load(SHADOW_SHADER)
-	_shadow_material.render_priority = 1
+	_shadow_material.render_priority = -1
 	quad.material = _shadow_material
 	_shadow.mesh = quad
 	_shadow.position.y = 0.006

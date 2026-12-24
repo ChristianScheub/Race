@@ -3,7 +3,7 @@ shader_type sky;
 // field), at full strength for what the paint reflects.
 
 uniform sampler2D panorama : source_color, filter_linear_mipmap, repeat_enable;
-uniform float backdrop = 0.26;
+uniform float backdrop = 0.22;
 uniform float reflection = 1.5;
 
 void sky() {

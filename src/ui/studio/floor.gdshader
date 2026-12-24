@@ -23,6 +23,6 @@ void fragment() {
 		mirrored += texture(reflection_map, at + vec2(cos(angle), sin(angle) * 1.8) * radius).rgb;
 	}
 	ALBEDO = mirrored / 16.0;
-	float glance = 0.2 + 0.4 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	float glance = 0.28 + 0.4 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	ALPHA = glance * (1.0 - smoothstep(2.5, 9.0, away));
 }
