@@ -41,8 +41,9 @@ func _init() -> void:
 
 func _build() -> void:
 	_cars = Catalog.cars()
+	var wanted: String = params.get("car", Profile.selected_car)
 	for i in _cars.size():
-		if _cars[i]["id"] == Profile.selected_car:
+		if _cars[i]["id"] == wanted:
 			_index = i
 
 	var swipe := Control.new()

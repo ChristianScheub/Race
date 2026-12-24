@@ -63,3 +63,14 @@ Alles von Poly Haven, CC0. Die Fotos und Scans werden beim Bauen geladen (`tools
 Die Godot-Testbilder verwendeten zusätzlich `venice_sunset` (CC0, Poly Haven).
 
 DejaVu Sans Bold (freie DejaVu-Lizenz), als Pixel in Reifen- und Kennzeichentextur.
+
+## Menübilder (`src/ui/art/`)
+
+Gerendert mit `tools/blender/menu/render_cards.py` (Blender Cycles) aus den eigenen Automodellen (Grundlage „Car Concept“, CC BY 4.0, siehe „Autos“) vor diesen HDRIs (4k, nicht im Repo, alle CC0, https://polyhaven.com):
+
+| HDRI | Autor |
+|---|---|
+| `empty_warehouse_01` | Sergej Majboroda |
+| `shanghai_bund` | Greg Zaal |
+| `goegap` | Greg Zaal |
+| `leibstadt` | Adrian Kubasa |
