@@ -1,6 +1,6 @@
 # Was bis „Bombe“ noch fehlt
 
-Stand: 24.12.2026, 21:00 UTC. Neu priorisiert nach dem Urteil „Auflösung und Effekte noch ultra unrealistisch“ (`docs/GRAFIKOFFENSIVE.md`). Gepflegt von der UX-Session.
+Stand: 24.12.2026, 21:30 UTC. Neu priorisiert nach dem Urteil „Auflösung und Effekte noch ultra unrealistisch“ (`docs/GRAFIKOFFENSIVE.md`). Gepflegt von der UX-Session.
 
 ## Wie belastbar das ist
 
@@ -22,20 +22,20 @@ Stand: 24.12.2026, 21:00 UTC. Neu priorisiert nach dem Urteil „Auflösung und 
 
 ## Zuerst: die Strecke (Schaubild Alpenpass)
 
-Auftraggeber: Autos ok, Strecke „verwaschen, unsauber, ungenau, unscharf“; Ziel beinahe Real Racing 3. Stand PR #48, Referenz ist ein kleines Real-Racing-3-Bild von Wikipedia (416×239, ältere Version, nicht für Schärfe geeignet).
+Auftraggeber: Autos ok, Strecke „verwaschen, unsauber, ungenau, unscharf“; Ziel beinahe Real Racing 3. Verglichen: Stand der Vorschaubilder aus PR #48 (`f5a58ac`) mit fünf Real-Racing-3-Bildern vom Auftraggeber. Die neuere Änderung `578a664` hat noch keine neuen Bilder.
 
 | Rang | Punkt | Note 1–5 | Nächster Schritt | Paket |
 |---|---|---|---|---|
-| 1 | Zuschauer sehen wie Spielfiguren aus | 1 | fotobasierte, gedeckte Menschenkarten | Strecken |
-| 2 | Auto fast schwarz, ohne Spiegelung | 1 | Sonde mit HDRI, Licht aufs Heck, Klarlack | Fahren |
-| 3 | Auto nur 17 % breit (Ziel 28–40 %) | 2 | Kamera näher und tiefer | Strecken, Fahren |
-| 4 | Hänge glatt, Felszacken, kahle Tribünen | 2 | Wald, Fels, Gliederung | Strecken |
-| 5 | Bonbonfarben | 2 | Sättigung senken | Fahren, Strecken |
-| 6 | Kaum Schattenwurf und Verdeckung | 2 | tiefere Sonne, gebacken | Strecken |
-| 7 | Randlinie zerfranst, kein Kiesbett | 3 | Linie, Kies, hohes Gras | Strecken |
-| 8 | Blasses Mittelfeld vor den Bergen | 3 | ins Panorama einarbeiten | Strecken |
+| 1 | Licht und Himmel ergeben keine Stimmung, hartes Mittagsblau | 2 | Foto-HDRI mit Wolken und tiefer Sonne (später Nachmittag), Licht und Dunst darauf abstimmen, lange Schatten über die Fahrbahn | Strecken |
+| 2 | Bonbonfarben, kein gemeinsamer Farbklang | 1 | Farbkorrektur je Strecke, Grün dunkel und gedeckt | Fahren, Strecken |
+| 3 | Kahle glatte Hänge statt Baumwänden | 1 | dichte, unregelmäßige Baumreihen beiderseits, Fangzaun | Strecken |
+| 4 | Auto fast schwarz, ohne Spiegelung | 1 | Sonde mit HDRI, Licht aufs Heck, Klarlack | Fahren |
+| 5 | Zuschauer sehen wie Spielfiguren aus | 1 | **ersatzlos entfernen** (Vorbild zeigt keine), Tribünen nur leer und fern | Strecken |
+| 6 | Auto nur 17 % breit (Ziel 28–40 %) | 2 | Kamera näher und tiefer | Strecken, Fahren |
+| 7 | Grellschwarze und knallige Banden, starre Fahnen | 2 | weniger, matter, verschmutzt; an Leitplanken montiert | Strecken |
+| 8 | Fahrbahn: Randlinie zerfranst | 3 | ausgeblichene durchgehende Linie | Strecken |
 
-Schwarz/Weiß-Umfang ist jetzt in Ordnung (nicht mehr verwaschen). Bewegungsunschärfe im Rennbild ist noch ungeprüft.
+Schwarz/Weiß-Umfang ist in Ordnung. Bewegungsunschärfe im Rennbild ist noch ungeprüft.
 
 ## Weitere Punkte (nach der Strecke)
 
