@@ -26,10 +26,12 @@ var _braking: bool = false
 func build(vehicle: Vehicle) -> void:
 	_vehicle = vehicle
 	name = "Visuals"
-	var path: String = str(vehicle.car_data.get("model", ""))
 	var model: Node3D
-	if not path.is_empty() and ResourceLoader.exists(path):
-		model = Models.load_scene(path).instantiate()
+	if CarVisual.uses_model(vehicle.car_data):
+		model = Models.load_scene(str(vehicle.car_data["model"])).instantiate()
+	elif ResourceLoader.exists(str(vehicle.car_data.get("model", ""))):
+		# Models switched off (see CarVisual.uses_model): the smooth stand-in.
+		model = CarVisual.build(vehicle.car_data, vehicle.paint_color)
 	else:
 		model = _placeholder()
 	add_child(model)
@@ -144,7 +146,7 @@ func _add_contact_shadow() -> void:
 	var specs: DriveSpecs = _vehicle.get_specs()
 	# The cars package bakes a shadow per car: 3.2 x 6.0 m, top edge at the front.
 	var baked: String = str(_vehicle.car_data.get("model", "")).get_basename() + "_shadow.png"
-	if ResourceLoader.exists(baked):
+	if CarVisual.uses_model(_vehicle.car_data) and ResourceLoader.exists(baked):
 		_add_shadow_quad(load(baked), Vector2(3.2, 6.0), 0.006)
 		# A darker core under the floor makes the car sit on the road.
 		_add_shadow_quad(_radial_shadow(0.6), Vector2(specs.track_width + 0.5, specs.wheelbase + 1.6), 0.012)

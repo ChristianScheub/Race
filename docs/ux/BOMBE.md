@@ -1,6 +1,6 @@
 # Was bis „Bombe“ noch fehlt
 
-Stand: 24.12.2026, 19:00 UTC. Neu priorisiert nach dem Urteil „Auflösung und Effekte noch ultra unrealistisch“ (`docs/GRAFIKOFFENSIVE.md`). Gepflegt von der UX-Session.
+Stand: 24.12.2026, 21:00 UTC. Neu priorisiert nach dem Urteil „Auflösung und Effekte noch ultra unrealistisch“ (`docs/GRAFIKOFFENSIVE.md`). Gepflegt von der UX-Session.
 
 ## Wie belastbar das ist
 
@@ -20,7 +20,24 @@ Stand: 24.12.2026, 19:00 UTC. Neu priorisiert nach dem Urteil „Auflösung und 
 | Tempogefühl (Unschärfe) | 2 | Verschmiert grob, auch das Heck des eigenen Autos. |
 | Funken, Gischt, Staub, Hitzeflimmern | 1 | In keinem Bild gesehen. |
 
-## Priorisierte Liste
+## Zuerst: die Strecke (Schaubild Alpenpass)
+
+Auftraggeber: Autos ok, Strecke „verwaschen, unsauber, ungenau, unscharf“; Ziel beinahe Real Racing 3. Stand PR #48, Referenz ist ein kleines Real-Racing-3-Bild von Wikipedia (416×239, ältere Version, nicht für Schärfe geeignet).
+
+| Rang | Punkt | Note 1–5 | Nächster Schritt | Paket |
+|---|---|---|---|---|
+| 1 | Zuschauer sehen wie Spielfiguren aus | 1 | fotobasierte, gedeckte Menschenkarten | Strecken |
+| 2 | Auto fast schwarz, ohne Spiegelung | 1 | Sonde mit HDRI, Licht aufs Heck, Klarlack | Fahren |
+| 3 | Auto nur 17 % breit (Ziel 28–40 %) | 2 | Kamera näher und tiefer | Strecken, Fahren |
+| 4 | Hänge glatt, Felszacken, kahle Tribünen | 2 | Wald, Fels, Gliederung | Strecken |
+| 5 | Bonbonfarben | 2 | Sättigung senken | Fahren, Strecken |
+| 6 | Kaum Schattenwurf und Verdeckung | 2 | tiefere Sonne, gebacken | Strecken |
+| 7 | Randlinie zerfranst, kein Kiesbett | 3 | Linie, Kies, hohes Gras | Strecken |
+| 8 | Blasses Mittelfeld vor den Bergen | 3 | ins Panorama einarbeiten | Strecken |
+
+Schwarz/Weiß-Umfang ist jetzt in Ordnung (nicht mehr verwaschen). Bewegungsunschärfe im Rennbild ist noch ungeprüft.
+
+## Weitere Punkte (nach der Strecke)
 
 | Rang | Was fehlt | Paket | Verdacht / erster Schritt |
 |---|---|---|---|
@@ -31,7 +48,7 @@ Stand: 24.12.2026, 19:00 UTC. Neu priorisiert nach dem Urteil „Auflösung und 
 | 5 | **Nasse Straße:** im Hafen freigegeben (PR #38, „Hoch“ und „Mittel“). Rest: Neon und Farben mitspiegeln, Vordergrund aufhellen, Pfützen; Compatibility-Renderer noch zu dunkel. | Strecken | klein |
 | 6 | **Lack:** Reflexionssonde ab „Mittel“, Flocken, Klarlack, Kontaktschatten. | Fahren, Autos | Sonde erst ab „Hoch“ |
 | 7 | **Kamerabild:** Farbkorrektur je Strecke, Bloom, Vignette; Unschärfe ohne eigenes Auto. | Fahren | |
-| 8 | **Kulisse:** Hochhäuser, Schiff, Brücke, ferne Berge, Felswände als Scan bzw. Panorama. | Strecken | Grundkörper |
+| 8 | **Kulisse:** Fernberge im Alpenpass mit Panorama deutlich besser (PR #42), blasse glatte Hänge darunter noch offen; Hochhäuser, Schiff, Brücke, Felswände weiter als Scan bzw. Panorama. | Strecken | in Arbeit |
 | 9 | **Nahe Flächen** mit 2048 px und Detail-Normalmap, ASTC. | Strecken | |
 | 10 | **Sechs Autos unterscheidbar:** gleiche Front, gleiche Leuchten, vier fast gleiche Umrisse. | Autos | |
 | 11 | **Garage und Menü:** freigegeben (PR #34). Rest: Axon-Heck unter der Tafel bei 1280, Untertitel-Kontrast, Gelb wirkt wie Chrom. | Menüs | klein |

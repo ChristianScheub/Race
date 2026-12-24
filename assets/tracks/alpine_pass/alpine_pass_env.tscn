@@ -1,11 +1,17 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://assets/tracks/_import/track_environment.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/tracks/alpine_pass/sky.hdr" id="2"]
+[ext_resource type="Shader" path="res://assets/tracks/_import/shaders/panorama_sky.gdshader" id="3"]
+[ext_resource type="Texture2D" path="res://assets/tracks/alpine_pass/tex/mountains_a.webp" id="4"]
+[ext_resource type="Texture2D" path="res://assets/tracks/alpine_pass/tex/mountains_b.webp" id="5"]
 
-[sub_resource type="PanoramaSkyMaterial" id="sky_material"]
-panorama = ExtResource("2")
-energy_multiplier = 0.9
+[sub_resource type="ShaderMaterial" id="sky_material"]
+shader = ExtResource("3")
+shader_parameter/photo = ExtResource("2")
+shader_parameter/energy = 0.9
+shader_parameter/range_a = ExtResource("4")
+shader_parameter/range_b = ExtResource("5")
 
 [sub_resource type="Sky" id="sky"]
 sky_material = SubResource("sky_material")
@@ -16,7 +22,7 @@ background_mode = 2
 sky = SubResource("sky")
 ambient_light_source = 3
 ambient_light_color = Color(0.22, 0.34, 0.66, 1)
-ambient_light_energy = 0.9
+ambient_light_energy = 0.72
 reflected_light_source = 2
 tonemap_mode = 3
 tonemap_exposure = 1.0
@@ -29,7 +35,7 @@ fog_density = 0.00038
 fog_sky_affect = 0.0
 adjustment_enabled = true
 adjustment_contrast = 1.12
-adjustment_saturation = 1.12
+adjustment_saturation = 1.0
 
 [node name="TrackEnvironment" type="Node3D"]
 script = ExtResource("1")
@@ -38,9 +44,9 @@ script = ExtResource("1")
 environment = SubResource("environment")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.57358, -0.50508, -0.64503, 0, 0.7874, -0.61646, 0.81915, 0.35359, 0.45156, 0, 60, 0)
+transform = Transform3D(0.82743, 0.41718, -0.37594, -0.00000, 0.66943, 0.74287, 0.56157, -0.61467, 0.55391, 0, 60, 0)
 light_color = Color(1, 0.94, 0.84, 1)
-light_energy = 1.5
+light_energy = 1.25
 directional_shadow_mode = 1
 directional_shadow_max_distance = 110.0
 

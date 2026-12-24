@@ -53,6 +53,15 @@ func test_touching_the_buttons_steers_and_drives() -> void:
 	assert_true(car.speed_kmh > 8.0, "speed %f" % car.speed_kmh)
 
 
+func test_car_lights_only_light_the_cars() -> void:
+	var camera: ChaseCamera = add_node(ChaseCamera.new())
+	await wait_frames(3)
+	var lights: Array[Node] = camera.find_children("*", "DirectionalLight3D", true, false)
+	assert_eq(lights.size(), 2)
+	for light: DirectionalLight3D in lights:
+		assert_eq(light.light_cull_mask, VehicleVisuals.CAR_LAYER)
+
+
 ## Sliding backwards or spinning must not produce engine errors in the camera.
 func test_camera_survives_opposite_and_tilted_motion() -> void:
 	flat_ground()
