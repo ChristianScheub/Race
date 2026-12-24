@@ -26,6 +26,14 @@ static func player_input() -> Node:
 	return (load("res://src/race/placeholder/placeholder_input.gd") as GDScript).new()
 
 
+## Whether the input scene in use offers a setting.
+static func input_has(property: String) -> bool:
+	var node: Node = player_input()
+	var found: bool = property in node
+	node.free()
+	return found
+
+
 ## Sets a property only if the other package offers it.
 static func put(node: Object, property: String, value: Variant) -> void:
 	if property in node:

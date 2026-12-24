@@ -39,7 +39,7 @@ func _drive_one_lap(track: Dictionary, car_id: String) -> void:
 	var racer := Racer.new()
 	racer.vehicle = vehicle
 	rules.add(racer, pose.origin)
-	var driver := AiDriver.new(RacingLine.new(path), vehicle, car, "medium", 0.0)
+	var driver := AiDriver.new(RacingLine.new(path), vehicle, car, AiPersona.make({}, "medium"), 0.0, 7)
 	var widest: float = 0.0
 	var limit: float = rules.finish_distance / 18.0
 	var worst: String = ""

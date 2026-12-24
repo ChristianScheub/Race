@@ -126,6 +126,27 @@ static func _build() -> Theme:
 	return theme
 
 
+static var _lock: ImageTexture
+
+
+## A padlock for locked things, drawn here so that it matches the style.
+static func lock_icon() -> ImageTexture:
+	if _lock == null:
+		var image := Image.create(24, 28, false, Image.FORMAT_RGBA8)
+		for y in 28:
+			for x in 24:
+				var on: bool = y >= 12 and x >= 2 and x < 22
+				var from_bow: float = Vector2(x - 11.5, y - 9.0).length()
+				if y < 12 and from_bow >= 4.5 and from_bow <= 8.0:
+					on = true
+				if y >= 17 and y < 23 and x >= 10 and x < 14:
+					on = false
+				if on:
+					image.set_pixel(x, y, INK)
+		_lock = ImageTexture.create_from_image(image)
+	return _lock
+
+
 static func _disc(size: int) -> ImageTexture:
 	var image := Image.create(size, size, false, Image.FORMAT_RGBA8)
 	var half: float = size * 0.5

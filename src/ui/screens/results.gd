@@ -83,7 +83,16 @@ func _build() -> void:
 					("—" if mode == "elimination" else Hud.format_time(racer["time"])), tint, HORIZONTAL_ALIGNMENT_RIGHT)
 			time.custom_minimum_size.x = 160
 			row.add_child(time)
-			table.add_child(row)
+			if racer["is_player"]:
+				# The own line stands out by size and a plate, not by colour alone.
+				for label: Node in row.get_children():
+					(label as Label).add_theme_font_size_override("font_size", 40)
+				var plate := PanelContainer.new()
+				plate.add_theme_stylebox_override("panel", UiTheme.box(Color(1.0, 0.39, 0.08, 0.22), UiTheme.ACCENT, 0.0, 6, 4.0))
+				plate.add_child(row)
+				table.add_child(plate)
+			else:
+				table.add_child(row)
 	else:
 		var targets: Array = result.get("targets", [])
 		if mode == "drift":
