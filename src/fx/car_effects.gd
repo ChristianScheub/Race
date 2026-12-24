@@ -3,7 +3,7 @@ extends Node3D
 ## Tyre smoke, skid marks, sparks on impact and nitro flames.
 
 const MARK_SEGMENTS: int = 400
-const MARK_WIDTH: float = 0.26
+const MARK_WIDTH: float = 0.32
 const FLAME_SHADER := preload("res://src/fx/nitro_flame.gdshader")
 
 var _vehicle: Vehicle
@@ -34,14 +34,18 @@ func build(vehicle: Vehicle, visuals: VehicleVisuals) -> void:
 		smoke.position = Vector3(x * specs.track_width * 0.5, 0.15, rear + 0.15)
 		add_child(smoke)
 		_smoke.append(smoke)
-		var flame := _flame(x * 2.3)
-		flame.position = Vector3(x * 0.54, 0.4, visuals.rear_z + 0.2)
-		add_child(flame)
-		_flames.append(flame)
-	_flame_light.position = Vector3(0.0, 0.5, visuals.rear_z + 0.5)
+		# A hot narrow core inside a wider, softer glow.
+		for layer: Array in [[0.06, 0.8, 1.0], [0.14, 1.25, 0.45]]:
+			var flame := _flame(x * 2.3 + float(layer[0]) * 40.0, layer[0], layer[1], layer[2])
+			flame.position = Vector3(x * 0.54, 0.4, visuals.rear_z + float(layer[1]) * 0.5 - 0.06)
+			add_child(flame)
+			_flames.append(flame)
+	_flame_light.position = Vector3(0.0, 0.3, visuals.rear_z + 1.3)
+	# On the road only: on the paint it showed as a stray red dot.
+	_flame_light.light_cull_mask = 0xFFFFF & ~VehicleVisuals.CAR_LAYER
 	_flame_light.light_color = Color("#3aa8ff")
-	_flame_light.light_energy = 0.7
-	_flame_light.omni_range = 5.0
+	_flame_light.light_energy = 3.5
+	_flame_light.omni_range = 7.0
 	_flame_light.visible = false
 	add_child(_flame_light)
 	_sparks = _spark_emitter()
@@ -49,7 +53,7 @@ func build(vehicle: Vehicle, visuals: VehicleVisuals) -> void:
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.albedo_color = Color(0.005, 0.005, 0.006, 0.55)
+	material.albedo_color = Color(0.0, 0.0, 0.0, 0.82)
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	material.render_priority = -2
 	_mark_instance.mesh = _marks
@@ -199,26 +203,28 @@ func _smoke_emitter() -> GPUParticles3D:
 	process.damping_max = 1.0
 	process.scale_min = 0.8
 	process.scale_max = 1.3
-	process.scale_curve = _growth(0.35, 2.2)
+	process.scale_curve = _growth(0.5, 2.8)
 	# Thin enough that the next corner stays visible (UX bar T9).
 	process.color_ramp = _ramp(PackedColorArray([Color(0.75, 0.75, 0.78, 0.0),
-			Color(0.72, 0.72, 0.75, 0.22), Color(0.7, 0.7, 0.72, 0.0)]), PackedFloat32Array([0.0, 0.15, 1.0]))
-	var particles := _emitter(36, 1.3, _particle_quad(1.0, false, _puff), process, false)
+			Color(0.74, 0.73, 0.76, 0.5), Color(0.6, 0.6, 0.63, 0.0)]), PackedFloat32Array([0.0, 0.12, 1.0]))
+	var particles := _emitter(80, 1.5, _particle_quad(1.1, false, _puff), process, false)
 	return particles
 
 
-func _flame(seed_value: float) -> MeshInstance3D:
+func _flame(seed_value: float, radius: float, length: float, strength: float) -> MeshInstance3D:
 	var cone := CylinderMesh.new()
-	cone.bottom_radius = 0.065
-	cone.top_radius = 0.008
-	cone.height = 0.55
-	cone.radial_segments = 16
-	cone.rings = 8
+	cone.bottom_radius = radius
+	cone.top_radius = radius * 0.1
+	cone.height = length
+	cone.radial_segments = 20
+	cone.rings = 10
 	cone.cap_top = false
 	cone.cap_bottom = false
 	var material := ShaderMaterial.new()
 	material.shader = FLAME_SHADER
 	material.set_shader_parameter("seed", seed_value)
+	material.set_shader_parameter("height", length)
+	material.set_shader_parameter("strength", strength)
 	cone.material = material
 	var flame := MeshInstance3D.new()
 	flame.mesh = cone
