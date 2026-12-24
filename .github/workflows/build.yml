@@ -102,7 +102,11 @@ jobs:
           if-no-files-found: error
 
   emulator:
-    name: Android start test (emulator)
+    name: Android start test (emulator) ${{ matrix.gpu }}
+    strategy:
+      fail-fast: false
+      matrix:
+        gpu: [lavapipe, swangle_indirect]
     needs: android
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -121,6 +125,8 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Start the app
         timeout-minutes: 18
+        env:
+          EMULATOR_GPU: ${{ matrix.gpu }}
         run: tools/ci/emulator_smoke.sh build/race-emulator.apk build/emulator
       - name: TEMP print screenshot
         if: always()
@@ -128,7 +134,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: emulator-result
+          name: emulator-result-${{ matrix.gpu }}
           path: build/emulator
 
   ios:

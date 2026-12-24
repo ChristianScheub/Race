@@ -24,7 +24,7 @@ step() { echo "[$(date -u +%H:%M:%S)] $*"; }
 adb_bin="$ANDROID_HOME/platform-tools/adb"
 adb() { timeout "${ADB_TIMEOUT:-30}" "$adb_bin" "$@"; }
 "$ANDROID_HOME/emulator/emulator" -avd smoke -no-window -no-audio -no-boot-anim \
-	-no-snapshot -camera-back none -camera-front none -gpu swiftshader_indirect \
+	-no-snapshot -camera-back none -camera-front none -gpu "${EMULATOR_GPU:-swiftshader_indirect}" \
 	-memory 3072 >"$out/emulator.log" 2>&1 &
 emulator_pid=$!
 finish() {
