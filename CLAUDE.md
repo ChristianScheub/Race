@@ -5,8 +5,8 @@ Lies zuerst `docs/KONZEPT.md`, `docs/ARCHITEKTUR.md` und dein Paket in `docs/ARB
 ## Verbindlich
 
 - **Nie auf den Auftraggeber warten.** Keine Rückfragen an ihn (auch kein `AskUserQuestion`), selbst entscheiden und die Entscheidung festhalten. Bei Sperren einen anderen Weg nehmen und der Koordination melden.
-- Nichts Kostenpflichtiges. Modelle, Töne und Code selbst erzeugen, keine fremden Add-ons. Einzige Ausnahme: CC0-Texturen und -HDRIs von Poly Haven, falls erreichbar; Quelle in `docs/ASSET_QUELLEN.md` notieren.
-- Grafik so gut wie möglich, siehe `docs/KONZEPT.md`.
+- Nichts Kostenpflichtiges. Erlaubt sind Modelle, Texturen, HDRIs und Töne unter **CC0 oder CC-BY**; Quelle, Autor und Lizenz in `docs/ASSET_QUELLEN.md`, CC-BY auch im Credits-Bildschirm. Keine Rips aus Spielen, keine fremden Add-ons.
+- Ziel ist maximaler Fotorealismus, siehe `docs/KONZEPT.md`. Low-Poly-Optik wird abgelehnt.
 - Keine echten Automarken, Logos oder nachgebauten Fahrzeuge und Strecken.
 - Das Repo ist öffentlich: keine Schlüssel, Token oder persönlichen Daten.
 - Nur in den Verzeichnissen deines Pakets arbeiten. Schnittstellen nicht ohne Absprache ändern.
