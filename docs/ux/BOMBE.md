@@ -1,10 +1,10 @@
 # Was bis „Bombe“ noch fehlt
 
-Stand: 24.12.2026, 16:15 UTC. Gepflegt von der UX-Session, wird bei jeder Lieferung aktualisiert.
+Stand: 24.12.2026, 17:00 UTC. Gepflegt von der UX-Session, wird bei jeder Lieferung aktualisiert.
 
 **Grundlage:** Rennbilder (`claude/race-ui`: `docs/previews/ui/race_*.jpg`), Fahrbilder (`claude/driving`: `docs/previews/driving/`), Hafen auf `main` (`docs/previews/tracks/`, `mobile`-Renderer), Auto (`claude/cars`) und Play-Store-Bilder von NFS No Limits, Asphalt Legends und CarX Street (Werbematerial, also eher geschönt).
 
-**Nicht beurteilt:** Bildrate, Fahrgefühl, Ton, Touch auf echtem Gerät. Menüs, Garage, Tuning und Kampagnen-Dialoge lagen noch in keinem Bild vor.
+**Nicht beurteilt:** Bildrate, Fahrgefühl, Ton, Touch auf echtem Gerät. Tuning lag noch in keinem Bild vor.
 
 Die Rennbilder zeigen noch den alten Low-Poly-Hafen; sie zählen hier nur für HUD und Gegner.
 
@@ -24,9 +24,9 @@ Die Rennbilder zeigen noch den alten Low-Poly-Hafen; sie zählen hier nur für H
 | 10 | Unschärfe nur am Rand: bei uns verschmiert bei 220 km/h und Nitro auch das Heck des eigenen Autos. | Fahren | offen |
 | 11 | Touch-Knöpfe im Spielstil statt großer dünner Kreise; Bremse und Handbremse sind als Symbol nicht erkennbar. | Fahren | offen |
 | 12 | Heck und Innenraum: weißer Überrollkäfig zieht den Blick, Heckanbauten wirken angeklebt. | Autos | offen |
-| 13 | Menüs mit Auto in beleuchteter Halle (Spiegelung, Lichtbänder), Tuning mit Vorher/Nachher, Dialogkarten. | Menüs | ungesehen |
+| 13 | Menüs mit Auto in beleuchteter Halle. Geprüft (PR #20): Oberflächen gut; die Studioszene ist überstrahlt, spiegelt falsch und hat keinen Raum. Tuning noch ungesehen. | Menüs | offen |
 | 14 | Rennmomente: Ereignisse („Drift +125“, Überholen, Zieleinlauf), Countdown, der keine Gegner verdeckt. | Menüs | offen |
-| 15 | Alpenpass und Wüstenring im Foto-Look (die Kampagne braucht beide). | Strecken | offen |
+| 15 | Alpenpass und Wüstenring im Foto-Look (die Kampagne braucht beide). Alpenpass ist geliefert: ferne Berge, Galerie, Felsen, Häuser und Wiese fallen noch durch den Foto-Test (PR #18). Wüste fehlt. | Strecken | in Arbeit |
 
 ## Schon gut
 
