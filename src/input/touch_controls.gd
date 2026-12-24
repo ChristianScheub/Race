@@ -9,6 +9,11 @@ const GAP: float = 20.0
 const SIZE: float = 168.0
 ## Touches slightly outside the drawn circle still count.
 const HIT_GROW: float = 14.0
+const FONT := preload("res://src/ui/fonts/BarlowCondensed-Bold.ttf")
+const PANEL := Color(0.035, 0.045, 0.07, 0.72)
+const ACCENT := Color("#f0600f")
+const NITRO_COLOR := Color("#22b8ff")
+const WORDS: Dictionary = {"throttle": "GAS", "brake": "BREMSE", "nitro": "NITRO"}
 
 var show_steering: bool = true:
 	set(value):
@@ -21,6 +26,11 @@ var show_throttle: bool = true:
 var button_scale: float = 1.0:
 	set(value):
 		button_scale = clampf(value, 0.75, 1.4)
+		_layout()
+## Extra distance from the screen edges (x) and from the bottom (y).
+var inset := Vector2.ZERO:
+	set(value):
+		inset = value.clamp(Vector2.ZERO, Vector2(120.0, 120.0))
 		_layout()
 var mirrored: bool = false:
 	set(value):
@@ -133,6 +143,7 @@ func _layout() -> void:
 	var area: Rect2 = _safe_area(get_viewport().get_visible_rect().size).grow(-MARGIN)
 	var size: float = SIZE * button_scale
 	var r: float = size * 0.5
+	area = area.grow_individual(-inset.x, 0.0, -inset.x, -inset.y)
 	var bottom: float = area.end.y - r
 	_buttons.clear()
 	if show_steering:
@@ -142,8 +153,8 @@ func _layout() -> void:
 	if show_throttle:
 		_buttons["throttle"] = Vector3(right, bottom, r)
 		_buttons["brake"] = Vector3(right - size - GAP, bottom, r)
-		_buttons["nitro"] = Vector3(right, bottom - size - GAP, r * 0.86)
-		_buttons["drift"] = Vector3(right - size - GAP, bottom - size - GAP, r * 0.72)
+		_buttons["nitro"] = Vector3(right, bottom - size - GAP, r)
+		_buttons["drift"] = Vector3(right - size - GAP, bottom - size - GAP, r * 0.74)
 	else:
 		_buttons["brake"] = Vector3(right - size - GAP, bottom, r)
 		_buttons["nitro"] = Vector3(right, bottom, r)
@@ -168,42 +179,56 @@ func _draw_buttons() -> void:
 		var centre := Vector2(spot.x, spot.y)
 		var radius: float = spot.z
 		var down: bool = is_down(id)
-		var fill := Color(1, 1, 1, 0.34) if down else Color(0.02, 0.03, 0.05, 0.42)
+		var accent: Color = NITRO_COLOR if id == "nitro" else ACCENT
 		if down:
-			radius *= 0.96
-		_canvas.draw_circle(centre, radius, fill, true, -1.0, true)
-		_canvas.draw_circle(centre, radius - 2.0, Color(1, 1, 1, 0.55), false, 3.0, true)
-		_draw_icon(id, centre, radius * 0.42)
+			radius *= 0.95
+		# Filled, like the panels of the race HUD; solid accent while pressed.
+		_canvas.draw_circle(centre + Vector2(0.0, 4.0), radius, Color(0, 0, 0, 0.3), true, -1.0, true)
+		_canvas.draw_circle(centre, radius, accent if down else PANEL, true, -1.0, true)
+		_canvas.draw_circle(centre, radius - 2.5,
+				Color(1, 1, 1, 0.9) if down else Color(accent, 0.75), false, 4.0, true)
+		var word: String = WORDS.get(id, "")
+		var icon_at: Vector2 = centre - Vector2(0.0, radius * 0.14) if word != "" else centre
+		_draw_icon(id, icon_at, radius * 0.36)
+		if word != "":
+			var size: int = int(radius * 0.3)
+			_canvas.draw_string(FONT, centre + Vector2(-radius, radius * 0.6), word,
+					HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0, size, Color.WHITE)
 		if id == "nitro":
-			var colour := Color("#35c8ff") if nitro_charge >= 0.25 else Color(0.6, 0.65, 0.7)
-			_canvas.draw_arc(centre, radius - 9.0, -PI * 0.5, -PI * 0.5 + TAU * nitro_charge,
-					64, colour, 10.0, true)
+			var colour := NITRO_COLOR if nitro_charge >= 0.25 else Color(0.55, 0.6, 0.65)
+			_canvas.draw_arc(centre, radius - 10.0, -PI * 0.5, -PI * 0.5 + TAU * nitro_charge,
+					64, Color.WHITE if down else colour, 9.0, true)
 
 
 func _draw_icon(id: String, c: Vector2, s: float) -> void:
-	var white := Color(1, 1, 1, 0.92)
+	var white := Color.WHITE
 	match id:
 		"left", "right":
 			var d: float = -1.0 if id == "left" else 1.0
-			_canvas.draw_polyline(PackedVector2Array([c + Vector2(-0.35 * d, -0.8) * s,
-					c + Vector2(0.45 * d, 0.0) * s, c + Vector2(-0.35 * d, 0.8) * s]), white, s * 0.28, true)
-		"throttle":
-			# Two chevrons pointing up.
-			for offset: float in [-0.25, 0.45]:
-				_canvas.draw_polyline(PackedVector2Array([c + Vector2(-0.7, offset + 0.3) * s,
-						c + Vector2(0.0, offset - 0.4) * s, c + Vector2(0.7, offset + 0.3) * s]),
-						white, s * 0.24, true)
-		"brake":
-			# A pedal with grooves.
-			_canvas.draw_rect(Rect2(c + Vector2(-0.55, -0.75) * s, Vector2(1.1, 1.5) * s), white, false, s * 0.18)
-			for y: float in [-0.3, 0.1, 0.5]:
-				_canvas.draw_line(c + Vector2(-0.32, y) * s, c + Vector2(0.32, y) * s, white, s * 0.14, true)
+			_canvas.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.75 * d, -1.05) * s,
+					c + Vector2(0.95 * d, 0.0) * s, c + Vector2(-0.75 * d, 1.05) * s,
+					c + Vector2(-0.35 * d, 0.0) * s]), white)
+		"throttle", "brake":
+			# A pedal: the throttle tall and narrow, the brake wide.
+			var half := Vector2(0.55, 1.0) if id == "throttle" else Vector2(0.95, 0.7)
+			var pedal := StyleBoxFlat.new()
+			pedal.bg_color = white
+			pedal.set_corner_radius_all(int(s * 0.3))
+			_canvas.draw_style_box(pedal, Rect2(c - half * s, half * 2.0 * s))
+			for i in 3:
+				var y: float = (i - 1) * half.y * 0.5 * s
+				_canvas.draw_line(c + Vector2(-half.x * 0.65 * s, y), c + Vector2(half.x * 0.65 * s, y),
+						Color(0.1, 0.11, 0.13), s * 0.14, true)
 		"nitro":
-			_canvas.draw_colored_polygon(PackedVector2Array([c + Vector2(0.15, -0.9) * s,
-					c + Vector2(-0.55, 0.12) * s, c + Vector2(-0.05, 0.12) * s,
-					c + Vector2(-0.2, 0.9) * s, c + Vector2(0.55, -0.18) * s,
+			_canvas.draw_colored_polygon(PackedVector2Array([c + Vector2(0.15, -1.0) * s,
+					c + Vector2(-0.6, 0.12) * s, c + Vector2(-0.05, 0.12) * s,
+					c + Vector2(-0.2, 1.0) * s, c + Vector2(0.6, -0.18) * s,
 					c + Vector2(0.05, -0.18) * s]), white)
 		"drift":
-			# Two curved tyre marks.
-			for x: float in [-0.35, 0.35]:
-				_canvas.draw_arc(c + Vector2(x + 0.75, 0.0) * s, s, PI * 0.75, PI * 1.25, 16, white, s * 0.2, true)
+			# The handbrake warning lamp: (P) between brackets.
+			_canvas.draw_circle(c, s * 0.75, white, false, s * 0.17, true)
+			_canvas.draw_string(FONT, c + Vector2(-s, s * 0.45), "P", HORIZONTAL_ALIGNMENT_CENTER,
+					s * 2.0, int(s * 1.3), white)
+			for side: float in [-1.0, 1.0]:
+				_canvas.draw_arc(c, s * 1.15, PI * (0.5 - 0.5 * side) - PI * 0.22,
+						PI * (0.5 - 0.5 * side) + PI * 0.22, 12, white, s * 0.17, true)

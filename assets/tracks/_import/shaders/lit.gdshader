@@ -16,6 +16,8 @@ uniform float uv_scale = 1.0;
 uniform float emission_strength = 0.0;
 uniform float light_amount = 1.0;
 uniform float cutout = 0.0;
+// leaf cards are lit like a crown from above, whichever side is looked at
+uniform float foliage = 0.0;
 varying vec3 world;
 varying vec2 lookup;
 
@@ -32,6 +34,7 @@ void fragment() {
 	}
 	vec3 colour = photo.rgb * tint * COLOR.rgb;
 	ALBEDO = colour;
+	NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, foliage));
 	ROUGHNESS = roughness;
 	METALLIC = metallic;
 	NORMAL_MAP = texture(normal_map, UV * uv_scale).rgb;

@@ -7,7 +7,7 @@ extends EditorScenePostImport
 
 const CELL := 150.0
 ## Metres up to which instanced props are drawn; kinds not listed are always drawn.
-const PROP_DISTANCE: Dictionary = {"Jersey": 170.0, "Barrel": 130.0, "Drum": 130.0, "Crate": 130.0, "Tyre": 130.0}
+const PROP_DISTANCE: Dictionary = {"Jersey": 170.0, "Barrel": 130.0, "Drum": 130.0, "Crate": 130.0, "Tyre": 130.0, "Tuft": 90.0}
 const BOX_SWITCH := 190.0
 const MATERIALS := preload("res://assets/tracks/_import/track_materials.gd")
 
@@ -37,7 +37,7 @@ func _post_import(scene: Node) -> Object:
 				instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# Prefab copies are named <Prefab>_0000; everything else stays as it is.
 		var parts := label.rsplit("_", true, 1)
-		if parts.size() != 2 or parts[1].length() != 4 or not parts[1].is_valid_int():
+		if parts.size() != 2 or parts[1].length() < 4 or not parts[1].is_valid_int():
 			continue
 		if instance.get_parent() != scene or instance.get_child_count() > 0:
 			continue
