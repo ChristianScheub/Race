@@ -58,7 +58,12 @@ func _open_showroom() -> void:
 	add_child(showroom)
 	var car: Dictionary = Catalog.car(Profile.selected_car)
 	showroom.show_car(car, Profile.color_of(car), Profile.look_of(car["id"]))
+	_grade_showroom()
+
+
+func _grade_showroom() -> void:
 	MenuGraphics.apply(showroom, str(Profile.setting("quality")))
+	showroom.set_detail(MenuGraphics.resolve(self, str(Profile.setting("quality"))))
 
 
 ## Opens a screen and remembers the current one for "back".
@@ -111,7 +116,8 @@ func _close_screen() -> void:
 
 func apply_settings() -> void:
 	Sound.apply_volumes(Profile)
-	MenuGraphics.apply(self, str(Profile.setting("quality")))
+	if showroom != null:
+		_grade_showroom()
 
 
 ## A race of the story: its dialogue cards first, then the race.

@@ -2,13 +2,17 @@ extends Node3D
 ## The photo studio behind the menus: HDRI softboxes reflected in the paint,
 ## a polished concrete floor with a mirror image and a contact shadow.
 
-const HDRI: String = "res://src/ui/studio/studio_small_09_1k.hdr"
-const BACKDROP := Color(0.012, 0.015, 0.022)
+## Photo of an empty workshop hall (Poly Haven, CC0): background and what the
+## paint reflects.
+const HALL: String = "res://src/ui/studio/warehouse.jpg"
 ## Render layer of floor and contact shadow: the reflection camera skips it.
 const FLOOR_LAYER: int = 2
 const FLOOR_SHADER: String = "res://src/ui/studio/floor.gdshader"
 const SHADOW_SHADER: String = "res://src/ui/studio/contact_shadow.gdshader"
 const TURN_SPEED: float = 0.12
+## Which part of the hall is behind the car.
+const HALL_TURN: float = 5.4
+var hall_turn: float = HALL_TURN
 
 var yaw: float = 0.62
 var spinning: bool = true
@@ -26,6 +30,10 @@ var _shadow := MeshInstance3D.new()
 var _mirror_view := SubViewport.new()
 var _mirror_camera := Camera3D.new()
 var _floor_material := ShaderMaterial.new()
+var _shadow_material := ShaderMaterial.new()
+var _floor: MeshInstance3D
+var _key: DirectionalLight3D
+var _sky: Sky
 var _car_id: String = ""
 var _look: Dictionary = {}
 var _framing_now: float = 0.0
@@ -34,7 +42,6 @@ var _idle: float = 0.0
 
 func _ready() -> void:
 	_build_environment()
-	_build_hall()
 	_build_floor()
 	_build_reflection()
 	add_child(_turntable)
@@ -45,103 +52,79 @@ func _ready() -> void:
 
 
 func _build_environment() -> void:
-	var panorama := PanoramaSkyMaterial.new()
-	panorama.panorama = load(HDRI)
+	var panorama := ShaderMaterial.new()
+	panorama.shader = load("res://src/ui/studio/hall_sky.gdshader")
+	panorama.set_shader_parameter("panorama", load(HALL))
 	var sky := Sky.new()
+	_sky = sky
 	sky.sky_material = panorama
 	sky.radiance_size = Sky.RADIANCE_SIZE_512
 	var environment := Environment.new()
-	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = BACKDROP
+	environment.background_mode = Environment.BG_SKY
 	environment.sky = sky
-	environment.sky_rotation = Vector3(0.0, 1.9, 0.0)
+	environment.sky_rotation = Vector3(0.0, hall_turn, 0.0)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 0.4
+	environment.ambient_light_energy = 1.0
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
-	environment.tonemap_exposure = 0.74
-	environment.glow_enabled = true
-	environment.glow_intensity = 0.25
-	environment.glow_bloom = 0.0
-	environment.glow_hdr_threshold = 1.8
+	environment.tonemap_exposure = 1.0
 	var holder := WorldEnvironment.new()
 	holder.environment = environment
 	add_child(holder)
 	var key := DirectionalLight3D.new()
 	key.rotation_degrees = Vector3(-58.0, 35.0, 0.0)
-	key.light_energy = 0.4
+	key.light_energy = 0.35
 	key.shadow_enabled = true
 	key.shadow_blur = 2.0
 	key.shadow_normal_bias = 2.0
 	key.directional_shadow_max_distance = 30.0
 	add_child(key)
+	_key = key
 	var rim := DirectionalLight3D.new()
 	rim.rotation_degrees = Vector3(-18.0, 205.0, 0.0)
 	rim.light_color = Color(0.55, 0.7, 1.0)
-	rim.light_energy = 0.25
+	rim.light_energy = 0.3
 	add_child(rim)
 
 
+## The floor of the photo stays visible; this plane only lays the reflection
+## over it, and the shadow quad darkens what the car covers.
 func _build_floor() -> void:
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(80.0, 80.0)
+	plane.size = Vector2(30.0, 30.0)
 	var material: ShaderMaterial = _floor_material
 	material.shader = load(FLOOR_SHADER)
-	material.set_shader_parameter("albedo_map", load("res://src/ui/studio/floor_diff.jpg"))
-	material.set_shader_parameter("rough_map", load("res://src/ui/studio/floor_rough.jpg"))
-	material.set_shader_parameter("normal_map", load("res://src/ui/studio/floor_nor_gl.jpg"))
-	material.set_shader_parameter("backdrop", BACKDROP)
+	# Over the shadow, so that the reflection starts right at the tyres.
+	material.render_priority = 1
 	plane.material = material
 	var floor_mesh := MeshInstance3D.new()
 	floor_mesh.mesh = plane
 	floor_mesh.layers = FLOOR_LAYER
 	add_child(floor_mesh)
+	_floor = floor_mesh
 	var quad := PlaneMesh.new()
-	quad.size = Vector2(3.4, 6.0)
-	var shade := ShaderMaterial.new()
-	shade.shader = load(SHADOW_SHADER)
-	shade.render_priority = 1
-	quad.material = shade
+	quad.size = Vector2(4.0, 7.0)
+	_shadow_material.shader = load(SHADOW_SHADER)
+	_shadow_material.render_priority = -1
+	quad.material = _shadow_material
 	_shadow.mesh = quad
 	_shadow.position.y = 0.006
 	_shadow.layers = FLOOR_LAYER
 	_turntable.add_child(_shadow)
 
 
-## A rough concrete wall with vertical light bands behind the car.
-func _build_hall() -> void:
-	var concrete := StandardMaterial3D.new()
-	concrete.albedo_texture = load("res://src/ui/studio/floor_diff.jpg")
-	concrete.albedo_color = Color(0.2, 0.21, 0.24)
-	concrete.normal_enabled = true
-	concrete.normal_texture = load("res://src/ui/studio/floor_nor_gl.jpg")
-	concrete.roughness = 0.9
-	concrete.uv1_scale = Vector3(12.0, 3.0, 1.0)
-	var wall := QuadMesh.new()
-	wall.size = Vector2(56.0, 14.0)
-	wall.material = concrete
-	_add_static(wall, Vector3(0.0, 7.0, -13.0))
-	var glow := StandardMaterial3D.new()
-	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	glow.albedo_color = Color(0.4, 0.5, 0.72)
-	var tube := BoxMesh.new()
-	tube.size = Vector3(0.1, 2.6, 0.06)
-	tube.material = glow
-	for x: float in [-13.5, -9.0, -4.5, 4.5, 9.0, 13.5]:
-		_add_static(tube, Vector3(x, 1.8, -12.9))
-
-
-func _add_static(mesh: Mesh, where: Vector3) -> void:
-	var instance := MeshInstance3D.new()
-	instance.mesh = mesh
-	instance.position = where
-	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(instance)
+## On the lowest level the hall does without the second (mirror) rendering and
+## the shadow pass: weak phones must stay able to tap the menus.
+func set_detail(level: String) -> void:
+	var rich: bool = level != "low"
+	_floor.visible = rich
+	_key.shadow_enabled = rich
+	_mirror_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if rich else SubViewport.UPDATE_DISABLED
+	_sky.radiance_size = Sky.RADIANCE_SIZE_512 if rich else Sky.RADIANCE_SIZE_128
 
 
 ## A second camera under the floor renders what the concrete reflects.
 func _build_reflection() -> void:
-	_mirror_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(_mirror_view)
 	_mirror_camera.cull_mask = ~FLOOR_LAYER & 0xfffff
 	_mirror_view.add_child(_mirror_camera)
@@ -165,6 +148,9 @@ func show_car(car: Dictionary, color: Color, look: Dictionary = {}) -> void:
 	_turntable.add_child(model)
 	CarLook.apply(model, look, color)
 	_calm_lights(model)
+	# Dark spots exactly under the tyres ground the car.
+	_shadow_material.set_shader_parameter("wheel", Vector2(float(car["track_width_m"]) * 0.5,
+			float(car["wheelbase_m"]) * 0.5))
 
 
 ## Lamps made for night racing burn out in the studio.
