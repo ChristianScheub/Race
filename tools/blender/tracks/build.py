@@ -25,4 +25,6 @@ if __name__ == "__main__":
         tex = os.path.join(harbor.ROOT, "assets", "tracks", track_id, "tex")
         subprocess.run([sys.executable, os.path.join(HERE, "textures.py"), work, tex, track_id], check=True)
         builder(work).build()
+        if track_id == "alpine_pass":
+            subprocess.run([sys.executable, os.path.join(HERE, "panorama.py"), work, tex], check=True)
         environment.write(track_id)
