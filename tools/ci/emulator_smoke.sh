@@ -74,8 +74,20 @@ for attempt in 1 2 3; do
 	adb shell dumpsys activity activities | grep -E "ResumedActivity" || true
 done
 [ -n "$started" ] || { echo "::error::start scene did not report RACE_BOOT_OK"; exit 1; }
+# The software-rendered emulator delivers frames slowly and sometimes stalls
+# ("Timeout when waiting for the Qsri fence"), so one picture at a fixed time
+# can be black although the app draws. Take pictures until one has content; a
+# plain black 2400x1080 PNG is about 13 kB, the menu is far larger.
 sleep 15
-adb exec-out screencap -p >"$out/emulator.png"
+size=0
+for _ in $(seq 12); do
+	adb exec-out screencap -p >"$out/emulator.png"
+	size="$(stat -c %s "$out/emulator.png")"
+	[ "$size" -gt 30000 ] && break
+	step "picture still blank ($size bytes)"
+	sleep 10
+done
+[ "$size" -gt 30000 ] || { echo "::error::the screen stayed blank ($size bytes)"; exit 1; }
 
 # Drive a race through the menus: "Rennen", then "Start". The car accelerates
 # by itself (auto throttle is the default); holding the left arrow proves that
@@ -103,9 +115,6 @@ for marker in RACE_DRIVE_OK RACE_TOUCH_OK; do
 done
 adb shell pidof "$package" >/dev/null || { echo "::error::app died in the race"; exit 1; }
 adb logcat -d -s godot | tee "$out/godot.log"
-# A plain black 2400x1080 PNG is about 13 kB; the start scene is far larger.
-size="$(stat -c %s "$out/emulator.png")"
-[ "$size" -gt 30000 ] || { echo "::error::screenshot looks blank ($size bytes)"; exit 1; }
 adb shell pidof "$package" >/dev/null || { echo "::error::app is no longer running"; exit 1; }
 if grep -E "SCRIPT ERROR|FATAL EXCEPTION" "$out/godot.log"; then
 	echo "::error::errors in the app log"
