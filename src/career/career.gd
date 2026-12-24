@@ -16,7 +16,25 @@ static func series() -> Array:
 	if not data is Dictionary:
 		push_error("Career: cannot read " + PATH)
 		return []
+	_fit_to_tracks(data["series"])
 	return data["series"]
+
+
+## Events on a track that is not delivered yet run on the first one that is.
+static func _fit_to_tracks(all: Array) -> void:
+	var types: Dictionary = {}
+	for track: Dictionary in Catalog.tracks():
+		types[track["id"]] = track["type"]
+	var spare: String = types.keys()[0]
+	for entry: Dictionary in all:
+		for event: Dictionary in entry["events"]:
+			if types.has(event["track_id"]):
+				continue
+			event["track_id"] = spare
+			var modes: PackedStringArray = RaceSetup.modes_for(types[spare])
+			if not modes.has(str(event["mode"])):
+				event["mode"] = modes[0]
+				event["laps"] = 2
 
 
 static func find_event(event_id: String) -> Dictionary:

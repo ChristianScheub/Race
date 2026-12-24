@@ -20,7 +20,8 @@ const DEFAULT_SETTINGS: Dictionary = {
 	"vibration": true,
 	"camera_shake": true,
 	"motion_blur": true,
-	"quality": "high",
+	# "auto" leaves the choice to the device detection.
+	"quality": "auto",
 	"volume_engine": 0.8,
 	"volume_effects": 0.9,
 	"volume_music": 0.6,
