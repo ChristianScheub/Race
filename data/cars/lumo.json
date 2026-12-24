@@ -1,0 +1,17 @@
+{
+  "id": "lumo",
+  "name": "Lumo S",
+  "class": "C",
+  "model": "res://assets/cars/lumo/lumo.glb",
+  "mass_kg": 1150,
+  "top_speed_kmh": 205,
+  "accel_0_100_s": 7.4,
+  "handling": 0.62,
+  "braking": 0.58,
+  "nitro": 0.4,
+  "wheelbase_m": 2.14,
+  "track_width_m": 1.583,
+  "wheel_radius_m": 0.338,
+  "price": 0,
+  "default_color": "#f2b705"
+}
