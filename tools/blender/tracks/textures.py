@@ -44,8 +44,8 @@ def lum(a):
 
 
 save("asphalt_albedo", load("tex/asphalt_pit_lane_diff.jpg", (2048, 2048)), 84)
-save("asphalt_normal", load("tex/asphalt_pit_lane_normal.jpg", (1024, 1024)))
-save("asphalt_rough", load("tex/asphalt_pit_lane_rough.jpg", (1024, 1024)))
+save("asphalt_normal", load("tex/asphalt_pit_lane_normal.jpg", (2048, 2048)), 86)
+save("asphalt_rough", load("tex/asphalt_pit_lane_rough.jpg", (2048, 2048)), 86)
 save("concrete_albedo", load("tex/concrete_floor_worn_001_diff.jpg", (1024, 1024)))
 save("concrete_normal", load("tex/concrete_floor_worn_001_normal.jpg", (1024, 1024)))
 rusty = load("tex/rusty_metal_02_diff.jpg", (1024, 1024))

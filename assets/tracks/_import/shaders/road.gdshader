@@ -82,7 +82,8 @@ void fragment() {
 	float along = UV.y * 3.0;
 	vec2 p = world.xz;
 	vec3 base = texture(albedo_map, p / 3.6).rgb;
-	base = mix(base, texture(albedo_map, p.yx / 17.0).rgb, mix(0.22, 0.4, wetness));
+	// the dry road keeps the photo's grain: a large second copy would wash it out
+	base = mix(base, texture(albedo_map, p.yx / 17.0).rgb, 0.4 * wetness);
 	vec3 big = texture(noise_map, p / 47.0).rgb;
 	vec3 mid = texture(noise_map, p / 13.0).rgb;
 	float puddle = smoothstep(0.49, 0.525, big.r * 0.65 + mid.g * 0.35) * wetness;
@@ -94,7 +95,9 @@ void fragment() {
 	// paint wears off in the wheel tracks and flakes everywhere
 	float worn = smoothstep(0.36, 0.56, texture(noise_map, p / 1.9).b + 0.06) * (1.0 - 0.5 * clamp(rubber, 0.0, 1.0));
 	// the centre line of a dry road is freshly painted: no ragged bites out of it
-	paint *= mix(worn, mix(1.0, worn, 0.2), step(0.01, centre) * (1.0 - wetness));
+	// dry paint fades unevenly but keeps sharp, unbroken edges
+	float faded = 0.72 + 0.28 * smoothstep(0.3, 0.7, texture(noise_map, p / 6.0).g) - 0.25 * clamp(rubber, 0.0, 1.0);
+	paint *= mix(faded, worn, wetness);
 	vec3 colour = base * 0.8 * (1.0 - 0.4 * clamp(rubber, 0.0, 1.0)) * mix(0.88, 1.1, mid.b);
 	colour = mix(colour, mix(vec3(0.5, 0.51, 0.48), centre_paint * 0.7, step(0.01, centre)), paint * 0.8);
 	if (braking.y > 0.0 && along > braking.x - 8.0 && along < braking.y + 30.0) {
@@ -109,7 +112,7 @@ void fragment() {
 		colour *= 1.0 - 0.55 * clamp(marks, 0.0, 1.0) * build * (0.6 + 0.8 * mid.r);
 	}
 	colour *= mix(1.0, 0.45, puddle);
-	colour *= mix(vec3(2.3, 2.25, 2.2), vec3(1.0), wetness);  // dry asphalt is far lighter than wet
+	colour *= mix(vec3(1.55, 1.57, 1.62), vec3(1.0), wetness);  // dry asphalt is lighter than wet
 	// dry mountain roads end in a gravel shoulder
 	float gravel = smoothstep(0.0, 0.25, abs(across) - road_half - 0.45 + (mid.r - 0.5) * 0.5) * (1.0 - wetness);
 	// loose stones: the same photo, much finer and with the contrast of single pebbles
@@ -120,7 +123,8 @@ void fragment() {
 	ROUGHNESS = mix(clamp(texture(rough_map, p / 3.6).r * mix(0.35, 0.65, mid.r), 0.12, 0.55), 0.03, puddle);
 	ROUGHNESS = mix(0.85, ROUGHNESS, wetness);
 	SPECULAR = 0.55;
-	NORMAL_MAP = mix(texture(normal_map, p / 3.6).rgb, vec3(0.5, 0.5, 1.0), max(puddle * 0.95, 0.45));
+	NORMAL_MAP = mix(texture(normal_map, p / 3.6).rgb, vec3(0.5, 0.5, 1.0), max(puddle * 0.95, 0.45 * wetness));
+	NORMAL_MAP_DEPTH = mix(1.5, 1.0, wetness);
 	vec3 stored = texture(lightmap, (world.xz - map_origin) / map_size).rgb;
 	vec3 light = stored * stored * 4.0;
 	// wet surfaces mirror the lamps: stronger in puddles and at flat viewing angles

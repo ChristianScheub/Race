@@ -104,6 +104,8 @@ def write(track_id):
         if not name.endswith(".import"):
             normal = 1 if "_normal" in name else 0
             text = TEXTURE_SETTINGS.format(mode=2, normal=normal, mipmaps="true")
+            if name.startswith("asphalt"):  # the surface seen closest: best block format
+                text += "compress/high_quality=true\n"
             if name.startswith("mountains"):  # seen 1:1 by the sky shader, best block format
                 text = TEXTURE_SETTINGS.format(mode=2, normal=0, mipmaps="false") + "compress/high_quality=true\n"
             settings(os.path.join(out, "tex", name), text)
