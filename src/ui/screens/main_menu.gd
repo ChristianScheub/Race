@@ -62,7 +62,7 @@ func _build() -> void:
 	for card: PictureCard in [cup, garage]:
 		card.size_flags_horizontal = SIZE_EXPAND_FILL
 		pair.add_child(card)
-	var quick: PictureCard = _card("hero_quick", "SCHNELLES RENNEN",
+	var quick: PictureCard = _card("hero_quick_" + Profile.selected_car, "SCHNELLES RENNEN",
 			str(Catalog.car(Profile.selected_car)["name"]), "quick_race")
 	quick.badge = "RENNEN  ›"
 	quick.size_flags_vertical = SIZE_EXPAND_FILL
