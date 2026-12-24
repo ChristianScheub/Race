@@ -13,7 +13,28 @@ extends Node3D
 
 
 func _ready() -> void:
+	_lift_night_for_compatibility()
 	_apply()
+
+
+## The OpenGL fallback renders the dim night sky and its ambient light almost black and lets the
+## contrast adjustment crush what is left, so the night track is exposed brighter there.
+func _lift_night_for_compatibility() -> void:
+	if RenderingServer.get_current_rendering_method() != "gl_compatibility":
+		return
+	var holder := $WorldEnvironment as WorldEnvironment
+	var sky := holder.environment.sky.sky_material as PanoramaSkyMaterial
+	if sky == null or sky.energy_multiplier > 0.5:
+		return  # a day track
+	# copies, so that the loaded scene resources stay as they are
+	var environment := holder.environment.duplicate(true) as Environment
+	var brighter := sky.duplicate() as PanoramaSkyMaterial
+	brighter.energy_multiplier *= 3.6
+	environment.sky.sky_material = brighter
+	environment.ambient_light_energy *= 3.6
+	environment.tonemap_exposure *= 1.08
+	environment.adjustment_enabled = false
+	holder.environment = environment
 
 
 func _apply() -> void:
