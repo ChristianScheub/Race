@@ -80,8 +80,6 @@ func _build() -> void:
 	body.add_child(panel)
 	panel.set_anchors_and_offsets_preset(PRESET_RIGHT_WIDE)
 	panel.offset_left = -520
-	# Wider content pushes the panel to the left, never over the margin.
-	panel.grow_horizontal = GROW_DIRECTION_BEGIN
 	_refresh()
 
 

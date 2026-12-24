@@ -138,14 +138,11 @@ func _spawn_player_parts() -> void:
 	_controls = Parts.player_input()
 	_controls.set("vehicle", player.vehicle)
 	for key: String in ["scheme", "auto_throttle", "steering_assist", "tilt_sensitivity",
-			"controls_scale", "controls_opacity", "controls_mirrored", "steering_sensitivity",
-			"countersteer_assist", "vibration"]:
+			"controls_scale", "controls_opacity", "controls_mirrored"]:
 		Parts.put(_controls, key, Profile.setting(key))
 	# Names used by the input scene of the driving package.
 	Parts.put(_controls, "button_scale", Profile.setting("controls_scale"))
 	Parts.put(_controls, "button_opacity", Profile.setting("controls_opacity"))
-	Parts.put(_controls, "controls_offset", Vector2(float(Profile.setting("controls_inset")),
-			float(Profile.setting("controls_raise"))))
 	Parts.put(_controls, "tilt_range_deg", 28.0 / float(Profile.setting("tilt_sensitivity")))
 	add_child(_controls)
 	_controls.call("set_track", path.points)
