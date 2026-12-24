@@ -15,6 +15,8 @@ var framing: float = 0.0:
 	set(value):
 		framing = value
 var distance: float = 9.0
+## Moves the car up by this share of the screen height.
+var lift: float = 0.0
 
 var _camera := Camera3D.new()
 var _turntable := Node3D.new()
@@ -148,6 +150,7 @@ func _place_camera() -> void:
 	var view: Vector2 = get_viewport().get_visible_rect().size
 	var width_at_car: float = 2.0 * distance * tan(deg_to_rad(_camera.fov) * 0.5) * view.x / maxf(view.y, 1.0)
 	_camera.h_offset = -_framing_now * width_at_car
+	_camera.v_offset = -lift * width_at_car * view.y / maxf(view.x, 1.0)
 
 
 ## Jumps to the wanted framing without the easing (screenshots).
