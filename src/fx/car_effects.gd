@@ -229,18 +229,33 @@ func _flame(seed_value: float) -> MeshInstance3D:
 	return flame
 
 
+## Short glowing streaks along their flight path (round sprites bloomed into
+## floating balls).
 func _spark_emitter() -> GPUParticles3D:
 	var process := ParticleProcessMaterial.new()
-	process.direction = Vector3(0, 0.6, 1)
-	process.spread = 45.0
-	process.initial_velocity_min = 4.0
-	process.initial_velocity_max = 11.0
+	process.direction = Vector3(0, 0.45, 1)
+	process.spread = 35.0
+	process.initial_velocity_min = 6.0
+	process.initial_velocity_max = 14.0
 	process.gravity = Vector3(0, -9.8, 0)
-	process.color_ramp = _ramp(PackedColorArray([Color(4.0, 3.0, 1.5, 1.0),
-			Color(3.0, 1.0, 0.2, 1.0), Color(1.0, 0.2, 0.0, 0.0)]), PackedFloat32Array([0.0, 0.5, 1.0]))
-	var particles := _emitter(48, 0.45, _particle_quad(0.05, true, _puff), process, false)
+	process.particle_flag_align_y = true
+	process.scale_min = 0.6
+	process.scale_max = 1.2
+	process.color_ramp = _ramp(PackedColorArray([Color(1.6, 1.2, 0.6, 1.0),
+			Color(1.4, 0.55, 0.1, 0.9), Color(0.6, 0.1, 0.0, 0.0)]), PackedFloat32Array([0.0, 0.5, 1.0]))
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	material.vertex_color_use_as_albedo = true
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var streak := QuadMesh.new()
+	streak.size = Vector2(0.012, 0.16)
+	streak.material = material
+	var particles := _emitter(28, 0.35, streak, process, false)
+	particles.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Y_TO_VELOCITY
 	particles.one_shot = true
-	particles.explosiveness = 0.9
+	particles.explosiveness = 0.85
 	return particles
 
 
