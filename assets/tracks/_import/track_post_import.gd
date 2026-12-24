@@ -1,30 +1,42 @@
 @tool
 extends EditorScenePostImport
 ## Runs when Godot imports a track .glb:
-##  * light patches ("Glow" material) become additive and unshaded,
-##  * repeated props become MultiMeshInstance3D, grouped into cells so culling still works.
+##  * surfaces get their materials by name (textures and shaders lie beside the model),
+##  * repeated props become MultiMeshInstance3D grouped into cells,
+##  * far things get view distances, the road collision mesh is hidden.
 
-const CELL := 160.0
-const VERTEX_COLOURED: Array[String] = ["Verge", "Land", "Shoulder", "Props", "Glow"]
-## How far away (metres) each kind of prop is still drawn; kinds not listed are always drawn.
-const VIEW_DISTANCE: Dictionary = {
-	"Grass": 110.0, "Tuft": 170.0, "DryA": 220.0, "DryB": 220.0, "Post": 260.0, "Bollard": 260.0,
-	"Tyres": 300.0, "RockA": 380.0, "RockB": 380.0, "Cactus": 480.0, "PineA": 650.0, "PineB": 650.0,
-	"PineC": 800.0, "Lamp": 600.0, "Palm": 700.0,
-}
-const NO_SHADOW_PREFIXES: Array[String] = ["Glow", "Terrain", "Water", "Peak", "Tower", "Mesa"]
+const CELL := 150.0
+## Metres up to which instanced props are drawn; kinds not listed are always drawn.
+const PROP_DISTANCE: Dictionary = {"Jersey": 170.0, "Barrel": 130.0, "Drum": 130.0, "Crate": 130.0, "Tyre": 130.0}
+const BOX_SWITCH := 190.0
+const MATERIALS := preload("res://assets/tracks/_import/track_materials.gd")
 
 
 func _post_import(scene: Node) -> Object:
+	var folder := get_source_file().get_base_dir()
+	var materials: Dictionary = MATERIALS.build(folder)
 	var groups: Dictionary = {}
 	for node: Node in scene.find_children("*", "MeshInstance3D", true, false):
 		var instance := node as MeshInstance3D
-		_tune_materials(instance.mesh)
-		for prefix: String in NO_SHADOW_PREFIXES:
-			if instance.name.begins_with(prefix):
+		var mesh := instance.mesh
+		for i: int in mesh.get_surface_count():
+			var found := mesh.surface_get_material(i)
+			if found != null and materials.has(found.resource_name):
+				mesh.surface_set_material(i, materials[found.resource_name])
+		var label := String(instance.name)
+		if label == "Road":
+			instance.visible = false  # collision only; the Roadvis_* pieces are what is drawn
+		if label.begins_with("BoxesFar"):
+			instance.visibility_range_begin = BOX_SWITCH
+		elif label.begins_with("Boxes"):
+			instance.visibility_range_end = BOX_SWITCH
+		elif label.begins_with("Fence"):
+			instance.visibility_range_end = 220.0
+		for prefix: String in ["Tower", "BoxesFar", "Water", "Fence", "Signs", "Roadvis", "Ground"]:
+			if label.begins_with(prefix):
 				instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# Prefab copies are named <Prefab>_0000; everything else stays as it is.
-		var parts := String(instance.name).rsplit("_", true, 1)
+		var parts := label.rsplit("_", true, 1)
 		if parts.size() != 2 or parts[1].length() != 4 or not parts[1].is_valid_int():
 			continue
 		if instance.get_parent() != scene or instance.get_child_count() > 0:
@@ -60,31 +72,14 @@ func _post_import(scene: Node) -> Object:
 		var batch := MultiMeshInstance3D.new()
 		batch.name = "Batch_" + key
 		batch.multimesh = multi
-		batch.cast_shadow = first.cast_shadow
 		var kind := key.get_slice("_", 0)
-		if VIEW_DISTANCE.has(kind):
+		if PROP_DISTANCE.has(kind):
 			# measured to the centre of the batch, so allow for half a cell on top
-			batch.visibility_range_end = float(VIEW_DISTANCE[kind]) + CELL * 0.75
+			batch.visibility_range_end = float(PROP_DISTANCE[kind]) + CELL * 0.5
+			batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		scene.add_child(batch)
 		batch.owner = scene
 		for member: MeshInstance3D in members:
 			scene.remove_child(member)
 			member.free()
 	return scene
-
-
-func _tune_materials(mesh: Mesh) -> void:
-	if mesh == null:
-		return
-	for surface: int in mesh.get_surface_count():
-		var material := mesh.surface_get_material(surface) as BaseMaterial3D
-		if material == null:
-			continue
-		if material.resource_name in VERTEX_COLOURED:
-			material.vertex_color_use_as_albedo = true
-		if material.resource_name == "Glow":
-			material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-			material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-			material.disable_receive_shadows = true

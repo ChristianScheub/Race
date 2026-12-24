@@ -1,5 +1,14 @@
-"""All textures are generated here; nothing is downloaded."""
+"""Writes the track textures from the CC0 sources. Usage: textures.py <sources> <out>"""
+import glob
+import os
+import shutil
+import sys
+
 import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+
+SRC, OUT = sys.argv[1], sys.argv[2]
+os.makedirs(OUT, exist_ok=True)
 
 
 def noise(h, w, cells, seed, octaves=4):
@@ -10,200 +19,146 @@ def noise(h, w, cells, seed, octaves=4):
     for o in range(octaves):
         c = cells * 2 ** o
         g = rng.random((c, c))
-        y = np.arange(h) / h * c
-        x = np.arange(w) / w * c
+        y, x = np.arange(h) / h * c, np.arange(w) / w * c
         yi, xi = y.astype(int), x.astype(int)
         fy, fx = y - yi, x - xi
         fy, fx = fy * fy * (3 - 2 * fy), fx * fx * (3 - 2 * fx)
-        a = g[yi % c][:, xi % c]
-        b = g[yi % c][:, (xi + 1) % c]
-        cc = g[(yi + 1) % c][:, xi % c]
-        d = g[(yi + 1) % c][:, (xi + 1) % c]
-        top = a + (b - a) * fx
-        bot = cc + (d - cc) * fx
-        out += amp * (top + (bot - top) * fy[:, None])
+        a, b = g[yi % c][:, xi % c], g[yi % c][:, (xi + 1) % c]
+        cc, d = g[(yi + 1) % c][:, xi % c], g[(yi + 1) % c][:, (xi + 1) % c]
+        out += amp * ((a + (b - a) * fx) * (1 - fy[:, None]) + (cc + (d - cc) * fx) * fy[:, None])
         total += amp
         amp *= 0.55
     return out / total
 
 
-def rgb(hexcol):
-    h = hexcol.lstrip("#")
-    return np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)]) / 255.0
+def load(path, size):
+    return np.asarray(Image.open(os.path.join(SRC, path)).convert("RGB").resize(size, Image.LANCZOS), np.float32) / 255
 
 
-def normals(height, strength):
-    """Tangent space normal map (OpenGL / glTF convention) from a tileable height field."""
-    dx = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) * strength
-    dy = (np.roll(height, -1, 0) - np.roll(height, 1, 0)) * strength
-    n = np.stack([-dx, dy, np.ones_like(height)], axis=2)
-    n /= np.linalg.norm(n, axis=2)[..., None]
-    return n * 0.5 + 0.5
+def save(name, a, quality=88):
+    Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)).save(os.path.join(OUT, name + ".jpg"), quality=quality)
 
 
-def road(base, edge="#e8e6df", centre="#e8e6df", width_m=14.0, seed=1, wet=False):
-    """One tile covers the road width and 28 m of length. Returns (albedo, metal-rough, normal)."""
-    w, h = 1024, 2048
-    grain = noise(h, w, 256, seed, 3) - 0.5
-    patch = noise(h, w, 4, seed + 1) - 0.5
-    img = rgb(base) * (1 + grain[..., None] * 0.55 + patch[..., None] * 0.25)
-    u = (np.arange(w) + 0.5) / w * width_m
-    v = (np.arange(h) + 0.5) / h * 28.0
-    # darker rubbered-in driving lanes
-    lanes = sum(np.exp(-((u - c) / 0.45) ** 2) for c in (width_m * 0.22, width_m * 0.36,
-                                                         width_m * 0.64, width_m * 0.78))
-    img *= (1 - 0.16 * lanes)[None, :, None]
-    wear = 0.80 + 0.2 * noise(h, w, 64, seed + 2, 2)
-
-    def paint(mask, colour):
-        a = (mask * wear)[..., None]
-        img[:] = img * (1 - a) + rgb(colour) * a
-
-    edges = ((np.abs(u - 0.45) < 0.11) | (np.abs(u - (width_m - 0.45)) < 0.11))
-    paint(np.broadcast_to(edges[None, :], (h, w)).astype(float), edge)
-    dash = (np.abs(u - width_m / 2) < 0.09)[None, :] & ((v % 9.333) < 4.0)[:, None]
-    paint(dash.astype(float), centre)
-    rough = 0.82 + grain * 0.2
-    # aggregate stones, a few repair seams and hairline cracks
-    stones = noise(h, w, 256, seed + 7, 2)
-    crack = np.clip(1 - np.abs(noise(h, w, 6, seed + 8, 5) - 0.5) * 140, 0, 1) * (noise(h, w, 3, seed + 9) > 0.68)
-    img *= (1 - 0.18 * crack)[..., None]
-    relief = stones - 0.3 * crack
-    puddle = np.zeros((h, w))
-    if wet:
-        pool = noise(h, w, 5, seed + 3)
-        puddle = np.clip((pool - 0.48) * 7, 0, 1)
-        rough = 0.38 + grain * 0.12 - puddle * 0.24
-        img *= (1 - 0.35 * puddle)[..., None]
-    mr = np.zeros((h, w, 3))
-    mr[..., 1] = np.clip(rough, 0.03, 1)
-    return np.clip(img, 0, 1), mr, normals(relief * (1 - puddle), 0.8)
+def lum(a):
+    return a @ np.array([0.299, 0.587, 0.114], np.float32)
 
 
-def curb(a="#c81e24", b="#f0eee8", seed=5):
-    h, w = 128, 32
-    img = np.where((np.arange(h) < h // 2)[:, None, None], rgb(a), rgb(b))
-    img = np.broadcast_to(img, (h, w, 3)).copy()
-    img *= (0.82 + 0.3 * noise(h, w, 16, seed, 2))[..., None]
-    return np.clip(img, 0, 1)
+save("asphalt_albedo", load("tex/asphalt_pit_lane_diff.jpg", (2048, 2048)), 84)
+save("asphalt_normal", load("tex/asphalt_pit_lane_normal.jpg", (1024, 1024)))
+save("asphalt_rough", load("tex/asphalt_pit_lane_rough.jpg", (1024, 1024)))
+save("concrete_albedo", load("tex/concrete_floor_worn_001_diff.jpg", (1024, 1024)))
+save("concrete_normal", load("tex/concrete_floor_worn_001_normal.jpg", (1024, 1024)))
+rusty = load("tex/rusty_metal_02_diff.jpg", (1024, 1024))
+save("metal_albedo", np.repeat(((lum(rusty) - lum(rusty).mean()) * 0.45 + 0.72)[..., None], 3, 2))
+save("metal_normal", load("tex/rusty_metal_02_normal.jpg", (1024, 1024)))
+save("noise", np.stack([noise(1024, 1024, 4, s, 6) for s in (1, 2, 3)], axis=2))
+
+# scanned models: colour and normal map only, under fixed names
+for model, size in (("concrete_road_barrier", 1024), ("Barrel_01", 512), ("barrel_03", 512),
+                    ("wooden_crate_02", 512), ("old_tyre", 256)):
+    for kind, suffix in (("diff", "albedo"), ("nor_gl", "normal")):
+        found = sorted(glob.glob(os.path.join(SRC, "models", model, "textures", f"*{kind}*")))
+        save(f"{model}_{suffix}", load(os.path.relpath(found[0], SRC), (size, size)))
+
+# ---- six painted, rusty containers in one atlas
+W, H = 2048, 512
+rust = load("tex/rusty_metal_02_diff.jpg", (W, W))[:H]
+rust = np.clip((0.45 + 1.1 * lum(rust))[..., None] * np.array([0.36, 0.17, 0.08], np.float32), 0, 1)
+grain = lum(load("tex/rusty_metal_02_diff.jpg", (W, W))[:H])
 
 
-def detail(seed=7, contrast=0.55, speck=0.3):
-    """Near-white grain that is multiplied with vertex colours."""
-    s = 1024
-    n = noise(s, s, 8, seed, 6) - 0.5
-    f = noise(s, s, 256, seed + 1, 2) - 0.5
-    v = np.clip(0.86 + n * contrast + f * speck, 0, 1)
-    return np.repeat(v[..., None], 3, axis=2), normals(n * 14 + f * 1.5, 0.8)
-
-
-def facade(wall="#1b2130", lit=("#ffd58a", "#9fd8ff", "#ffe9c4"), density=0.38, seed=11):
-    """8 x 8 windows; returns (albedo, emission)."""
-    s, c = 256, 32
+def paint(colour, label, code, seed):
     rng = np.random.default_rng(seed)
-    alb = np.ones((s, s, 3)) * rgb(wall)
-    alb *= (0.85 + 0.3 * noise(s, s, 32, seed, 2))[..., None]
-    emi = np.zeros((s, s, 3))
-    for j in range(8):
-        for i in range(8):
-            y0, x0 = j * c + 8, i * c + 5
-            alb[y0:y0 + 17, x0:x0 + 22] = rgb("#0d1420")
-            if rng.random() < density:
-                col = rgb(lit[rng.integers(len(lit))]) * rng.uniform(0.45, 1.0)
-                emi[y0:y0 + 17, x0:x0 + 22] = col
-                emi[y0:y0 + 17, x0 + 10:x0 + 12] *= 0.3
-    height = np.zeros((s, s))
-    for j in range(8):
-        for i in range(8):
-            height[j * c + 8:j * c + 25, i * c + 5:i * c + 27] = -1
-    return np.clip(alb, 0, 1), emi, normals(height, 1.5)
+    img = np.ones((H, W, 3), np.float32) * np.array(colour, np.float32) / 255
+    img *= (0.92 + (grain - grain.mean()) * 0.5)[..., None]
+    img *= (0.84 + 0.32 * noise(H, W, 5, seed, 5))[..., None]
+    text = Image.new("L", (W, H), 0)
+    d = ImageDraw.Draw(text)
+    if label:
+        d.text((W // 2, H // 2 - 20), label, font=ImageFont.load_default(size=190), fill=235, anchor="mm",
+               stroke_width=3, stroke_fill=235)
+    d.text((W - 60, 60), code, font=ImageFont.load_default(size=44), fill=220, anchor="rm")
+    d.text((W - 60, 112), "MAX GROSS 30480 KG", font=ImageFont.load_default(size=40), fill=200, anchor="rm")
+    t = np.asarray(text, np.float32)[..., None] / 255
+    img = img * (1 - t * 0.8) + 0.8 * t * 0.8
+    yy = np.linspace(0, 1, H)[:, None]
+    edge = np.clip((yy - 0.86) * 7, 0, 1) + np.clip((0.07 - yy) * 14, 0, 1)
+    patches = np.clip((noise(H, W, 24, seed + 1, 5) - 0.72 + edge * 0.2) * 9, 0, 1)
+    streak = np.zeros((H, W), np.float32)
+    for _ in range(90):
+        x, y = rng.integers(0, W - 7), rng.integers(0, H - 40)
+        stop, width = min(H, y + int(rng.integers(40, 260))), int(rng.integers(2, 7))
+        streak[y:stop, x:x + width] += np.linspace(rng.uniform(0.3, 0.8), 0, stop - y)[:, None]
+    mix = np.clip(np.clip(streak, 0, 1) * 0.6 + patches, 0, 1)[..., None]
+    img = img * (1 - mix) + rust * 0.85 * mix
+    img *= (1 - 0.35 * np.clip((yy - 0.6) * 2.2, 0, 1) * (0.5 + noise(H, W, 40, seed + 2, 3)))[..., None]
+    return img
 
 
-def radial_glow(size=128):
-    y, x = (np.mgrid[0:size, 0:size] + 0.5) / size * 2 - 1
-    v = np.clip(1 - np.sqrt(x * x + y * y), 0, 1) ** 2
-    return np.repeat(v[..., None], 3, axis=2)
+rows = [paint(c, l, n, 40 + k) for k, (c, l, n) in enumerate((
+    ((150, 34, 30), "VOLTARA", "VTRU 204518 3"), ((24, 62, 118), "MAREA LINE", "MRLU 881204 0"),
+    ((26, 96, 82), "NEONBYTE", "NBTU 339051 7"), ((172, 104, 24), "", "PCCU 550912 4"),
+    ((168, 170, 166), "ORBIT", "ORBU 127734 1"), ((88, 36, 30), "", "KJCU 902266 8")))]
+atlas = Image.fromarray((np.clip(np.concatenate(rows), 0, 1) * 255).astype(np.uint8))
+atlas.resize((2048, 2048), Image.LANCZOS).save(os.path.join(OUT, "containers_albedo.jpg"), quality=86)
 
+# ---- chain link fence
+S = 512
+y, x = np.mgrid[0:S, 0:S].astype(np.float32)
+cell = S / 8
+wire = np.clip(3.6 - np.minimum(np.abs(((x + y) % cell) - cell / 2), np.abs(((x - y) % cell) - cell / 2)), 0, 1)
+rgba = np.zeros((S, S, 4), np.uint8)
+rgba[..., :3] = 140
+rgba[..., 3] = (wire * 255).astype(np.uint8)
+Image.fromarray(rgba).save(os.path.join(OUT, "chainlink.png"))
 
-_FONT = {
-    "A": "01110,10001,10001,11111,10001,10001,10001", "B": "11110,10001,11110,10001,10001,10001,11110",
-    "C": "01111,10000,10000,10000,10000,10000,01111", "D": "11110,10001,10001,10001,10001,10001,11110",
-    "E": "11111,10000,10000,11110,10000,10000,11111", "F": "11111,10000,10000,11110,10000,10000,10000",
-    "G": "01111,10000,10000,10011,10001,10001,01111", "H": "10001,10001,10001,11111,10001,10001,10001",
-    "I": "11111,00100,00100,00100,00100,00100,11111", "J": "00111,00010,00010,00010,00010,10010,01100",
-    "K": "10001,10010,10100,11000,10100,10010,10001", "L": "10000,10000,10000,10000,10000,10000,11111",
-    "M": "10001,11011,10101,10101,10001,10001,10001", "N": "10001,11001,10101,10011,10001,10001,10001",
-    "O": "01110,10001,10001,10001,10001,10001,01110", "P": "11110,10001,10001,11110,10000,10000,10000",
-    "Q": "01110,10001,10001,10001,10101,10010,01101", "R": "11110,10001,10001,11110,10100,10010,10001",
-    "S": "01111,10000,10000,01110,00001,00001,11110", "T": "11111,00100,00100,00100,00100,00100,00100",
-    "U": "10001,10001,10001,10001,10001,10001,01110", "V": "10001,10001,10001,10001,10001,01010,00100",
-    "W": "10001,10001,10001,10101,10101,11011,10001", "X": "10001,10001,01010,00100,01010,10001,10001",
-    "Y": "10001,10001,01010,00100,00100,00100,00100", "Z": "11111,00001,00010,00100,01000,10000,11111",
-    ">": "10000,01000,00100,00010,00100,01000,10000", " ": "00000,00000,00000,00000,00000,00000,00000",
-}
+# ---- lit windows
+rng = np.random.default_rng(7)
+alb, emi = Image.new("RGB", (1024, 1024), (30, 33, 40)), Image.new("RGB", (1024, 1024), (0, 0, 0))
+da, de = ImageDraw.Draw(alb), ImageDraw.Draw(emi)
+for row in range(16):
+    busy = rng.random() < 0.18
+    for col in range(16):
+        x0, y0 = col * 64 + 6, row * 64 + 12
+        da.rectangle((x0, y0, x0 + 52, y0 + 40), fill=(10, 14, 22))
+        if rng.random() < (0.85 if busy else 0.2):
+            tint = [(255, 196, 120), (255, 224, 170), (190, 220, 255), (235, 240, 255)][rng.integers(4)]
+            k = rng.uniform(0.25, 1.0)
+            de.rectangle((x0, y0, x0 + 52, y0 + 40), fill=tuple(int(c * k) for c in tint))
+            de.rectangle((x0, y0, x0 + 52, y0 + int(rng.integers(0, 18))), fill=tuple(int(c * k * 0.4) for c in tint))
+            for mx in (x0 + 17, x0 + 34):
+                de.line((mx, y0, mx, y0 + 40), fill=(20, 18, 16), width=3)
+alb.save(os.path.join(OUT, "facade_albedo.jpg"), quality=88)
+emi.save(os.path.join(OUT, "facade_emit.jpg"), quality=88)
 
-
-def text_mask(text, h, w):
-    bits = np.zeros((7, len(text) * 6 - 1))
-    for k, ch in enumerate(text):
-        bits[:, k * 6:k * 6 + 5] = [[int(c) for c in row] for row in _FONT[ch].split(",")]
-    scale = max(1, min((w - 16) // bits.shape[1], (h - 12) // 7))
-    big = np.kron(bits, np.ones((scale, scale)))
-    out = np.zeros((h, w))
-    y0, x0 = (h - big.shape[0]) // 2, (w - big.shape[1]) // 2
-    out[y0:y0 + big.shape[0], x0:x0 + big.shape[1]] = big
-    return out
-
-
-# Invented sponsors only.
-SIGNS = [("VOLTARA", "#0b1026", "#35e0ff"), ("KAIJU COLA", "#b3122b", "#ffffff"),
-         ("NEONBYTE", "#17062b", "#ff3fd0"), ("ORBIT OIL", "#f2b705", "#14161c"),
-         ("MAREA LINE", "#06423f", "#8dffd2"), ("PICCO TYRES", "#101010", "#ffd21f"),
-         ("START ZIEL", "#e9e9e9", "#111111"), (">>>>>", "#d81e1e", "#ffffff")]
-
-
-def signs():
-    """Atlas with one 512x64 row per sign."""
-    atlas = np.zeros((64 * len(SIGNS), 512, 3))
-    for k, (label, bg, fg) in enumerate(SIGNS):
-        tile = np.ones((64, 512, 3)) * rgb(bg)
-        m = text_mask(label, 64, 512)[..., None]
-        tile = tile * (1 - m) + rgb(fg) * m
-        tile[:3] = tile[-3:] = rgb(fg)
-        atlas[k * 64:(k + 1) * 64] = tile
-    return atlas
-
-
-def sky(top, horizon, ground, sun_dir=None, sun_col="#ffffff", halo="#000000",
-        stars=0, clouds=0.0, cloud_col="#ffffff", seed=21, sun_size=0.028):
-    """Equirectangular panorama matching Godot's PanoramaSkyMaterial."""
-    h, w = 512, 1024
-    v = (np.arange(h) + 0.5) / h
-    u = (np.arange(w) + 0.5) / w
-    theta = v * np.pi
-    phi = u * 2 * np.pi
-    dy = np.cos(theta)[:, None] * np.ones(w)
-    dx = np.sin(theta)[:, None] * np.sin(phi)[None, :]
-    dz = -np.sin(theta)[:, None] * np.cos(phi)[None, :]
-    el = np.clip(dy, 0, 1)[..., None] ** 0.55
-    img = rgb(horizon) * (1 - el) + rgb(top) * el
-    below = np.clip(-dy * 8, 0, 1)[..., None]
-    img = img * (1 - below) + rgb(ground) * below
-    if clouds:
-        n = noise(h, w, 6, seed, 5)
-        band = np.clip((n - 0.5) * 3.5, 0, 1) * np.clip(dy * 6, 0, 1) * np.clip(1 - dy * 1.8, 0, 1)
-        a = (band * clouds)[..., None]
-        img = img * (1 - a) + rgb(cloud_col) * a
-    if stars:
-        rng = np.random.default_rng(seed)
-        ys = rng.integers(0, int(h * 0.42), stars)
-        xs = rng.integers(0, w, stars)
-        img[ys, xs] += rng.uniform(0.25, 0.9, stars)[:, None]
-    if sun_dir is not None:
-        s = np.array(sun_dir, float)
-        s /= np.linalg.norm(s)
-        ang = np.arccos(np.clip(dx * s[0] + dy * s[1] + dz * s[2], -1, 1))
-        img = img + rgb(halo) * (np.exp(-ang / 0.28) * 0.75)[..., None]
-        disc = np.clip((sun_size - ang) / 0.004, 0, 1)[..., None]
-        img = img * (1 - disc) + rgb(sun_col) * disc
-    return np.clip(img, 0, 1)
+# ---- sign atlas: eight boards of 1024 x 128
+SIGNS = [("HARBOR NIGHT", (240, 244, 255), (8, 14, 30)), ("KAIJU COLA", (255, 235, 235), (170, 14, 36)),
+         ("NEONBYTE", (255, 70, 210), (12, 4, 22)), ("VOLTARA", (60, 220, 255), (4, 10, 24)),
+         ("ORBIT OIL", (20, 20, 24), (240, 180, 10)), ("MAREA LINE", (150, 255, 215), (4, 60, 56)),
+         ("PICCO TYRES", (255, 210, 30), (16, 16, 16)), ("", (255, 255, 255), (200, 24, 24))]
+atlas = Image.new("RGB", (1024, 1024))
+for k, (label, fg, bg) in enumerate(SIGNS):
+    im = Image.new("RGB", (1024, 128), bg)
+    d = ImageDraw.Draw(im)
+    d.rectangle((4, 4, 1019, 123), outline=fg, width=5)
+    if label:
+        mark = k % 4
+        if mark == 0:
+            for j in range(3):
+                d.polygon([(40 + j * 34, 34), (72 + j * 34, 64), (40 + j * 34, 94), (52 + j * 34, 64)], fill=fg)
+        elif mark == 1:
+            d.ellipse((50, 22, 134, 106), outline=fg, width=10)
+            d.polygon([(70, 84), (92, 40), (114, 84)], fill=fg)
+        elif mark == 2:
+            d.polygon([(96, 18), (142, 64), (96, 110), (50, 64)], outline=fg, width=10)
+        else:
+            d.polygon([(108, 14), (58, 72), (92, 72), (78, 114), (134, 52), (100, 52)], fill=fg)
+        d.text((580, 64), label, font=ImageFont.load_default(size=82), fill=fg, anchor="mm", stroke_width=2, stroke_fill=fg)
+    else:  # chevrons
+        for j in range(8):
+            x0 = 40 + j * 122
+            d.polygon([(x0, 16), (x0 + 60, 16), (x0 + 112, 64), (x0 + 60, 112), (x0, 112), (x0 + 52, 64)], fill=fg)
+    atlas.paste(im, (0, k * 128))
+atlas.save(os.path.join(OUT, "signs_albedo.jpg"), quality=90)
+shutil.copyfile(os.path.join(SRC, "sky.hdr"), os.path.join(os.path.dirname(OUT.rstrip("/")), "sky.hdr"))
+print("textures written")

@@ -1,16 +1,21 @@
-"""Rebuild the tracks: python build.py [track_id ...]   (needs `pip install bpy numpy`)."""
-import importlib
+"""Rebuilds the tracks: python build.py <work dir>
+
+Needs `pip install bpy numpy pillow` (Python 3.13) and network access to polyhaven.com.
+"""
 import os
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import environment  # noqa: E402
-
-TRACKS = {"harbor_night": "harbor", "alpine_pass": "alpine", "desert_loop": "desert"}
+HERE = os.path.dirname(os.path.abspath(__file__))
 
 if __name__ == "__main__":
-    for track_id in sys.argv[1:] or TRACKS:
-        print("building", track_id)
-        importlib.import_module(TRACKS[track_id]).build()
-        environment.write(track_id)
+    work = os.path.abspath(sys.argv[1])
+    subprocess.run([sys.executable, "-I", os.path.join(HERE, "fetch_ph.py"), work], check=True)
+    import harbor
+    import environment
+    tex = os.path.join(harbor.OUT, "tex")
+    subprocess.run([sys.executable, os.path.join(HERE, "textures.py"), work, tex], check=True)
+    harbor.Harbor(work).build()
+    environment.write(harbor.ID)

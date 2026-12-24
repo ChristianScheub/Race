@@ -2,7 +2,7 @@ extends TestCase
 ## Loads each track the way the game does and checks it with real physics queries.
 ## The geometric checks on the .glb live in tools/blender/tracks/validate.py.
 
-const IDS: Array[String] = ["harbor_night", "alpine_pass", "desert_loop"]
+const IDS: Array[String] = ["harbor_night"]
 
 
 func _data(id: String) -> Dictionary:
@@ -104,3 +104,13 @@ func test_environment_scenes_load() -> void:
 		var world := scene.get_node("WorldEnvironment") as WorldEnvironment
 		assert_true(world.environment.sky != null, id + " sky")
 		assert_true(scene.get_node("Sun") is DirectionalLight3D, id + " sun")
+
+
+func test_quality_steps_switch_the_lamps() -> void:
+	for id: String in IDS:
+		var scene := (load("res://assets/tracks/%s/%s_env.tscn" % [id, id]) as PackedScene).instantiate()
+		add_node(scene)
+		var lamps := scene.get_node("Lamps") as Node3D
+		assert_true(lamps.visible, id + " high")
+		scene.set("quality", "low")
+		assert_false(lamps.visible, id + " low")

@@ -13,12 +13,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from glb import Glb  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
-TRACKS = {"harbor_night": "circuit", "alpine_pass": "sprint", "desert_loop": "circuit"}
+TRACKS = {"harbor_night": "circuit"}
 VERGE = 2.8
 MIN_RADIUS = 22.0
 MAX_GRADE = 0.12
-MAX_TRIANGLES = 400_000
-MAX_BYTES = 25 * 1024 * 1024
+MAX_TRIANGLES = 1_000_000
+MAX_BYTES = 60 * 1024 * 1024
 
 
 def vertical_hits(tris, x, z):
@@ -203,7 +203,7 @@ def check(track_id):
     for name, mesh, m in nodes:
         tris = triangles(mesh)
         total += len(tris)
-        if name in ("Road-col", "Barrier-colonly"):
+        if name in ("Road-col", "Barrier-colonly") or name.startswith("Roadvis"):
             continue
         centre = (tris.reshape(-1, 3).min(0) + tris.reshape(-1, 3).max(0)) / 2
         size = np.linalg.norm(tris.reshape(-1, 3) - centre, axis=1).max() * np.abs(m[:3, :3]).sum(0).max()

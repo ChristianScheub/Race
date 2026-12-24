@@ -3,7 +3,7 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dusdw0ko625dq"
+uid="uid://bfb25e8f4bnkd"
 path="res://.godot/imported/harbor_night.glb-89894a72f3333a75bacd06cbdf1c6356.scn"
 
 [deps]
@@ -41,5 +41,5 @@ materials/extract_format=0
 materials/extract_path=""
 _subresources={}
 gltf/naming_version=2
-gltf/embedded_image_handling=2
+gltf/embedded_image_handling=0
 gltf/texture_map_mode=0
