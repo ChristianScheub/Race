@@ -16,11 +16,20 @@ const SETTINGS_PATH: String = "user://graphics.cfg"
 const OVERRIDE_PATH: String = "user://override.cfg"
 const PRESENT_ERROR: String = "Couldn't present to Vulkan queue"
 const CHECK_AFTER_FRAMES: int = 90
+## Emergency brake only: above this average frame time the 3D resolution drops
+## in steps, and it climbs back when there is headroom again.
+const SLOW_FRAME_MS: float = 35.0
+const FAST_FRAME_MS: float = 30.0
+const MIN_SCALE: float = 0.8
+const SCALE_STEP: float = 0.05
+const SCALE_WINDOW_S: float = 3.0
 
 var quality: Quality = Quality.HIGH
 var renderer_choice: String = "auto"
 var motion_blur: bool = true
 var particles: bool = true
+## Frames per second in the top left corner, for testing on real phones.
+var show_fps: bool = false
 ## True when a renderer change waits for the next start of the app.
 var restart_required: bool = false
 
@@ -39,6 +48,9 @@ var _present_errors := PresentErrors.new()
 var _config := ConfigFile.new()
 var _frames: int = 0
 var _on_device: bool = false
+var _window_time: float = 0.0
+var _window_frames: int = 0
+var _fps_label: Label
 ## Set only in the APK for the emulator test (export preset "Android Emulator"):
 ## the software GPU needs the cheapest picture to get past a few frames a second.
 var _ci_low: bool = OS.has_feature("ci_lowgfx")
@@ -51,6 +63,7 @@ func _ready() -> void:
 	renderer_choice = _config.get_value("graphics", "renderer", "auto")
 	motion_blur = _config.get_value("graphics", "motion_blur", quality >= Quality.HIGH)
 	particles = _config.get_value("graphics", "particles", true)
+	set_show_fps(_config.get_value("graphics", "show_fps", false), false)
 	if _ci_low:
 		print("RACE_CI_LOWGFX")
 		quality = Quality.LOW
@@ -58,7 +71,6 @@ func _ready() -> void:
 		particles = false
 	apply_viewport(get_viewport())
 	if not _on_device:
-		set_process(false)
 		return
 	OS.add_logger(_present_errors)
 	if _config.get_value("renderer", "trial", "") != "":
@@ -70,8 +82,22 @@ func _ready() -> void:
 			_config.save(SETTINGS_PATH)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _fps_label != null and _fps_label.visible:
+		_fps_label.text = "%d fps · %d %%" % [Engine.get_frames_per_second(),
+				roundi(get_viewport().scaling_3d_scale * 100.0)]
+	if not _on_device:
+		return
 	_frames += 1
+	_window_time += delta
+	_window_frames += 1
+	if _window_time >= SCALE_WINDOW_S:
+		if quality >= Quality.MEDIUM and not _ci_low:
+			var viewport: Viewport = get_viewport()
+			viewport.scaling_3d_scale = next_scale(viewport.scaling_3d_scale,
+					_window_time * 1000.0 / _window_frames)
+		_window_time = 0.0
+		_window_frames = 0
 	if _present_errors.count >= 3 and _current_method() != "gl_compatibility":
 		# Frames are rendered but never reach the screen: switch to OpenGL.
 		_config.set_value("renderer", "vulkan_broken", true)
@@ -111,6 +137,33 @@ func set_particles(value: bool) -> void:
 	quality_changed.emit()
 
 
+func set_show_fps(value: bool, store: bool = true) -> void:
+	show_fps = value
+	if value and _fps_label == null:
+		var layer := CanvasLayer.new()
+		layer.layer = 100
+		add_child(layer)
+		_fps_label = Label.new()
+		_fps_label.position = Vector2(12.0, 4.0)
+		_fps_label.add_theme_font_size_override("font_size", 24)
+		_fps_label.add_theme_constant_override("outline_size", 6)
+		_fps_label.add_theme_color_override("font_outline_color", Color.BLACK)
+		layer.add_child(_fps_label)
+	if _fps_label != null:
+		_fps_label.visible = value
+	if store:
+		_save()
+
+
+## The 3D resolution after a measuring window with this average frame time.
+static func next_scale(current: float, frame_ms: float) -> float:
+	if frame_ms > SLOW_FRAME_MS:
+		return maxf(current - SCALE_STEP, MIN_SCALE)
+	if frame_ms < FAST_FRAME_MS:
+		return minf(current + SCALE_STEP, 1.0)
+	return current
+
+
 ## "auto" picks Forward+ on strong devices and the mobile renderer elsewhere.
 ## Takes effect at the next start (restart_required).
 func set_renderer_choice(value: String) -> void:
@@ -134,6 +187,33 @@ func apply(root: Node) -> void:
 			apply_environment(node as WorldEnvironment)
 		elif node is DirectionalLight3D:
 			apply_sun(node as DirectionalLight3D)
+		elif node is MeshInstance3D:
+			apply_filtering(node as MeshInstance3D)
+		elif node is MultiMeshInstance3D and (node as MultiMeshInstance3D).multimesh != null:
+			_sharpen_mesh((node as MultiMeshInstance3D).multimesh.mesh)
+
+
+## Anisotropic filtering, so that road and walls stay sharp at flat angles.
+## (Custom shaders have to ask for it themselves.)
+func apply_filtering(instance: MeshInstance3D) -> void:
+	_sharpen_mesh(instance.mesh)
+	_sharpen(instance.material_override)
+	if instance.mesh != null:
+		for surface in instance.mesh.get_surface_count():
+			_sharpen(instance.get_surface_override_material(surface))
+
+
+func _sharpen_mesh(mesh: Mesh) -> void:
+	if mesh == null:
+		return
+	for surface in mesh.get_surface_count():
+		_sharpen(mesh.surface_get_material(surface))
+
+
+func _sharpen(material: Material) -> void:
+	var standard := material as BaseMaterial3D
+	if standard != null:
+		standard.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 
 
 func apply_environment(world: WorldEnvironment) -> void:
@@ -167,14 +247,21 @@ func apply_sun(sun: DirectionalLight3D) -> void:
 
 
 func apply_viewport(viewport: Viewport) -> void:
-	viewport.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X,
+	# Native resolution from "medium" on; 4x MSAA is cheap on tile based phone
+	# GPUs. "low" uses FXAA instead.
+	viewport.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_4X, Viewport.MSAA_4X,
 			Viewport.MSAA_4X][quality]
-	viewport.scaling_3d_scale = [0.67, 0.77, 1.0, 1.0][quality] if _on_device else 1.0
+	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if quality == Quality.LOW \
+			else Viewport.SCREEN_SPACE_AA_DISABLED
+	viewport.anisotropic_filtering_level = Viewport.ANISOTROPY_16X if quality >= Quality.MEDIUM \
+			else Viewport.ANISOTROPY_4X
+	viewport.scaling_3d_scale = [0.75, 1.0, 1.0, 1.0][quality] if _on_device else 1.0
 	# Coarser distant meshes and smaller shadow maps on the low levels.
-	viewport.mesh_lod_threshold = [4.0, 2.0, 1.0, 0.5][quality]
+	viewport.mesh_lod_threshold = [2.0, 1.0, 1.0, 0.5][quality]
 	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096, 4096][quality], true)
 	if _ci_low:
 		viewport.scaling_3d_scale = 0.3
+		viewport.msaa_3d = Viewport.MSAA_DISABLED
 
 
 ## Whether a GPU is fast enough for Forward+ on a phone. Cautious on purpose.
@@ -262,4 +349,5 @@ func _save() -> void:
 	_config.set_value("graphics", "renderer", renderer_choice)
 	_config.set_value("graphics", "motion_blur", motion_blur)
 	_config.set_value("graphics", "particles", particles)
+	_config.set_value("graphics", "show_fps", show_fps)
 	_config.save(SETTINGS_PATH)

@@ -48,10 +48,11 @@ func _ready() -> void:
 	_update_probe()
 
 
-## Surroundings in the paint of the followed car (high quality only). The probe
-## is re-rendered over a few frames each time it is moved.
+## Surroundings in the paint of the followed car (from "medium" on). The probe
+## is re-rendered over a few frames each time it is moved; on "medium" it moves
+## half as often.
 func _update_probe() -> void:
-	if Graphics.quality >= Graphics.Quality.HIGH and _probe == null:
+	if Graphics.quality >= Graphics.Quality.MEDIUM and _probe == null:
 		_probe = ReflectionProbe.new()
 		_probe.top_level = true
 		_probe.size = Vector3(60.0, 24.0, 60.0)
@@ -63,7 +64,7 @@ func _update_probe() -> void:
 		_probe.enable_shadows = false
 		_probe.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(_probe)
-	elif Graphics.quality < Graphics.Quality.HIGH and _probe != null:
+	elif Graphics.quality < Graphics.Quality.MEDIUM and _probe != null:
 		_probe.queue_free()
 		_probe = null
 
@@ -124,7 +125,7 @@ func _process(delta: float) -> void:
 		at += Vector3(sin(_time * 47.0), sin(_time * 61.0 + 1.7), 0.0) * shake
 	if _probe != null:
 		var spot: Vector3 = car.origin + Vector3.UP * 1.4
-		if _snap or _probe.global_position.distance_to(spot) > 5.0:
+		if _snap or _probe.global_position.distance_to(spot) > (5.0 if Graphics.quality >= Graphics.Quality.HIGH else 11.0):
 			_probe.global_position = spot
 	_impact = move_toward(_impact, 0.0, delta * 2.5)
 	look_at_from_position(at, look, Vector3.UP)
