@@ -4,9 +4,16 @@ extends RefCounted
 ## the cars package with the chosen paint, or a smooth stand-in body.
 
 
+## Project setting race/glb_car_models. Off while Godot 4.7 can deadlock on the
+## first start when it compiles the shaders of the car models (godot#123060).
+static func uses_model(car: Dictionary) -> bool:
+	return bool(ProjectSettings.get_setting("race/glb_car_models", true)) \
+			and ResourceLoader.exists(str(car.get("model", "")))
+
+
 static func build(car: Dictionary, color: Color) -> Node3D:
-	var path: String = str(car.get("model", ""))
-	if ResourceLoader.exists(path):
+	if uses_model(car):
+		var path: String = str(car.get("model", ""))
 		var model: Node3D = Models.load_scene(path).instantiate()
 		paint(model, color)
 		return model
@@ -58,7 +65,10 @@ static func _stand_in(car: Dictionary, color: Color) -> Node3D:
 	var roof: Array = [[-0.75, 0.82, 0.86, 0.74], [-0.15, 0.85, 1.24, 0.64],
 		[0.55, 0.85, 1.28, 0.62], [1.35, 0.88, 0.98, 0.70]]
 	var body_mesh := MeshInstance3D.new()
-	body_mesh.mesh = _loft(body, _material(color, 0.55, 0.28, true))
+	var lacquer: StandardMaterial3D = _material(color, 0.55, 0.28, true)
+	# The name lets paint(), the garage looks and the paint shader find it.
+	lacquer.resource_name = "paint"
+	body_mesh.mesh = _loft(body, lacquer)
 	body_mesh.name = "Body"
 	root.add_child(body_mesh)
 	var cabin := MeshInstance3D.new()
