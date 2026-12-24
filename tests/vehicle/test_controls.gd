@@ -1,0 +1,105 @@
+extends DriveTest
+
+
+func test_scenes_keep_the_contract() -> void:
+	var player_input: PlayerInput = add_node((load("res://scenes/vehicle/player_input.tscn") as PackedScene).instantiate())
+	for property: String in ["vehicle", "scheme", "auto_throttle", "steering_assist"]:
+		assert_true(property in player_input, property)
+	assert_true(player_input.has_method("set_track"))
+	var camera: ChaseCamera = add_node((load("res://scenes/vehicle/chase_camera.tscn") as PackedScene).instantiate())
+	assert_true("target" in camera)
+
+
+func test_touch_layout_is_large_and_separate() -> void:
+	var touch := TouchControls.new()
+	add_node(touch)
+	await wait_frames(2)
+	var rects: Dictionary = touch.button_rects()
+	for id: String in ["left", "right", "throttle", "brake", "nitro", "drift"]:
+		assert_true(rects.has(id), id + " missing")
+		if not rects.has(id):
+			continue
+		var rect: Rect2 = rects[id]
+		assert_true(rect.size.x >= 96.0, "%s too small: %s" % [id, rect.size])
+		assert_eq(touch.button_at(rect.get_center()), id)
+		for other: String in rects:
+			if other != id:
+				var gap: float = rect.get_center().distance_to((rects[other] as Rect2).get_center()) \
+						- rect.size.x * 0.5 - (rects[other] as Rect2).size.x * 0.5
+				assert_true(gap >= 15.9, "%s and %s only %f apart" % [id, other, gap])
+
+
+func test_touch_supports_two_fingers_and_sliding() -> void:
+	var touch := TouchControls.new()
+	add_node(touch)
+	await wait_frames(2)
+	var rects: Dictionary = touch.button_rects()
+	for pair: Array in [[0, "left"], [1, "throttle"]]:
+		var event := InputEventScreenTouch.new()
+		event.index = pair[0]
+		event.pressed = true
+		event.position = (rects[pair[1]] as Rect2).get_center()
+		touch._input(event)
+	assert_true(touch.is_down("left") and touch.is_down("throttle"))
+	var drag := InputEventScreenDrag.new()
+	drag.index = 0
+	drag.position = (rects["right"] as Rect2).get_center()
+	touch._input(drag)
+	assert_true(touch.is_down("right") and not touch.is_down("left"))
+	var release := InputEventScreenTouch.new()
+	release.index = 0
+	release.pressed = false
+	touch._input(release)
+	assert_false(touch.is_down("right"))
+	assert_true(touch.is_down("throttle"))
+
+
+func test_steering_assist_pulls_towards_the_track() -> void:
+	flat_ground()
+	var car: Vehicle = await spawn(SLOW_CAR)
+	var player_input := PlayerInput.new()
+	player_input.vehicle = car
+	player_input.steering_assist = 1.0
+	add_node(player_input)
+	# A straight line three metres to the right of the car.
+	var line := PackedVector3Array()
+	for i in 80:
+		line.append(Vector3(3.0, 0.0, 50.0 - i * 5.0))
+	player_input.set_track(line)
+	await launch(car, 70.0)
+	assert_true(player_input.assisted_steer(0.0) > 0.05, "steers %f" % player_input.assisted_steer(0.0))
+	player_input.steering_assist = 0.0
+	assert_eq(player_input.assisted_steer(0.0), 0.0)
+
+
+func test_auto_throttle_and_assist_drive_the_test_track() -> void:
+	var track := TestTrack.new()
+	add_node(track)
+	var car: Vehicle = VEHICLE.instantiate()
+	car.setup(SLOW_CAR, Color.RED)
+	add_node(car)
+	car.reset_to(track.start_transform())
+	await drive(car, 1.0, 0.0, 0.0, 0.0)
+	# A simple pilot on the steering assist maths: full assist, throttle by speed.
+	var player_input := PlayerInput.new()
+	player_input.vehicle = car
+	player_input.steering_assist = 1.0
+	add_node(player_input)
+	player_input.set_track(track.centerline)
+	player_input.set_physics_process(false)
+	var worst: float = 0.0
+	var travelled: float = 0.0
+	var last: Vector3 = car.global_position
+	for i in int(30.0 / DT):
+		var throttle: float = 1.0 if car.speed_kmh < 75.0 else 0.0
+		await drive(car, DT, throttle, 0.0, player_input.assisted_steer(0.0))
+		travelled += last.distance_to(car.global_position)
+		last = car.global_position
+		if i % 30 == 0:
+			var nearest: float = INF
+			for point: Vector3 in track.centerline:
+				nearest = minf(nearest, Vector2(point.x - last.x, point.z - last.z).length())
+			worst = maxf(worst, nearest)
+	print("      %.0f m on the test loop, at most %.1f m off the middle" % [travelled, worst])
+	assert_true(travelled > 450.0, "only %f m" % travelled)
+	assert_true(worst < TestTrack.ROAD_WIDTH * 0.5, "left the road by %f" % worst)

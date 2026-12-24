@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Installs the x86_64 APK in a headless emulator, starts it, waits for the
-# start scene and takes a screenshot (GitHub Linux runner with KVM). The
-# emulator cannot present Vulkan frames, so this APK uses the OpenGL renderer
-# (feature tag "emulator"); the released APK uses Vulkan.
+# start scene and takes a screenshot (GitHub Linux runner with KVM). It runs
+# the same Vulkan renderer as the released APK.
 #   tools/ci/emulator_smoke.sh <apk> <output dir>
 set -euo pipefail
 apk="${1:?apk}" out="${2:?output dir}"
@@ -77,6 +76,32 @@ done
 [ -n "$started" ] || { echo "::error::start scene did not report RACE_BOOT_OK"; exit 1; }
 sleep 15
 adb exec-out screencap -p >"$out/emulator.png"
+
+# Drive a race through the menus: "Rennen", then "Start". The car accelerates
+# by itself (auto throttle is the default); holding the left arrow proves that
+# touches arrive. Positions are for the 2400x1080 screen of the device profile.
+step "quick race"
+adb shell input tap 2088 936
+sleep 20
+adb exec-out screencap -p >"$out/quick_race.png"
+adb shell input tap 2090 945
+# Loading and the countdown take long in the software-rendered emulator.
+step "waiting for the car to move"
+seen() { adb logcat -d -s godot | grep -q "$1"; }
+for _ in 1 2 3 4; do
+	ADB_TIMEOUT=60 adb shell input swipe 296 912 296 912 30000 || true
+	if seen "RACE_DRIVE_OK" && seen "RACE_TOUCH_OK"; then break; fi
+done
+adb exec-out screencap -p >"$out/race.png"
+adb logcat -d -s godot | grep -E "RACE_(DRIVE|TOUCH)" || true
+for marker in RACE_DRIVE_OK RACE_TOUCH_OK; do
+	seen "$marker" || {
+		adb logcat -d -s godot | tail -40
+		echo "::error::$marker missing: the race did not run or ignores touches"
+		exit 1
+	}
+done
+adb shell pidof "$package" >/dev/null || { echo "::error::app died in the race"; exit 1; }
 adb logcat -d -s godot | tee "$out/godot.log"
 # A plain black 2400x1080 PNG is about 13 kB; the start scene is far larger.
 size="$(stat -c %s "$out/emulator.png")"
