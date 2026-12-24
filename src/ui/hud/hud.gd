@@ -275,8 +275,8 @@ class View extends Control:
 			low = _outline[i]
 			if racer != player:
 				# Squares, the own car is an arrow head.
-				draw_rect(Rect2(low - Vector2(7.0, 7.0), Vector2(14.0, 14.0)), Color(0.0, 0.0, 0.0, 0.85))
-				draw_rect(Rect2(low - Vector2(5.0, 5.0), Vector2(10.0, 10.0)), Color("#35d3ff"))
+				draw_rect(Rect2(low - Vector2(9.0, 9.0), Vector2(18.0, 18.0)), Color(0.0, 0.0, 0.0, 0.85))
+				draw_rect(Rect2(low - Vector2(7.0, 7.0), Vector2(14.0, 14.0)), Color("#35d3ff"))
 		# The own car is an arrow head, not just another colour.
 		var here: Vector2 = _outline[clampi(player.index, 0, _outline.size() - 1)]
 		var next: Vector2 = _outline[rules.path.wrap_index(player.index + 3)]

@@ -5,11 +5,14 @@ extends Node3D
 ## Photo of an empty workshop hall (Poly Haven, CC0): background and what the
 ## paint reflects.
 const HALL: String = "res://src/ui/studio/warehouse.jpg"
+## Render layer of floor and contact shadow: the reflection camera skips it.
+const FLOOR_LAYER: int = 2
 const FLOOR_SHADER: String = "res://src/ui/studio/floor.gdshader"
 const SHADOW_SHADER: String = "res://src/ui/studio/contact_shadow.gdshader"
 const TURN_SPEED: float = 0.12
 ## Which part of the hall is behind the car.
-const HALL_TURN: float = 1.9
+const HALL_TURN: float = 5.4
+var hall_turn: float = HALL_TURN
 
 var yaw: float = 0.62
 var spinning: bool = true
@@ -46,17 +49,16 @@ func _ready() -> void:
 
 
 func _build_environment() -> void:
-	var panorama := PanoramaSkyMaterial.new()
-	panorama.panorama = load(HALL)
+	var panorama := ShaderMaterial.new()
+	panorama.shader = load("res://src/ui/studio/hall_sky.gdshader")
+	panorama.set_shader_parameter("panorama", load(HALL))
 	var sky := Sky.new()
 	sky.sky_material = panorama
 	sky.radiance_size = Sky.RADIANCE_SIZE_512
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = sky
-	environment.sky_rotation = Vector3(0.0, HALL_TURN, 0.0)
-	# The hall at night: the photo is dimmed, its lamps stay the bright spots.
-	environment.background_energy_multiplier = 0.42
+	environment.sky_rotation = Vector3(0.0, hall_turn, 0.0)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	environment.ambient_light_energy = 1.0
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
