@@ -19,6 +19,8 @@ Offen aus den Spielbildern, nach Wirkung: (1) bei 229 km/h kein Tempogefühl, da
 
 ## 0. Die Straße (Auftraggeber: „Welten“ bei Auflösung und Schärfe)
 
+**Stand PR #48: Schärfe am Alpenpass freigegeben** (100-%-Ausschnitt aus dem Spiel). Offen: neutraleres Grau; Flimmern in Fahrt und Stufe „Mittel“ ungeprüft. Punkt 3 traf den Alpenpass nicht (keine Lightmap). Die Tabelle zeigt den Ausgangsbefund.
+
 Befunde aus `assets/tracks/_import/shaders/road.gdshader` und den Import-Dateien auf `main`. Die Wirkung der Änderungen ist noch nicht erprobt.
 
 | Rang | Befund | Änderung | Paket |
