@@ -1,0 +1,17 @@
+class_name CreditsData
+extends RefCounted
+## What the credits screen shows. Mirrors docs/ASSET_QUELLEN.md (docs/ is not
+## exported into the app); tests/ui checks that no CC BY entry is missing.
+
+const ENTRIES: Array = [
+	{"title": "Car Concept (Auto „Axon One“)",
+		"text": "„Car Concept“ von Eric Chadwick (Darmstadt Graphics Group GmbH), CC BY 4.0, verändert.\ngithub.com/KhronosGroup/glTF-Sample-Assets · creativecommons.org/licenses/by/4.0"},
+	{"title": "Studio-HDRI „Studio Small 09“",
+		"text": "Sergej Majboroda, Poly Haven, CC0"},
+	{"title": "Betonboden „Concrete Floor 02“",
+		"text": "Rob Tuytel, Poly Haven, CC0"},
+	{"title": "Schriften Barlow und Barlow Condensed",
+		"text": "© 2017 The Barlow Project Authors, SIL Open Font License 1.1"},
+	{"title": "Godot Engine",
+		"text": "© 2014 Godot Engine contributors, © 2007 Juan Linietsky, Ariel Manzur. MIT-Lizenz.\nEnthält FreeType, Jolt Physics, mbedTLS, ENet und weitere freie Bibliotheken."},
+]

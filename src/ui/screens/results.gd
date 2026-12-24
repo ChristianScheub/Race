@@ -1,0 +1,113 @@
+extends Screen
+## Standings, medal and the money counting up. A tap skips the counting.
+
+const COUNT_S: float = 1.4
+
+var _money: Label
+var _earned: int = 0
+var _shown: float = 0.0
+
+
+func _init() -> void:
+	has_back = false
+	car_framing = 2.0
+
+
+func _build() -> void:
+	var result: Dictionary = params["result"]
+	var reward: Dictionary = params["reward"]
+	var mode: String = result["mode"]
+	_earned = reward["money"]
+
+	var layout: HBoxContainer = Ui.row(32)
+	layout.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	body.add_child(layout)
+
+	var left: VBoxContainer = Ui.column(8)
+	left.custom_minimum_size.x = 440
+	left.add_child(Ui.label(headline(result, reward["medal"]), "Title"))
+	var medal: Medal = Medal.make(reward["medal"], 144.0)
+	medal.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	left.add_child(medal)
+	if mode == "drift":
+		left.add_child(Ui.label("%d Punkte" % result["score"], "Number"))
+	elif result["finished"]:
+		left.add_child(Ui.label(Hud.format_time(result["time"]), "Number"))
+	if reward["record"]:
+		left.add_child(Ui.label("★ NEUE BESTLEISTUNG", "Accent"))
+	left.add_child(Ui.spacer())
+	left.add_child(Ui.label("Belohnung", "Muted"))
+	_money = Ui.label("+ 0 Cr", "Title")
+	_money.add_theme_color_override("font_color", UiTheme.GOLD)
+	left.add_child(_money)
+	layout.add_child(left)
+
+	var right: VBoxContainer = Ui.column(16)
+	right.size_flags_horizontal = SIZE_EXPAND_FILL
+	layout.add_child(right)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	right.add_child(scroll)
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = SIZE_EXPAND_FILL
+	scroll.add_child(panel)
+	var table: VBoxContainer = Ui.column(8)
+	panel.add_child(table)
+	if result["racers"].size() > 1:
+		for i in result["racers"].size():
+			var racer: Dictionary = result["racers"][i]
+			var row: HBoxContainer = Ui.row(16)
+			var tint: String = "Accent" if racer["is_player"] else "Heading"
+			var place_label: Label = Ui.label("%d." % (i + 1), tint)
+			place_label.custom_minimum_size.x = 56
+			row.add_child(place_label)
+			var who: Label = Ui.label("%s%s" % ["▶ " if racer["is_player"] else "", racer["name"]], tint)
+			who.size_flags_horizontal = SIZE_EXPAND_FILL
+			row.add_child(who)
+			row.add_child(Ui.label(str(Catalog.car(racer["car_id"])["name"]), "Muted"))
+			var time: Label = Ui.label("raus" if racer["eliminated"] else
+					("—" if mode == "elimination" else Hud.format_time(racer["time"])), tint, HORIZONTAL_ALIGNMENT_RIGHT)
+			time.custom_minimum_size.x = 160
+			row.add_child(time)
+			table.add_child(row)
+	else:
+		var targets: Array = result.get("targets", [])
+		if mode == "drift":
+			targets = RaceSetup.drift_targets(result["laps"])
+		if params.has("event_targets") and not (params["event_targets"] as Array).is_empty():
+			targets = params["event_targets"]
+		table.add_child(Ui.label("MEDAILLENZIELE", "Accent"))
+		for i in targets.size():
+			var row: HBoxContainer = Ui.row(24)
+			row.add_child(Medal.make(3 - i, 56.0))
+			row.add_child(Ui.label("%d Punkte" % targets[i] if mode == "drift" else Hud.format_time(targets[i]), "Heading"))
+			table.add_child(row)
+
+	var buttons: HBoxContainer = Ui.row(24)
+	buttons.alignment = BoxContainer.ALIGNMENT_END
+	var again: Button = Ui.button("NOCHMAL", func() -> void: app.call("restart_race"), "", Vector2(260, 120))
+	again.name = "again"
+	buttons.add_child(again)
+	var next: Button = Ui.button("WEITER  ›", func() -> void: app.call("leave_results"), "Primary", Vector2(360, 120))
+	next.name = "continue"
+	buttons.add_child(next)
+	right.add_child(buttons)
+
+
+static func headline(result: Dictionary, medal: int) -> String:
+	if result["mode"] in ["drift", "time_trial"]:
+		return ["GESCHAFFT", "BRONZE", "SILBER", "GOLD"][medal]
+	if not result["finished"]:
+		return "AUSGESCHIEDEN" if result["mode"] == "elimination" else "NICHT IM ZIEL"
+	return "SIEG!" if result["place"] == 1 else "PLATZ %d" % result["place"]
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		_shown = _earned
+
+
+func _process(delta: float) -> void:
+	_shown = minf(_earned, _shown + delta * maxf(_earned, 1) / COUNT_S)
+	_money.text = "+ " + Ui.money(int(_shown))
