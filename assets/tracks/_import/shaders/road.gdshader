@@ -4,12 +4,16 @@ shader_type spatial;
 uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rough_map : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D occlusion_map : hint_default_white, filter_linear, repeat_disable;
+uniform vec4 occlusion_rect = vec4(0.0);
 uniform sampler2D noise_map : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D lightmap : hint_default_black, filter_linear, repeat_disable;
 uniform vec2 map_origin;
 uniform vec2 map_size;
 uniform float wetness = 1.0;
 uniform float road_half = 7.0;
+// distances along the track between which cars brake hard
+uniform vec2 braking = vec2(-1.0);
 uniform vec3 centre_paint : source_color = vec3(0.73, 0.74, 0.71);
 varying vec3 world;
 
@@ -78,7 +82,7 @@ void fragment() {
 	float along = UV.y * 3.0;
 	vec2 p = world.xz;
 	vec3 base = texture(albedo_map, p / 3.6).rgb;
-	base = mix(base, texture(albedo_map, p.yx / 17.0).rgb, 0.4);
+	base = mix(base, texture(albedo_map, p.yx / 17.0).rgb, mix(0.22, 0.4, wetness));
 	vec3 big = texture(noise_map, p / 47.0).rgb;
 	vec3 mid = texture(noise_map, p / 13.0).rgb;
 	float puddle = smoothstep(0.49, 0.525, big.r * 0.65 + mid.g * 0.35) * wetness;
@@ -91,11 +95,25 @@ void fragment() {
 	paint *= smoothstep(0.36, 0.56, texture(noise_map, p / 1.9).b + 0.06) * (1.0 - 0.5 * clamp(rubber, 0.0, 1.0));
 	vec3 colour = base * 0.8 * (1.0 - 0.4 * clamp(rubber, 0.0, 1.0)) * mix(0.88, 1.1, mid.b);
 	colour = mix(colour, mix(vec3(0.5, 0.51, 0.48), centre_paint * 0.7, step(0.01, centre)), paint * 0.8);
+	if (braking.y > 0.0 && along > braking.x - 8.0 && along < braking.y + 30.0) {
+		// pairs of tyre tracks that darken towards the turn-in point and drift with it
+		float build = smoothstep(braking.x - 8.0, braking.y, along) * (1.0 - smoothstep(braking.y + 8.0, braking.y + 30.0, along));
+		float marks = 0.0;
+		for (float k = 0.0; k < 4.0; k += 1.0) {
+			float lane = -3.6 + k * 2.1 + 0.5 * sin(along / 19.0 + k * 2.4) + 0.012 * (k - 1.5) * (along - braking.x);
+			float grain_of = smoothstep(0.3, 0.6, texture(noise_map, vec2(k * 0.21, along / 63.0)).r);
+			marks += (line_at(across, lane - 0.8, 0.13) + line_at(across, lane + 0.8, 0.13)) * grain_of;
+		}
+		colour *= 1.0 - 0.55 * clamp(marks, 0.0, 1.0) * build * (0.6 + 0.8 * mid.r);
+	}
 	colour *= mix(1.0, 0.45, puddle);
 	colour *= mix(vec3(2.3, 2.25, 2.2), vec3(1.0), wetness);  // dry asphalt is far lighter than wet
 	// dry mountain roads end in a gravel shoulder
 	float gravel = smoothstep(0.0, 0.25, abs(across) - road_half - 0.45 + (mid.r - 0.5) * 0.5) * (1.0 - wetness);
-	colour = mix(colour, texture(albedo_map, p / 1.3).rgb * vec3(4.2, 3.5, 2.6) * mix(0.8, 1.2, mid.g), gravel);
+	// loose stones: the same photo, much finer and with the contrast of single pebbles
+	float pebble = dot(texture(albedo_map, p.yx / 0.45).rgb, vec3(0.33)) * 7.0;
+	vec3 stones = texture(albedo_map, p / 1.3).rgb * vec3(3.6, 3.2, 2.7) * mix(0.75, 1.2, mid.g) * clamp(pebble * pebble, 0.35, 1.9);
+	colour = mix(colour, stones, gravel);
 	ALBEDO = colour;
 	ROUGHNESS = mix(clamp(texture(rough_map, p / 3.6).r * mix(0.35, 0.65, mid.r), 0.12, 0.55), 0.03, puddle);
 	ROUGHNESS = mix(0.85, ROUGHNESS, wetness);
@@ -119,4 +137,12 @@ void fragment() {
 	EMISSION = colour * light + light * grazing * mix(0.05, 0.18, puddle) + (mirrored(across, along, local, puddle, ripple) + wall_mirror(across, local, right, ahead, world.xz, puddle)) * wet
 			// the open night sky lies cool and flat on the film between the streaks
 			+ vec3(0.008, 0.012, 0.023) * grazing * wetness * (0.5 + mid.r) * (1.0 + 1.5 * puddle);
+	// baked contact shade of rails, stands and houses
+	if (occlusion_rect.z > 0.0) {
+		vec2 spot = (world.xz - occlusion_rect.xy) / occlusion_rect.zw;
+		if (spot == clamp(spot, vec2(0.0), vec2(1.0))) {
+			float open_sky = texture(occlusion_map, vec2(spot.x, 1.0 - spot.y)).r;
+			ALBEDO *= mix(1.0, open_sky * open_sky, 0.9);
+		}
+	}
 }

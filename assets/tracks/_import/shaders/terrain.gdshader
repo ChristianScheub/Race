@@ -5,6 +5,8 @@ uniform sampler2D grass_map : source_color, filter_linear_mipmap_anisotropic, re
 uniform sampler2D grass_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D snow_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D occlusion_map : hint_default_white, filter_linear, repeat_disable;
+uniform vec4 occlusion_rect = vec4(0.0);
 uniform sampler2D noise_map : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float snow_line = 235.0;
 uniform sampler2D rock_normal : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -28,6 +30,10 @@ void fragment() {
 	// two scales of the same photo hide the tiling
 	vec3 grass = texture(grass_map, world.xz / 7.0).rgb * 0.55 + texture(grass_map, world.zx / 53.0).rgb * 0.45;
 	grass *= mix(ground_a, ground_b, variation.r);
+	// close to the eye a much finer copy of the photo adds blades, crumbs and stones
+	float close = 1.0 - smoothstep(12.0, 45.0, distance(CAMERA_POSITION_WORLD, world));
+	vec3 fine = texture(grass_map, world.xz / 1.7).rgb;
+	grass *= mix(1.0, clamp(dot(fine, vec3(0.3, 0.6, 0.1)) * 4.2, 0.55, 1.6), close * 0.8);
 	vec3 weights = pow(abs(n), vec3(4.0));
 	weights /= weights.x + weights.y + weights.z;
 	// shift the rock photo about so that neither rows nor a grid show on large faces
@@ -77,4 +83,12 @@ void fragment() {
 	bumps.xz += vec2(0.8, 0.6) * cos(dot(world.xz, vec2(0.8, 0.6)) * 9.0 + warp.x * 2.0) * 0.09 * desert * (1.0 - steep) * (1.0 - stony) * (1.0 - far);
 	bumps *= 1.0 + all_rock * 1.3;  // sheer faces need the grain to read as stone
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(n + bumps), 0.0)).xyz);
+	// baked contact shade of rails, stands and houses
+	if (occlusion_rect.z > 0.0) {
+		vec2 spot = (world.xz - occlusion_rect.xy) / occlusion_rect.zw;
+		if (spot == clamp(spot, vec2(0.0), vec2(1.0))) {
+			float open_sky = texture(occlusion_map, vec2(spot.x, 1.0 - spot.y)).r;
+			ALBEDO *= mix(1.0, open_sky * open_sky, 0.9);
+		}
+	}
 }

@@ -73,8 +73,9 @@ elif TRACK == "desert_loop":
 else:
     scans(("rock_moss_set_01", 1024), ("boulder_01", 512))
     for name, asset in (("grass", "aerial_grass_rock"), ("rock", "rock_face_03"), ("snow", "snow_02")):
-        save(name + "_albedo", load(f"tex/{asset}_diff.jpg", (1024, 1024)))
-        save(name + "_normal", load(f"tex/{asset}_normal.jpg", (1024, 1024)))
+        size = 1024 if name == "snow" else 2048
+        save(name + "_albedo", load(f"tex/{asset}_diff.jpg", (size, size)), 84)
+        save(name + "_normal", load(f"tex/{asset}_normal.jpg", (size, size)), 84)
     for name, asset in (("planks", "brown_planks_05"), ("plaster", "painted_plaster_wall"),
                         ("rooftile", "grey_roof_tiles"), ("stone", "old_stone_wall")):
         save(name + "_albedo", load(f"tex/{asset}_diff.jpg", (1024, 1024)))

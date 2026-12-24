@@ -6,6 +6,7 @@ import bpy
 import numpy as np
 
 import impostor
+import showcase
 from harbor import ROOT, Harbor
 from layouts import ALPINE, ALPINE_HEIGHTS
 from path import Track, yaw_deg
@@ -566,8 +567,10 @@ class Alpine(Harbor):
         self.road()
         self.rails()
         self.landmarks()
+        showcase.dress(self)
         self.rocks()
         self.forest()
+        showcase.grass(self)
         self.marks()
         for s, name in ((self.start + 1, "Gantry_start"), (self.finish, "Gantry_finish")):
             self.gantry(s, name, 0)
@@ -575,6 +578,7 @@ class Alpine(Harbor):
             if mesh.f:
                 add(mesh.data(name), name)
         self.write_data()
+        showcase.bake_occlusion(self, OUT)
         export(os.path.join(OUT, ID + ".glb"))
         tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in bpy.context.scene.collection.objects
                    if o.type == "MESH")

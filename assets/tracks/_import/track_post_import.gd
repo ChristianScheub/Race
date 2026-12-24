@@ -7,7 +7,7 @@ extends EditorScenePostImport
 
 const CELL := 150.0
 ## Metres up to which instanced props are drawn; kinds not listed are always drawn.
-const PROP_DISTANCE: Dictionary = {"Jersey": 170.0, "Barrel": 130.0, "Drum": 130.0, "Crate": 130.0, "Tyre": 130.0, "Tuft": 90.0, "Mast": 600.0, "Flag0": 300.0, "Flag1": 300.0}
+const PROP_DISTANCE: Dictionary = {"Jersey": 170.0, "Barrel": 130.0, "Drum": 130.0, "Crate": 130.0, "Tyre": 130.0, "Tuft": 90.0, "Meadow": 85.0, "Mast": 600.0, "Flag0": 300.0, "Flag1": 300.0}
 const BOX_SWITCH := 190.0
 const MATERIALS := preload("res://assets/tracks/_import/track_materials.gd")
 
