@@ -73,7 +73,7 @@ static func _mountains(tex: Callable, make: Callable, lit: Callable) -> Dictiona
 		"cliff": make.call("terrain", {"grass_map": tex.call("grass_albedo.jpg"),
 				"grass_normal": tex.call("grass_normal.jpg"), "rock_map": tex.call("rock_albedo.jpg"),
 				"snow_map": tex.call("snow_albedo.jpg"), "noise_map": tex.call("noise.jpg"), "rock_normal": tex.call("rock_normal.jpg"), "all_rock": 1.0,
-				"rock_tint": Color(0.78, 0.77, 0.76)}),
+				"rock_tint": Color(1.25, 1.22, 1.18)}),
 		"concrete": lit.call("concrete_albedo.jpg", "concrete_normal.jpg", {"roughness": 0.85}),
 		"wood": lit.call("concrete_albedo.jpg", "concrete_normal.jpg", {"roughness": 0.8, "tint": Color(0.45, 0.27, 0.15)}),
 		"steel": lit.call("metal_albedo.jpg", "metal_normal.jpg", {"roughness": 0.38, "metallic": 0.75}),
@@ -81,6 +81,23 @@ static func _mountains(tex: Callable, make: Callable, lit: Callable) -> Dictiona
 		"emit": make.call("emit", {}),
 	}
 	var folder: String = (result["road"] as ShaderMaterial).get_shader_parameter("albedo_map").resource_path.get_base_dir()
+	if ResourceLoader.exists(folder + "/crowd.png"):
+		# the dressed start area: kerbs, spectators, braking marks and baked occlusion
+		result["kerb"] = lit.call("concrete_albedo.jpg", "concrete_normal.jpg",
+				{"roughness": 0.6, "tint": Color(1.7, 1.7, 1.7)})
+		result["flag"] = lit.call("concrete_albedo.jpg", "", {"roughness": 0.9, "foliage": 1.0,
+				"tint": Color(1.8, 1.8, 1.8)})
+		result["crowd"] = lit.call("crowd.png", "", {"roughness": 1.0, "cutout": 0.5, "tint": Color(0.82, 0.82, 0.84)})
+		result["meadow"] = lit.call("meadow.png", "", {"roughness": 1.0, "cutout": 0.4, "foliage": 1.0,
+				"tint": Color(0.8, 1.05, 0.5)})
+		(result["road"] as ShaderMaterial).set_shader_parameter("braking", Vector2(188.0, 262.0))
+	var occlusion := folder.get_base_dir() + "/occlusion.json"
+	if FileAccess.file_exists(occlusion):
+		var rect: Array = JSON.parse_string(FileAccess.get_file_as_string(occlusion))["rect"]
+		for key: String in ["road", "terrain"]:
+			var material := result[key] as ShaderMaterial
+			material.set_shader_parameter("occlusion_map", tex.call("occlusion.png"))
+			material.set_shader_parameter("occlusion_rect", Vector4(rect[0], rect[1], rect[2], rect[3]))
 	for card: String in ["fir_a", "fir_b", "quiver", "shrub", "tuft"]:
 		if ResourceLoader.exists("%s/%s.png" % [folder, card]):
 			result[card] = lit.call(card + ".png", "", {"roughness": 1.0, "cutout": 0.45, "foliage": 1.0,

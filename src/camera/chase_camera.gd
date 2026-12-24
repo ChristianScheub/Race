@@ -35,6 +35,8 @@ var _boost: float = 0.0
 var _was_nitro: bool = false
 var _probe: ReflectionProbe
 var _car_lights: Array[DirectionalLight3D] = []
+var _flare: LensFlare
+var _sun: DirectionalLight3D
 
 
 func _ready() -> void:
@@ -48,6 +50,8 @@ func _ready() -> void:
 	Graphics.quality_changed.connect(_update_probe)
 	_update_probe()
 	_add_car_lights.call_deferred()
+	_flare = LensFlare.new()
+	add_child(_flare)
 
 
 ## Photographer's lights that only touch the cars: a soft fill from behind the
@@ -56,7 +60,9 @@ func _ready() -> void:
 func _add_car_lights() -> void:
 	var sun_energy: float = 0.0
 	for node: Node in get_tree().root.find_children("*", "DirectionalLight3D", true, false):
-		sun_energy = maxf(sun_energy, (node as DirectionalLight3D).light_energy)
+		if (node as DirectionalLight3D).light_energy > sun_energy:
+			sun_energy = (node as DirectionalLight3D).light_energy
+			_sun = node
 	var strength: float = clampf(1.15 - sun_energy, 0.1, 1.0)
 	# pitch, yaw relative to the camera, energy, colour
 	for setup: Array in [[-25.0, 30.0, 0.9, Color("#cfd8ff")], [-30.0, 195.0, 1.6, Color("#ffd9b0")]]:
@@ -156,6 +162,7 @@ func _process(delta: float) -> void:
 	_blur.amount = speed_factor * 0.2 + _boost * 0.8 if motion_blur_enabled else 0.0
 	_blur.boost = _boost
 	_keep_car_sharp(car)
+	_flare.update(self, _sun if is_instance_valid(_sun) else null, delta)
 	_snap = false
 
 

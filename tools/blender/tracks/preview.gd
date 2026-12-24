@@ -28,6 +28,9 @@ const VIEW_SETS: Dictionary = {
 		"high": [1900.0, 1.0, 7.0, 60.0, 0.0, 65.0],
 		"valley": [2115.0, 30.0, 4.0, -85.0, 3.0, 70.0],
 		"village": [70.0, 2.0, 2.4, 40.0, -10.0, 55.0],
+		"corner": [212.0, 1.5, 2.1, 42.0, -1.0, 62.0],
+		# the game's follow camera behind a car on the grid (src/camera/chase_camera.gd)
+		"chase": [34.0, 2.4, 2.15, 13.4, 2.4, 65.0],
 	},
 }
 
@@ -75,9 +78,13 @@ func _run() -> void:
 			await _top(camera, environment, line, args)
 			continue
 		var v: Array = views[view]
+		camera.keep_aspect = Camera3D.KEEP_HEIGHT
+		if view == "chase":
+			_car(point.call(v[0] + 7.4, v[1]), point.call(v[0] + 11.0, v[1]))
+			camera.keep_aspect = Camera3D.KEEP_WIDTH  # as in the game: 65 degrees across
 		camera.fov = v[5]
 		var eye: Vector3 = point.call(v[0], v[1]) + Vector3(0, v[2], 0)
-		var target: Vector3 = point.call(v[0] + v[3], v[4]) + Vector3(0, 1.4, 0)
+		var target: Vector3 = point.call(v[0] + v[3], v[4]) + Vector3(0, 0.75 if view == "chase" else 1.4, 0)
 		camera.look_at_from_position(eye, target)
 		for i: int in 10:
 			await process_frame
@@ -107,3 +114,21 @@ func _top(camera: Camera3D, environment: Node, line: PackedVector3Array, args: P
 		await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_jpg("%s_top.jpg" % args[0], 0.9)
+
+
+func _car(at: Vector3, ahead: Vector3) -> void:
+	if not ResourceLoader.exists("res://assets/cars/axon/axon.glb"):
+		return
+	var car := (load("res://assets/cars/axon/axon.glb") as PackedScene).instantiate() as Node3D
+	root.add_child(car)
+	car.look_at_from_position(at, ahead)
+	for node: Node in car.find_children("*", "MeshInstance3D", true, false):
+		var instance := node as MeshInstance3D
+		for i: int in instance.mesh.get_surface_count():
+			var material := instance.mesh.surface_get_material(i) as BaseMaterial3D
+			if material != null and material.resource_name == "paint":
+				var paint := material.duplicate() as BaseMaterial3D
+				paint.albedo_color = Color(0.5, 0.015, 0.02)
+				paint.clearcoat_enabled = true
+				paint.clearcoat_roughness = 0.05
+				instance.set_surface_override_material(i, paint)

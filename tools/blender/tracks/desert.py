@@ -128,9 +128,9 @@ class Desert(Alpine):
         p = self.track.p
         box = (p[:, 0].min() - 170, p[:, 0].max() + 170, p[:, 2].min() - 170, p[:, 2].max() + 170)
         for x, z in self.scatter(130, box, WALL + 30.0, 150):
-            self.scaled("RockBig", (x, self.height(x, z) - 1.0, z), self.rng.uniform(0, 6.3), self.rng.uniform(2.0, 6.0))
+            self.scaled("RockBig", (x, self.foot(x, z, 4.0) - 0.6, z), self.rng.uniform(0, 6.3), self.rng.uniform(2.0, 6.0))
         for x, z in self.scatter(550, box, WALL + 3.0, 90):
-            self.scaled("RockSmall", (x, self.height(x, z) - 0.1, z), self.rng.uniform(0, 6.3), self.rng.uniform(0.3, 1.4))
+            self.scaled("RockSmall", (x, self.foot(x, z, 0.8) - 0.1, z), self.rng.uniform(0, 6.3), self.rng.uniform(0.3, 1.4))
         for x, z in self.scatter(500, box, WALL + 6.0, 130):
             self.scaled("Quiver", (x, self.height(x, z) - 0.2, z), self.rng.uniform(0, 6.3), self.rng.uniform(3.0, 7.5))
         for x, z in self.scatter(3500, box, WALL + 2.0, 60):
