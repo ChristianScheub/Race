@@ -14,6 +14,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from scene import B, reset  # noqa: E402
 
 OUT = sys.argv[1]
+PH = os.path.join(OUT, "ph", "models")
 reset()
 rng = np.random.default_rng(12)
 MATS = {}
@@ -97,6 +98,32 @@ def place(data, name, pos, yaw=0.0, scale=1.0):
     ob.scale = (scale,) * 3
     bpy.context.scene.collection.objects.link(ob)
     return ob
+
+
+def scan(name, triangles=None):
+    """A Poly Haven model as one shared mesh, reduced to about `triangles`."""
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(PH, name, name + ".gltf"))
+    new = [o for o in bpy.data.objects if o not in before]
+    meshes = [o for o in new if o.type == "MESH" and not o.name.endswith("_aged") and "_rust" not in o.name]
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in meshes:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = meshes[0]
+    if len(meshes) > 1:
+        bpy.ops.object.join()
+    ob = bpy.context.view_layer.objects.active
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    count = sum(len(p.vertices) - 2 for p in ob.data.polygons)
+    if triangles and count > triangles:
+        mod = ob.modifiers.new("decimate", "DECIMATE")
+        mod.ratio = triangles / count
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+    data = ob.data
+    for o in list(bpy.data.objects):
+        if o not in before:
+            bpy.data.objects.remove(o)
+    return data
 
 
 def bevelled(ob, width):
@@ -194,34 +221,45 @@ def plane(m, name, x0, x1, z0, z1, y, step=4.0):
 
 
 plane(ground, "road", -7.6, 7.6, FAR, NEAR, 0.0, 3.8)
-plane(ground, "apron", -30.0, -7.6, FAR, NEAR, -0.004, 4.7)
+
+BASIN = (-112.0, 34.0)  # between these z the water comes right up behind the fence
+
+
+def edge(z):
+    return -12.6 if BASIN[0] < z < BASIN[1] else -30.0
+
+
+plane(ground, "apron", -30.0, -7.6, FAR, BASIN[0], -0.004, 4.7)
+plane(ground, "apron", -12.6, -7.6, BASIN[0], BASIN[1], -0.004, 5.0)
+plane(ground, "apron", -30.0, -7.6, BASIN[1], NEAR, -0.004, 4.0)
 plane(ground, "apron", 7.6, 60.0, FAR, NEAR, -0.004, 6.0)
-plane(ground, "water", -700.0, -31.0, -900, 200, -1.9, 100.0)
+plane(ground, "water", -700.0, -13.0, -900, 200, -0.75, 100.0)
 place(ground.data("ground"), "ground", (0, 0, 0))
 
 quay = M()
 for z in np.arange(FAR, NEAR, 6.0):
-    quay.box("concrete", (-30.5, -1.05, z + 3), (1.0, 2.2, 5.96))
-    quay.box("yellowsteel", (-30.1, 0.09, z + 3), (0.16, 0.14, 5.4))
-for z in np.arange(FAR, NEAR, 14.0):
-    quay.tube("darksteel", (-29.3, 0, z), (-29.3, 0.42, z), 0.17, sides=14)
-    quay.tube("darksteel", (-29.3, 0.42, z), (-29.3, 0.56, z), 0.27, 0.2, sides=14, cap=True)
+    x = edge(z + 3)
+    quay.box("concrete", (x - 0.45, -0.9, z + 3), (0.9, 1.9, 5.96))
+    quay.box("yellowsteel", (x - 0.12, 0.08, z + 3), (0.16, 0.13, 5.4))
+for side_z in BASIN:
+    quay.box("concrete", (-21.3, -0.9, side_z), (17.4, 1.9, 0.9))
+for z in np.arange(FAR, NEAR, 9.0):
+    x = edge(z) + 0.55
+    quay.tube("darksteel", (x, 0, z), (x, 0.42, z), 0.17, sides=12)
+    quay.tube("darksteel", (x, 0.42, z), (x, 0.56, z), 0.27, 0.2, sides=12, cap=True)
 place(quay.data("quay"), "quay", (0, 0, 0))
 
 # ------------------------------------------------------------ barriers and catch fence
-jersey = M()
-profile = [(-0.30, 0.0), (-0.30, 0.08), (-0.17, 0.33), (-0.085, 1.0), (0.085, 1.0), (0.17, 0.33), (0.30, 0.08), (0.30, 0.0)]
-length = 3.96
-for (xa, ya), (xb, yb) in zip(profile, profile[1:]):
-    jersey.face([(xa, ya, 0), (xb, yb, 0), (xb, yb, -length), (xa, ya, -length)][::-1], "concrete",
-                [(0, ya / 2), (0, yb / 2), (length / 2, yb / 2), (length / 2, ya / 2)][::-1])
-jersey.face([(x, y, 0) for x, y in profile][::-1], "concrete")
-jersey.face([(x, y, -length) for x, y in profile], "concrete")
-jersey_data = jersey.data("jersey")
+barrier = scan("concrete_road_barrier", 520)
 for side in (-1, 1):
-    for k, z in enumerate(np.arange(NEAR, FAR, -4.0)):
-        ob = place(jersey_data, f"jersey_{side}_{k}", (side * 8.6 + rng.uniform(-.02, .02), 0, z))
-        bevelled(ob, 0.02)
+    for k, z in enumerate(np.arange(NEAR, -240.0, -1.57)):
+        place(barrier, f"barrier_{side}_{k}", (side * 8.6 + rng.uniform(-.025, .025), 0, z),
+              np.pi / 2 + rng.uniform(-.012, .012) + (np.pi if rng.random() < 0.5 else 0))
+
+far_wall = M()
+for side in (-1, 1):
+    far_wall.box("concrete", (side * 8.6, 0.42, (-240.0 + FAR) / 2), (0.4, 0.84, -240.0 - FAR))
+place(far_wall.data("far_wall"), "far_wall", (0, 0, 0))
 
 fence = M()
 for z in np.arange(NEAR, FAR, -3.0):
@@ -262,7 +300,7 @@ for z in np.arange(-10.0, -320, -14.0):
     if rng.random() < 0.6:
         stack(26 + rng.uniform(-2, 2), z, np.pi / 2 if rng.random() < 0.5 else 0.0, int(rng.integers(2, 6)), "yardC")
 stack(13.2, -2.0, np.pi / 2 + 0.05, 2, "hero")
-for x, z in ((-25.5, -66), (-25.5, -150), (-25.7, -163.5), (-13.8, -38)):
+for x, z in ((-25.5, -150), (-25.7, -163.5), (-25.5, -200)):
     stack(x, z, np.pi / 2, 1 + int(rng.integers(2)), "quayside")
 
 # ------------------------------------------------------------ gantry cranes
@@ -324,7 +362,9 @@ gantry.face([(-5, 5.35, 0.45), (5, 5.35, 0.45), (5, 6.55, 0.45), (-5, 6.55, 0.45
 for k in range(-6, 7):
     gantry.box("darksteel", (k * 1.25, 4.98, 0.3), (0.42, 0.34, 0.24))
     gantry.box("white_light", (k * 1.25, 4.98, 0.43), (0.24, 0.16, 0.02))
-place(gantry.data("gantry"), "gantry", (0, 0, -34.0))
+gantry_data = gantry.data("gantry")
+place(gantry_data, "gantry", (0, 0, -34.0))
+place(gantry_data, "gantry_2", (0, 0, -142.0))
 for x in (-6, 0, 6):
     LIGHTS.append({"type": "omni", "pos": [x, 4.6, -33.2], "color": "#e8f0ff", "energy": 1.2, "range": 9})
 
@@ -350,22 +390,30 @@ for k, z in enumerate(np.arange(-4.0, -200, -16.0)):
 place(boards.data("boards"), "boards", (0, 0, 0))
 
 # ------------------------------------------------------------ clutter
-drum = M()
-drum.tube("container3", (0, 0, 0), (0, 0.9, 0), 0.29, sides=24, cap=True)
-for y in (0.02, 0.3, 0.6, 0.88):
-    drum.tube("darksteel", (0, y, 0), (0, y + 0.035, 0), 0.305, sides=24)
-drum_data = drum.data("drum")
-pallet = M()
-for z in (-0.5, 0, 0.5):
-    pallet.box("planks", (0, 0.05, z), (1.2, 0.1, 0.12))
-for x in np.linspace(-0.54, 0.54, 6):
-    pallet.box("planks", (x, 0.13, 0), (0.15, 0.025, 1.15))
-pallet_data = pallet.data("pallet")
-for n, (cx, cz) in enumerate(((10.6, -9), (-11.8, -24), (10.7, -44), (-12.4, -48), (10.5, -88), (-12, -110))):
-    for k in range(int(rng.integers(3, 7))):
-        place(drum_data, f"drum_{n}_{k}", (cx + rng.uniform(-.8, .8), 0, cz + k * 0.66 + rng.uniform(-.1, .1)))
-    for k in range(int(rng.integers(2, 6))):
-        ob = place(pallet_data, f"pallet_{n}_{k}", (cx + rng.uniform(-.1, .1), k * 0.145, cz - 2.2), rng.uniform(-.12, .12))
+barrels = [scan("Barrel_01", 900), scan("barrel_03", 700)]
+crate = scan("wooden_crate_02", 600)
+tyre = scan("old_tyre", 500)
+boxes_el = [scan("utility_box_02", 1500), scan("power_box_01", 2000)]
+can = scan("metal_trash_can", 1000)
+hydrant = scan("fire_hydrant", 1200)
+quay_lamp = scan("street_lamp_01", 2000)
+for n, (cx, cz) in enumerate(((10.4, -7), (-10.6, -18), (10.5, -31), (-10.7, -40), (10.4, -55), (-10.8, -72),
+                              (10.6, -90), (-10.6, -101), (10.5, -128), (-11.6, -150))):
+    for k in range(int(rng.integers(3, 8))):
+        place(barrels[int(rng.integers(2))], f"barrel_{n}_{k}",
+              (cx + rng.uniform(-.7, .7), 0, cz + k * 0.66 + rng.uniform(-.1, .1)), rng.uniform(0, 6.3))
+    for k in range(int(rng.integers(2, 5))):
+        place(crate, f"crate_{n}_{k}", (cx + rng.uniform(-.4, .4), 0.0, cz - 1.6 - k * 0.62), rng.uniform(-.5, .5))
+    for k in range(int(rng.integers(3, 9))):
+        ob = place(tyre, f"tyre_{n}_{k}", (cx + 0.2 + rng.uniform(-.03, .03), 0.08 + k * 0.16, cz - 5.2))
+        ob.rotation_euler = (np.pi / 2, 0, rng.uniform(0, 6.3))
+    place(boxes_el[n % 2], f"box_{n}", (np.sign(cx) * 9.75, 0.0 if n % 2 == 0 else 1.1, cz - 8.0),
+          -np.sign(cx) * np.pi / 2)
+    place(can, f"can_{n}", (np.sign(cx) * 10.3, 0, cz - 10.5), rng.uniform(-.3, .3) + np.pi / 2)
+    place(hydrant, f"hydrant_{n}", (np.sign(cx) * 9.9, 0, cz - 13.0), rng.uniform(0, 6.3))
+for k, z in enumerate(np.arange(-6.0, -300.0, -18.0)):
+    place(quay_lamp, f"quaylamp_{k}", (edge(z) + 1.0, 0, z))
+    LIGHTS.append({"type": "omni", "pos": [edge(z) + 1.0, 3.4, float(z)], "color": "#ffc27a", "energy": 3.0, "range": 11})
 
 # ------------------------------------------------------------ yard floodlights and ship
 for k, z in enumerate(np.arange(-8.0, -260, -36.0)):
@@ -377,7 +425,7 @@ for k, z in enumerate(np.arange(-8.0, -260, -36.0)):
         mast.box("white_light", (21.0 + dx, 17.01, z), (0.34, 0.02, 0.2))
     place(mast.data(f"mast_{k}"), f"mast_{k}", (0, 0, 0))
     for x, colour in ((19.0, "#d8e6ff" if k % 2 else "#ffc78a"),):
-        LIGHTS.append({"type": "omni", "pos": [x, 14.5, float(z) + 3], "color": colour, "energy": 9.0, "range": 26})
+        LIGHTS.append({"type": "omni", "pos": [x, 14.5, float(z) + 3], "color": colour, "energy": 5.0, "range": 26})
 
 ship = M()
 
@@ -385,37 +433,30 @@ ship = M()
 def hull(zs, xs, y0, y1, name):
     for (za, a), (zb, b) in zip(zip(zs, xs), zip(zs[1:], xs[1:])):
         for side in (-1, 1):
-            q = [(-48 + side * a * 0.82, y0, za), (-48 + side * b * 0.82, y0, zb), (-48 + side * b, y1, zb), (-48 + side * a, y1, za)]
+            q = [(-84 + side * a * 0.82, y0, za), (-84 + side * b * 0.82, y0, zb), (-84 + side * b, y1, zb), (-84 + side * a, y1, za)]
             ship.face(q, name)
-        ship.face([(-48 - a, y1, za), (-48 + a, y1, za), (-48 + b, y1, zb), (-48 - b, y1, zb)], "darksteel")
+        ship.face([(-84 - a, y1, za), (-84 + a, y1, za), (-84 + b, y1, zb), (-84 - b, y1, zb)], "darksteel")
 
 
 zs, xs = [20, 4, -20, -130, -152, -166], [7, 10.5, 11.5, 11.5, 8, 0.2]
-hull(zs, xs, -2.0, 1.2, "container5")
+hull(zs, xs, -1.0, 1.2, "container5")
 hull(zs, xs, 1.2, 5.4, "darksteel")
 for z in np.arange(-8, -122, -13.0):
-    for x in (-54.0, -48.0, -42.0):
+    for x in (-90.0, -84.0, -78.0):
         for level in range(int(rng.integers(1, 4))):
             place(containers[int(rng.integers(6))], f"deck_{int(-z)}_{int(-x)}_{level}", (x, 5.4 + level * 2.6, z), np.pi / 2)
-ship.box("container4", (-48, 13.0, 8), (15, 15, 9))
+ship.box("container4", (-84, 13.0, 8), (15, 15, 9))
 for y in (8.0, 11.0, 14.0, 17.0, 19.5):
     for k in range(9):
         if rng.random() < 0.7:
-            ship.box("white_light", (-48 + (k - 4) * 1.55, y, 3.45), (0.8, 0.55, 0.05))
-            ship.box("white_light", (-40.45, y, 8 + (k - 4) * 0.85), (0.05, 0.55, 0.45))
+            ship.box("white_light", (-84 + (k - 4) * 1.55, y, 3.45), (0.8, 0.55, 0.05))
+            ship.box("white_light", (-76.45, y, 8 + (k - 4) * 0.85), (0.05, 0.55, 0.45))
 for z in np.arange(10, -160, -12.0):
-    ship.tube("steel", (-37.0, 5.4, z), (-37.0, 6.7, z), 0.05, sides=4)
-    ship.box("lamp_glass", (-36.9, 6.75, z), (0.14, 0.14, 0.14))
+    ship.tube("steel", (-73.0, 5.4, z), (-73.0, 6.7, z), 0.05, sides=4)
+    ship.box("lamp_glass", (-72.9, 6.75, z), (0.14, 0.14, 0.14))
 place(ship.data("ship"), "ship", (0, 0, 0))
-for x, z, c in ((-33, -10, "#ffd9a0"), (-33, -70, "#bcd8ff"), (-33, -130, "#ffd9a0")):
+for x, z, c in ((-69, -10, "#ffd9a0"), (-69, -70, "#bcd8ff"), (-69, -130, "#ffd9a0")):
     LIGHTS.append({"type": "omni", "pos": [x, 11, z], "color": c, "energy": 8.0, "range": 28})
-shore = M()
-for z in np.arange(150, -900, -7.5):
-    shore.box("lamp_glass" if rng.random() < 0.7 else "white_light",
-              (-330 + rng.uniform(-30, 10), rng.uniform(1, 6), z), (0.8, 0.8, 0.8))
-shore.box("concrete", (-390, -1, -350), (120, 2.4, 1100))
-place(shore.data("shore"), "shore", (0, 0, 0))
-
 # ------------------------------------------------------------ warehouse and skyline
 house = M()
 for z in np.arange(-60, -330, -46.0):
@@ -423,8 +464,8 @@ for z in np.arange(-60, -330, -46.0):
     for k, za in enumerate(np.arange(z - 18, z + 18, 0.3)):
         x = x0 + (0.09 if k % 2 else 0)
         xb = x0 + (0 if k % 2 else 0.09)
-        house.face([(x, 0, za), (xb, 0, za + 0.3), (xb, 9, za + 0.3), (x, 9, za)], "container4",
-                   [(za / 12, 0.1), ((za + .3) / 12, 0.1), ((za + .3) / 12, 0.9), (za / 12, 0.9)])
+        house.face([(x, 0, za), (xb, 0, za + 0.3), (xb, 9, za + 0.3), (x, 9, za)], "iron",
+                   [(za / 3, 0), ((za + .3) / 3, 0), ((za + .3) / 3, 3), (za / 3, 3)])
     house.box("darksteel", (x0 + 6, 9.2, z), (13, 0.5, 36.6))
     house.box("darksteel", (x0 - 0.05, 2.6, z), (0.1, 5.2, 7))
     house.box("white_light", (x0 - 0.2, 6.3, z), (0.2, 0.18, 1.2))

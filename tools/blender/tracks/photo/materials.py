@@ -1,4 +1,4 @@
-"""Composes the slice materials from CC0 photo textures. Usage: materials.py <package/asset> <out>"""
+"""Composes the slice materials from CC0 Poly Haven photo textures. Usage: materials.py <poly haven dir> <out>"""
 import os
 import sys
 
@@ -29,30 +29,21 @@ def grey(a, contrast, level):
     return np.repeat(((v - v.mean()) * contrast + level)[..., None], 3, 2)
 
 
-rock = load("rock_05_2k_jpg/rock_05_diff_2k.jpg")
-rock_n = load("rock_05_2k_jpg/rock_05_nor_2k.jpg")
-rock_r = load("rock_05_2k_jpg/rock_05_rough_2k.jpg")
-stone = load("sandstone_cracks_2k_jpg/sandstone_cracks_diff_2k.jpg")
-
-save("asphalt_albedo", grey(rock, 1.35, 0.16))
-save("asphalt_normal", rock_n)
-save("concrete_albedo", grey(rock, 0.55, 0.42) * 0.75 + grey(stone, 1.0, 0.42) * 0.25)
-save("concrete_normal", rock_n)
-save("concrete_rough", rock_r)
+rusty = load("tex/rusty_metal_02_diff.jpg")
+for name, asset in (("asphalt", "asphalt_02"), ("concrete", "concrete_floor_worn_001"), ("iron", "corrugated_iron_02")):
+    save(name + "_albedo", load(f"tex/{asset}_diff.jpg"))
+    save(name + "_normal", load(f"tex/{asset}_normal.jpg"))
+    save(name + "_rough", load(f"tex/{asset}_rough.jpg"))
+save("steel_normal", load("tex/rusty_metal_02_normal.jpg", (1024, 1024)))
+save("steel_albedo", grey(rusty, 0.25, 0.36)[::2, ::2])
 mask = np.stack([noise(1024, 1024, 4, s, 6) for s in (1, 2, 3)], axis=2)
 save("noise", mask)
 
-planks = load("brown_planks_04_2k_jpg/brown_planks_04_diff_2k.jpg", (1024, 1024))
-save("planks_albedo", planks * 0.75)
-save("planks_normal", load("brown_planks_04_2k_jpg/brown_planks_04_nor_2k.jpg", (1024, 1024)))
-brushed = load("Metal009_2K-JPG/Metal009_2K_Color.jpg", (1024, 1024))
-save("steel_albedo", brushed * 0.55)
-save("steel_normal", load("Metal009_2K-JPG/Metal009_2K_Normal.jpg", (1024, 1024)))
-
 # ---- painted, weathered steel
 W, H = 2048, 512
-rust_photo = load("rock_05_2k_jpg/rock_05_diff_2k.jpg", (W, W))[:H]
-rust_photo = np.clip(rust_photo * np.array([1.25, 0.72, 0.45], np.float32), 0, 1)
+rust_photo = load("tex/rusty_metal_02_diff.jpg", (W, W))[:H]
+# keep the photographed grain, but in the colour of rust
+rust_photo = np.clip((0.45 + 1.1 * lum(rust_photo))[..., None] * np.array([0.36, 0.17, 0.08], np.float32), 0, 1)
 FONT = ImageFont.load_default(size=190)
 SMALL = ImageFont.load_default(size=44)
 
@@ -61,7 +52,7 @@ def paint(name, colour, label, code, seed):
     rng = np.random.default_rng(seed)
     base = np.array(colour, np.float32) / 255
     img = np.ones((H, W, 3), np.float32) * base
-    fine = lum(rock)[::4, ::1][:H, :W]
+    fine = lum(rusty)[::4, ::1][:H, :W]
     img *= (0.9 + (fine - fine.mean()) * 0.7)[..., None]
     img *= (0.86 + 0.28 * noise(H, W, 5, seed, 5))[..., None]
     text = Image.new("L", (W, H), 0)
@@ -142,7 +133,19 @@ emi.filter(ImageFilter.GaussianBlur(0.6)).save(os.path.join(OUT, "facade_emit.jp
 def sign(name, text, fg, bg):
     im = Image.new("RGB", (1024, 192), bg)
     d = ImageDraw.Draw(im)
-    d.text((512, 96), text, font=ImageFont.load_default(size=130), fill=fg, anchor="mm", stroke_width=2, stroke_fill=fg)
+    # a mark per brand in front of the word
+    if name == "sign_kaiju":
+        d.ellipse((44, 40, 156, 152), outline=fg, width=14)
+        d.polygon([(72, 118), (100, 60), (128, 118)], fill=fg)
+    elif name == "sign_neon":
+        d.polygon([(100, 34), (162, 96), (100, 158), (38, 96)], outline=fg, width=14)
+        d.rectangle((86, 82, 114, 110), fill=fg)
+    elif name == "sign_volt":
+        d.polygon([(118, 30), (50, 108), (94, 108), (78, 164), (152, 80), (104, 80)], fill=fg)
+    else:
+        for k in range(3):
+            d.polygon([(44 + k * 42, 56), (84 + k * 42, 96), (44 + k * 42, 136), (60 + k * 42, 96)], fill=fg)
+    d.text((590, 96), text, font=ImageFont.load_default(size=112), fill=fg, anchor="mm", stroke_width=2, stroke_fill=fg)
     d.rectangle((6, 6, 1017, 185), outline=fg, width=6)
     im.save(os.path.join(OUT, name + ".jpg"), quality=93)
 

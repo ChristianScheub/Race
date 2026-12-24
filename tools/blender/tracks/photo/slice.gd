@@ -50,17 +50,25 @@ func road_material(marked: bool) -> ShaderMaterial:
 	m.set_shader_parameter("albedo_map", tex("asphalt_albedo"))
 	m.set_shader_parameter("normal_map", tex("asphalt_normal"))
 	m.set_shader_parameter("noise_map", tex("noise"))
+	m.set_shader_parameter("rough_map", tex("asphalt_rough"))
 	m.set_shader_parameter("markings", 1.0 if marked else 0.0)
 	return m
 
 
 func build_materials() -> void:
 	materials["road"] = road_material(true)
-	materials["apron"] = road_material(false)
-	var concrete := pbr("concrete_albedo", 0.55, 0.0, "concrete_normal", 1.6)
+	var apron := pbr("concrete_albedo", 1.0, 0.0, "concrete_normal", 0.5)
+	apron.roughness_texture = tex("concrete_rough")
+	apron.albedo_color = Color(0.45, 0.46, 0.5)
+	apron.roughness = 0.45
+	materials["apron"] = apron
+	var concrete := pbr("concrete_albedo", 0.8, 0.0, "concrete_normal", 1.0)
 	concrete.roughness_texture = tex("concrete_rough")
-	concrete.roughness = 0.75
 	materials["concrete"] = concrete
+	var iron := pbr("iron_albedo", 0.7, 0.6, "iron_normal")
+	iron.roughness_texture = tex("iron_rough")
+	iron.albedo_color = Color(0.7, 0.72, 0.75)
+	materials["iron"] = iron
 	for i: int in 6:
 		var m := pbr("container%d_albedo" % i, 1.0, 0.25)
 		m.roughness_texture = tex("container%d_rough" % i)
@@ -70,7 +78,6 @@ func build_materials() -> void:
 		m.roughness_texture = tex(n + "_rough")
 		materials[n] = m
 	materials["steel"] = pbr("steel_albedo", 0.34, 0.85, "steel_normal")
-	materials["planks"] = pbr("planks_albedo", 0.6, 0.0, "planks_normal", 1.5)
 	var fence := StandardMaterial3D.new()
 	fence.albedo_texture = tex("chainlink", "png")
 	fence.albedo_color = Color(0.5, 0.52, 0.56)
@@ -80,17 +87,17 @@ func build_materials() -> void:
 	fence.roughness = 0.45
 	materials["chainlink"] = fence
 	var water := StandardMaterial3D.new()
-	water.albedo_color = Color(0.006, 0.01, 0.016)
+	water.albedo_color = Color(0.015, 0.035, 0.055)
 	water.roughness = 0.07
 	water.metallic_specular = 0.6
 	water.normal_enabled = true
 	var ripples := NoiseTexture2D.new()
 	ripples.seamless = true
 	ripples.as_normal_map = true
-	ripples.bump_strength = 2.5
+	ripples.bump_strength = 1.2
 	ripples.noise = FastNoiseLite.new()
 	water.normal_texture = ripples
-	water.uv1_scale = Vector3(14, 14, 1)
+	water.uv1_scale = Vector3(40, 40, 1)
 	materials["water"] = water
 	var facade := pbr("facade_albedo", 0.35, 0.1)
 	facade.emission_enabled = true
@@ -138,9 +145,9 @@ func _run() -> void:
 			if materials.has(name):
 				instance.set_surface_override_material(i, materials[name])
 			else:
-				missing[name] = true
+				missing[name] = true  # Poly Haven scans keep their own materials
 	if not missing.is_empty():
-		print("materials without setup: ", missing.keys())
+		print("scanned materials: ", missing.size())
 
 	for raw: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("%s/lights.json" % dir)):
 		var light: Light3D
@@ -169,19 +176,19 @@ func _run() -> void:
 	sky_material.shader.code = FileAccess.get_file_as_string("%s/sky.gdshader" % dir)
 	sky_material.set_shader_parameter("panorama", ImageTexture.create_from_image(panorama))
 	sky_material.set_shader_parameter("yaw", float(OS.get_environment("SKY_YAW")))
-	sky_material.set_shader_parameter("energy", 0.4)
+	sky_material.set_shader_parameter("energy", float(OS.get_environment("SKY_ENERGY")))
 	var sky := Sky.new()
 	sky.sky_material = sky_material
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_color = Color(0.2, 0.27, 0.42)
-	env.ambient_light_energy = 1.0
+	env.ambient_light_energy = 0.9
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 1.7
-	env.ssr_enabled = true
+	env.tonemap_exposure = 1.5
+	env.ssr_enabled = OS.get_environment("NOSSR") == ""
 	env.ssr_max_steps = 128
 	env.ssr_fade_in = 0.1
 	env.ssao_enabled = true
@@ -216,14 +223,6 @@ func _run() -> void:
 	moon.light_volumetric_fog_energy = 0.3
 	root.add_child(moon)
 
-	var probe := ReflectionProbe.new()
-	probe.size = Vector3(60, 30, 200)
-	probe.position = Vector3(0, 4, -80)
-	probe.box_projection = true
-	probe.max_distance = 700.0
-	probe.intensity = 0.8
-	root.add_child(probe)
-
 	var layer := CanvasLayer.new()
 	var rect := ColorRect.new()
 	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -248,7 +247,8 @@ func _run() -> void:
 	var views: Array = [
 		["hero", Vector3(2.6, 1.35, 6.0), Vector3(-0.6, 1.9, -30.0), 46.0],
 		["low", Vector3(-3.2, 0.75, -38.0), Vector3(2.0, 1.6, -80.0), 40.0],
-		["quay", Vector3(-4.0, 2.4, -84.0), Vector3(-1.0, 2.2, -130.0), 52.0],
+		["quay", Vector3(-4.0, 2.4, -122.0), Vector3(-1.0, 2.2, -170.0), 52.0],
+		["water", Vector3(-3.5, 3.2, -46.0), Vector3(-20.0, 0.6, -80.0), 56.0],
 	]
 	var only := OS.get_environment("VIEWS")
 	for view: Array in views:
