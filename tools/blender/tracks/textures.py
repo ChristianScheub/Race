@@ -1,4 +1,4 @@
-"""Writes the track textures from the CC0 sources. Usage: textures.py <sources> <out>"""
+"""Writes the track textures from the CC0 sources. Usage: textures.py <sources> <out> <track id>"""
 import glob
 import os
 import shutil
@@ -7,7 +7,7 @@ import sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-SRC, OUT = sys.argv[1], sys.argv[2]
+SRC, OUT, TRACK = sys.argv[1], sys.argv[2], sys.argv[3]
 os.makedirs(OUT, exist_ok=True)
 
 
@@ -53,86 +53,98 @@ save("metal_albedo", np.repeat(((lum(rusty) - lum(rusty).mean()) * 0.45 + 0.72)[
 save("metal_normal", load("tex/rusty_metal_02_normal.jpg", (1024, 1024)))
 save("noise", np.stack([noise(1024, 1024, 4, s, 6) for s in (1, 2, 3)], axis=2))
 
-# scanned models: colour and normal map only, under fixed names
-for model, size in (("concrete_road_barrier", 1024), ("Barrel_01", 512), ("barrel_03", 512),
-                    ("wooden_crate_02", 512), ("old_tyre", 256)):
-    for kind, suffix in (("diff", "albedo"), ("nor_gl", "normal")):
-        found = sorted(glob.glob(os.path.join(SRC, "models", model, "textures", f"*{kind}*")))
-        save(f"{model}_{suffix}", load(os.path.relpath(found[0], SRC), (size, size)))
-
-# ---- six painted, rusty containers in one atlas
-W, H = 2048, 512
-rust = load("tex/rusty_metal_02_diff.jpg", (W, W))[:H]
-rust = np.clip((0.45 + 1.1 * lum(rust))[..., None] * np.array([0.36, 0.17, 0.08], np.float32), 0, 1)
-grain = lum(load("tex/rusty_metal_02_diff.jpg", (W, W))[:H])
+def scans(*models):
+    """Scanned models: colour and normal map only, under fixed names."""
+    for model, size in models:
+        for kind, suffix in (("diff", "albedo"), ("nor_gl", "normal")):
+            found = sorted(glob.glob(os.path.join(SRC, "models", model, "textures", f"*{kind}*")))
+            save(f"{model}_{suffix}", load(os.path.relpath(found[0], SRC), (size, size)))
 
 
-def paint(colour, label, code, seed):
-    rng = np.random.default_rng(seed)
-    img = np.ones((H, W, 3), np.float32) * np.array(colour, np.float32) / 255
-    img *= (0.92 + (grain - grain.mean()) * 0.5)[..., None]
-    img *= (0.84 + 0.32 * noise(H, W, 5, seed, 5))[..., None]
-    text = Image.new("L", (W, H), 0)
-    d = ImageDraw.Draw(text)
-    if label:
-        d.text((W // 2, H // 2 - 20), label, font=ImageFont.load_default(size=190), fill=235, anchor="mm",
-               stroke_width=3, stroke_fill=235)
-    d.text((W - 60, 60), code, font=ImageFont.load_default(size=44), fill=220, anchor="rm")
-    d.text((W - 60, 112), "MAX GROSS 30480 KG", font=ImageFont.load_default(size=40), fill=200, anchor="rm")
-    t = np.asarray(text, np.float32)[..., None] / 255
-    img = img * (1 - t * 0.8) + 0.8 * t * 0.8
-    yy = np.linspace(0, 1, H)[:, None]
-    edge = np.clip((yy - 0.86) * 7, 0, 1) + np.clip((0.07 - yy) * 14, 0, 1)
-    patches = np.clip((noise(H, W, 24, seed + 1, 5) - 0.72 + edge * 0.2) * 9, 0, 1)
-    streak = np.zeros((H, W), np.float32)
-    for _ in range(90):
-        x, y = rng.integers(0, W - 7), rng.integers(0, H - 40)
-        stop, width = min(H, y + int(rng.integers(40, 260))), int(rng.integers(2, 7))
-        streak[y:stop, x:x + width] += np.linspace(rng.uniform(0.3, 0.8), 0, stop - y)[:, None]
-    mix = np.clip(np.clip(streak, 0, 1) * 0.6 + patches, 0, 1)[..., None]
-    img = img * (1 - mix) + rust * 0.85 * mix
-    img *= (1 - 0.35 * np.clip((yy - 0.6) * 2.2, 0, 1) * (0.5 + noise(H, W, 40, seed + 2, 3)))[..., None]
-    return img
+if TRACK == "harbor_night":
+    scans(("concrete_road_barrier", 1024), ("Barrel_01", 512), ("barrel_03", 512),
+          ("wooden_crate_02", 512), ("old_tyre", 256))
+else:
+    scans(("rock_moss_set_01", 1024), ("boulder_01", 512))
+    for name, asset in (("grass", "aerial_grass_rock"), ("rock", "rock_face_03"), ("snow", "snow_02")):
+        save(name + "_albedo", load(f"tex/{asset}_diff.jpg", (1024, 1024)))
+        save(name + "_normal", load(f"tex/{asset}_normal.jpg", (1024, 1024)))
+
+if TRACK == "harbor_night":
+    # ---- six painted, rusty containers in one atlas
+    W, H = 2048, 512
+    rust = load("tex/rusty_metal_02_diff.jpg", (W, W))[:H]
+    rust = np.clip((0.45 + 1.1 * lum(rust))[..., None] * np.array([0.36, 0.17, 0.08], np.float32), 0, 1)
+    grain = lum(load("tex/rusty_metal_02_diff.jpg", (W, W))[:H])
 
 
-rows = [paint(c, l, n, 40 + k) for k, (c, l, n) in enumerate((
-    ((150, 34, 30), "VOLTARA", "VTRU 204518 3"), ((24, 62, 118), "MAREA LINE", "MRLU 881204 0"),
-    ((26, 96, 82), "NEONBYTE", "NBTU 339051 7"), ((172, 104, 24), "", "PCCU 550912 4"),
-    ((168, 170, 166), "ORBIT", "ORBU 127734 1"), ((88, 36, 30), "", "KJCU 902266 8")))]
-atlas = Image.fromarray((np.clip(np.concatenate(rows), 0, 1) * 255).astype(np.uint8))
-atlas.resize((2048, 2048), Image.LANCZOS).save(os.path.join(OUT, "containers_albedo.jpg"), quality=86)
+    def paint(colour, label, code, seed):
+        rng = np.random.default_rng(seed)
+        img = np.ones((H, W, 3), np.float32) * np.array(colour, np.float32) / 255
+        img *= (0.92 + (grain - grain.mean()) * 0.5)[..., None]
+        img *= (0.84 + 0.32 * noise(H, W, 5, seed, 5))[..., None]
+        text = Image.new("L", (W, H), 0)
+        d = ImageDraw.Draw(text)
+        if label:
+            d.text((W // 2, H // 2 - 20), label, font=ImageFont.load_default(size=190), fill=235, anchor="mm",
+                   stroke_width=3, stroke_fill=235)
+        d.text((W - 60, 60), code, font=ImageFont.load_default(size=44), fill=220, anchor="rm")
+        d.text((W - 60, 112), "MAX GROSS 30480 KG", font=ImageFont.load_default(size=40), fill=200, anchor="rm")
+        t = np.asarray(text, np.float32)[..., None] / 255
+        img = img * (1 - t * 0.8) + 0.8 * t * 0.8
+        yy = np.linspace(0, 1, H)[:, None]
+        edge = np.clip((yy - 0.86) * 7, 0, 1) + np.clip((0.07 - yy) * 14, 0, 1)
+        patches = np.clip((noise(H, W, 24, seed + 1, 5) - 0.72 + edge * 0.2) * 9, 0, 1)
+        streak = np.zeros((H, W), np.float32)
+        for _ in range(90):
+            x, y = rng.integers(0, W - 7), rng.integers(0, H - 40)
+            stop, width = min(H, y + int(rng.integers(40, 260))), int(rng.integers(2, 7))
+            streak[y:stop, x:x + width] += np.linspace(rng.uniform(0.3, 0.8), 0, stop - y)[:, None]
+        mix = np.clip(np.clip(streak, 0, 1) * 0.6 + patches, 0, 1)[..., None]
+        img = img * (1 - mix) + rust * 0.85 * mix
+        img *= (1 - 0.35 * np.clip((yy - 0.6) * 2.2, 0, 1) * (0.5 + noise(H, W, 40, seed + 2, 3)))[..., None]
+        return img
 
-# ---- chain link fence
-S = 512
-y, x = np.mgrid[0:S, 0:S].astype(np.float32)
-cell = S / 8
-wire = np.clip(3.6 - np.minimum(np.abs(((x + y) % cell) - cell / 2), np.abs(((x - y) % cell) - cell / 2)), 0, 1)
-rgba = np.zeros((S, S, 4), np.uint8)
-rgba[..., :3] = 140
-rgba[..., 3] = (wire * 255).astype(np.uint8)
-Image.fromarray(rgba).save(os.path.join(OUT, "chainlink.png"))
 
-# ---- lit windows
-rng = np.random.default_rng(7)
-alb, emi = Image.new("RGB", (1024, 1024), (30, 33, 40)), Image.new("RGB", (1024, 1024), (0, 0, 0))
-da, de = ImageDraw.Draw(alb), ImageDraw.Draw(emi)
-for row in range(16):
-    busy = rng.random() < 0.18
-    for col in range(16):
-        x0, y0 = col * 64 + 6, row * 64 + 12
-        da.rectangle((x0, y0, x0 + 52, y0 + 40), fill=(10, 14, 22))
-        if rng.random() < (0.85 if busy else 0.2):
-            tint = [(255, 196, 120), (255, 224, 170), (190, 220, 255), (235, 240, 255)][rng.integers(4)]
-            k = rng.uniform(0.25, 1.0)
-            de.rectangle((x0, y0, x0 + 52, y0 + 40), fill=tuple(int(c * k) for c in tint))
-            de.rectangle((x0, y0, x0 + 52, y0 + int(rng.integers(0, 18))), fill=tuple(int(c * k * 0.4) for c in tint))
-            for mx in (x0 + 17, x0 + 34):
-                de.line((mx, y0, mx, y0 + 40), fill=(20, 18, 16), width=3)
-alb.save(os.path.join(OUT, "facade_albedo.jpg"), quality=88)
-emi.save(os.path.join(OUT, "facade_emit.jpg"), quality=88)
+    rows = [paint(c, l, n, 40 + k) for k, (c, l, n) in enumerate((
+        ((150, 34, 30), "VOLTARA", "VTRU 204518 3"), ((24, 62, 118), "MAREA LINE", "MRLU 881204 0"),
+        ((26, 96, 82), "NEONBYTE", "NBTU 339051 7"), ((172, 104, 24), "", "PCCU 550912 4"),
+        ((168, 170, 166), "ORBIT", "ORBU 127734 1"), ((88, 36, 30), "", "KJCU 902266 8")))]
+    atlas = Image.fromarray((np.clip(np.concatenate(rows), 0, 1) * 255).astype(np.uint8))
+    atlas.resize((2048, 2048), Image.LANCZOS).save(os.path.join(OUT, "containers_albedo.jpg"), quality=86)
+
+    # ---- chain link fence
+    S = 512
+    y, x = np.mgrid[0:S, 0:S].astype(np.float32)
+    cell = S / 8
+    wire = np.clip(3.6 - np.minimum(np.abs(((x + y) % cell) - cell / 2), np.abs(((x - y) % cell) - cell / 2)), 0, 1)
+    rgba = np.zeros((S, S, 4), np.uint8)
+    rgba[..., :3] = 140
+    rgba[..., 3] = (wire * 255).astype(np.uint8)
+    Image.fromarray(rgba).save(os.path.join(OUT, "chainlink.png"))
+
+    # ---- lit windows
+    rng = np.random.default_rng(7)
+    alb, emi = Image.new("RGB", (1024, 1024), (30, 33, 40)), Image.new("RGB", (1024, 1024), (0, 0, 0))
+    da, de = ImageDraw.Draw(alb), ImageDraw.Draw(emi)
+    for row in range(16):
+        busy = rng.random() < 0.18
+        for col in range(16):
+            x0, y0 = col * 64 + 6, row * 64 + 12
+            da.rectangle((x0, y0, x0 + 52, y0 + 40), fill=(10, 14, 22))
+            if rng.random() < (0.85 if busy else 0.2):
+                tint = [(255, 196, 120), (255, 224, 170), (190, 220, 255), (235, 240, 255)][rng.integers(4)]
+                k = rng.uniform(0.25, 1.0)
+                de.rectangle((x0, y0, x0 + 52, y0 + 40), fill=tuple(int(c * k) for c in tint))
+                de.rectangle((x0, y0, x0 + 52, y0 + int(rng.integers(0, 18))), fill=tuple(int(c * k * 0.4) for c in tint))
+                for mx in (x0 + 17, x0 + 34):
+                    de.line((mx, y0, mx, y0 + 40), fill=(20, 18, 16), width=3)
+    alb.save(os.path.join(OUT, "facade_albedo.jpg"), quality=88)
+    emi.save(os.path.join(OUT, "facade_emit.jpg"), quality=88)
 
 # ---- sign atlas: eight boards of 1024 x 128
-SIGNS = [("HARBOR NIGHT", (240, 244, 255), (8, 14, 30)), ("KAIJU COLA", (255, 235, 235), (170, 14, 36)),
+TITLE = {"harbor_night": "HARBOR NIGHT", "alpine_pass": "ALPENPASS"}[TRACK]
+SIGNS = [(TITLE, (240, 244, 255), (8, 14, 30)), ("KAIJU COLA", (255, 235, 235), (170, 14, 36)),
          ("NEONBYTE", (255, 70, 210), (12, 4, 22)), ("VOLTARA", (60, 220, 255), (4, 10, 24)),
          ("ORBIT OIL", (20, 20, 24), (240, 180, 10)), ("MAREA LINE", (150, 255, 215), (4, 60, 56)),
          ("PICCO TYRES", (255, 210, 30), (16, 16, 16)), ("", (255, 255, 255), (200, 24, 24))]
@@ -160,5 +172,5 @@ for k, (label, fg, bg) in enumerate(SIGNS):
             d.polygon([(x0, 16), (x0 + 60, 16), (x0 + 112, 64), (x0 + 60, 112), (x0, 112), (x0 + 52, 64)], fill=fg)
     atlas.paste(im, (0, k * 128))
 atlas.save(os.path.join(OUT, "signs_albedo.jpg"), quality=90)
-shutil.copyfile(os.path.join(SRC, "sky.hdr"), os.path.join(os.path.dirname(OUT.rstrip("/")), "sky.hdr"))
+shutil.copyfile(os.path.join(SRC, f"sky_{TRACK}.hdr"), os.path.join(os.path.dirname(OUT.rstrip("/")), "sky.hdr"))
 print("textures written")

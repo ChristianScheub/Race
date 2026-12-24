@@ -27,3 +27,10 @@ Alles von Poly Haven, CC0. Die Fotos und Scans werden beim Bauen geladen (`tools
 | https://polyhaven.com/a/wooden_crate_02 | James Ray Cock, Jurita Burger | CC0 | Kisten |
 | https://polyhaven.com/a/old_tyre | MP | CC0 | Reifenstapel |
 | https://polyhaven.com/a/kloppenheim_07_puresky | Greg Zaal, Jarod Guest | CC0 | Nachthimmel |
+| https://polyhaven.com/a/aerial_grass_rock | Rob Tuytel | CC0 | Wiese (Alpenpass) |
+| https://polyhaven.com/a/rock_face_03 | Dario Barresi, Rico Cilliers | CC0 | Fels (Alpenpass) |
+| https://polyhaven.com/a/snow_02 | Rob Tuytel | CC0 | Schnee (Alpenpass) |
+| https://polyhaven.com/a/fir_sapling_medium | Rob Tuytel, Rico Cilliers | CC0 | Tannen, als Karten gerendert (Alpenpass) |
+| https://polyhaven.com/a/rock_moss_set_01 | Kless Gyzen | CC0 | Steine (Alpenpass) |
+| https://polyhaven.com/a/boulder_01 | Rico Cilliers | CC0 | Findlinge (Alpenpass) |
+| https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky | Greg Zaal, Jarod Guest | CC0 | Taghimmel (Alpenpass) |

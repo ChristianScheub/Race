@@ -1,4 +1,4 @@
-"""Rebuilds the tracks: python build.py <work dir>
+"""Rebuilds the tracks: python build.py <work dir> [track id ...]
 
 Needs `pip install bpy numpy pillow` (Python 3.13) and network access to polyhaven.com.
 """
@@ -12,10 +12,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 if __name__ == "__main__":
     work = os.path.abspath(sys.argv[1])
-    subprocess.run([sys.executable, "-I", os.path.join(HERE, "fetch_ph.py"), work], check=True)
-    import harbor
+    import alpine
     import environment
-    tex = os.path.join(harbor.OUT, "tex")
-    subprocess.run([sys.executable, os.path.join(HERE, "textures.py"), work, tex], check=True)
-    harbor.Harbor(work).build()
-    environment.write(harbor.ID)
+    import harbor
+    wanted = sys.argv[2:] or ["harbor_night", "alpine_pass"]
+    for track_id, builder in (("harbor_night", harbor.Harbor), ("alpine_pass", alpine.Alpine)):
+        if track_id not in wanted:
+            continue
+        subprocess.run([sys.executable, "-I", os.path.join(HERE, "fetch_ph.py"), work, track_id], check=True)
+        tex = os.path.join(harbor.ROOT, "assets", "tracks", track_id, "tex")
+        subprocess.run([sys.executable, os.path.join(HERE, "textures.py"), work, tex, track_id], check=True)
+        builder(work).build()
+        environment.write(track_id)

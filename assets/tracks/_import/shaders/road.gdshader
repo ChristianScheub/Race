@@ -8,6 +8,9 @@ uniform sampler2D noise_map : filter_linear_mipmap, repeat_enable;
 uniform sampler2D lightmap : hint_default_black, filter_linear, repeat_disable;
 uniform vec2 map_origin;
 uniform vec2 map_size;
+uniform float wetness = 1.0;
+uniform float road_half = 7.0;
+uniform vec3 centre_paint : source_color = vec3(0.73, 0.74, 0.71);
 varying vec3 world;
 
 void vertex() {
@@ -56,17 +59,24 @@ void fragment() {
 	base = mix(base, texture(albedo_map, p.yx / 17.0).rgb, 0.4);
 	vec3 big = texture(noise_map, p / 47.0).rgb;
 	vec3 mid = texture(noise_map, p / 13.0).rgb;
-	float puddle = smoothstep(0.45, 0.56, big.r * 0.65 + mid.g * 0.35);
+	float puddle = smoothstep(0.45, 0.56, big.r * 0.65 + mid.g * 0.35) * wetness;
 	float rubber = (exp(-pow((abs(across) - 2.2) / 0.55, 2.0)) + exp(-pow((abs(across) - 4.3) / 0.55, 2.0)))
 			* smoothstep(0.3, 0.65, texture(noise_map, vec2(across / 3.0, along / 41.0)).g);
-	float paint = max(line_at(abs(across), 6.6, 0.09), line_at(across, 0.0, 0.08) * step(fract(along / 9.0), 0.42));
+	float edge_paint = line_at(abs(across), road_half - 0.4, 0.09);
+	float centre = line_at(across, 0.0, 0.08) * step(fract(along / 9.0), 0.42);
+	float paint = max(edge_paint, centre);
 	// paint wears off in the wheel tracks and flakes everywhere
 	paint *= smoothstep(0.36, 0.56, texture(noise_map, p / 1.9).b + 0.06) * (1.0 - 0.5 * clamp(rubber, 0.0, 1.0));
 	vec3 colour = base * 0.8 * (1.0 - 0.4 * clamp(rubber, 0.0, 1.0)) * mix(0.88, 1.1, mid.b);
-	colour = mix(colour, vec3(0.5, 0.51, 0.48), paint * 0.8);
+	colour = mix(colour, mix(vec3(0.5, 0.51, 0.48), centre_paint * 0.7, step(0.01, centre)), paint * 0.8);
 	colour *= mix(1.0, 0.45, puddle);
+	colour *= mix(vec3(2.3, 2.25, 2.2), vec3(1.0), wetness);  // dry asphalt is far lighter than wet
+	// dry mountain roads end in a gravel shoulder
+	float gravel = smoothstep(0.0, 0.25, abs(across) - road_half - 0.45 + (mid.r - 0.5) * 0.5) * (1.0 - wetness);
+	colour = mix(colour, texture(albedo_map, p / 1.3).rgb * vec3(4.2, 3.5, 2.6) * mix(0.8, 1.2, mid.g), gravel);
 	ALBEDO = colour;
 	ROUGHNESS = mix(clamp(texture(rough_map, p / 3.6).r * mix(0.35, 0.65, mid.r), 0.12, 0.55), 0.03, puddle);
+	ROUGHNESS = mix(0.85, ROUGHNESS, wetness);
 	SPECULAR = 0.55;
 	NORMAL_MAP = mix(texture(normal_map, p / 3.6).rgb, vec3(0.5, 0.5, 1.0), max(puddle * 0.95, 0.45));
 	vec3 stored = texture(lightmap, (world.xz - map_origin) / map_size).rgb;
@@ -79,6 +89,6 @@ void fragment() {
 	vec2 ripple = texture(normal_map, p / 3.6).rg - 0.5;
 	vec3 local = vec3(dot(to_eye.xz, right), dot(to_eye.xz, ahead), to_eye.y);
 	local.xy += ripple * mix(0.06, 0.008, puddle);
-	float wet = mix(0.34, 1.35, puddle) * (0.25 + 0.75 * grazing);
+	float wet = mix(0.34, 1.35, puddle) * (0.25 + 0.75 * grazing) * wetness;
 	EMISSION = colour * light + light * grazing * mix(0.05, 0.18, puddle) + mirrored(across, along, local) * wet;
 }

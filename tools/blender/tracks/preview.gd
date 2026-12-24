@@ -1,16 +1,25 @@
 extends SceneTree
 ## Photographs a track with whatever renderer the project is started with.
-## Arguments: <output prefix> <quality> [view ...]
+## Arguments: <output prefix> <quality> <track id> [view ...]
 
-const ID := "harbor_night"
-## name: [distance along the track in m, lateral, height, look-ahead in m, lateral there, field of view]
-const VIEWS: Dictionary = {
-	"start": [-30.0, 1.5, 2.0, 40.0, 0.0, 55.0],
-	"quay": [78.0, -2.0, 2.3, 45.0, -3.0, 58.0],
-	"curve": [430.0, 1.0, 2.0, 38.0, 0.0, 62.0],
-	"water": [8.0, -3.5, 3.4, 34.0, -24.0, 62.0],
-	"gate": [660.0, -1.5, 2.0, 45.0, 0.0, 58.0],
-	"bridge": [1420.0, 1.5, 2.0, 40.0, 0.0, 58.0],
+## per track, name: [distance along the track in m, lateral, height, look-ahead in m, lateral there, field of view]
+const VIEW_SETS: Dictionary = {
+	"harbor_night": {
+		"start": [-30.0, 1.5, 2.0, 40.0, 0.0, 55.0],
+		"quay": [78.0, -2.0, 2.3, 45.0, -3.0, 58.0],
+		"curve": [430.0, 1.0, 2.0, 38.0, 0.0, 62.0],
+		"water": [8.0, -3.5, 3.4, 34.0, -24.0, 62.0],
+		"gate": [660.0, -1.5, 2.0, 45.0, 0.0, 58.0],
+		"bridge": [1420.0, 1.5, 2.0, 40.0, 0.0, 58.0],
+	},
+	"alpine_pass": {
+		"start": [42.0, 1.0, 2.0, 40.0, 0.0, 58.0],
+		"forest": [470.0, 0.0, 2.0, 45.0, 0.0, 62.0],
+		"gallery": [900.0, 1.0, 2.0, 40.0, 0.0, 62.0],
+		"cable": [1500.0, -1.0, 2.4, 60.0, 0.0, 65.0],
+		"cliff": [2230.0, 0.0, 2.0, 45.0, 0.0, 62.0],
+		"high": [1900.0, 1.0, 7.0, 60.0, 0.0, 65.0],
+	},
 }
 
 
@@ -20,8 +29,10 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
+	var id := args[2]
+	var views: Dictionary = VIEW_SETS[id]
 	root.size = Vector2i(1920, 1080)
-	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/tracks/%s.json" % ID))
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/tracks/%s.json" % id))
 	var line := PackedVector3Array()
 	for p: Array in data["centerline"]:
 		line.append(Vector3(p[0], p[1], p[2]))
@@ -31,7 +42,7 @@ func _run() -> void:
 	var step := length / line.size()
 
 	root.add_child((load(data["model"]) as PackedScene).instantiate())
-	var environment := (load("res://assets/tracks/%s/%s_env.tscn" % [ID, ID]) as PackedScene).instantiate()
+	var environment := (load("res://assets/tracks/%s/%s_env.tscn" % [id, id]) as PackedScene).instantiate()
 	environment.set("quality", args[1])
 	root.add_child(environment)
 	var camera := Camera3D.new()
@@ -46,12 +57,12 @@ func _run() -> void:
 		var b := line[(i + 1) % line.size()]
 		return a.lerp(b, f - floorf(f)) + (b - a).normalized().cross(Vector3.UP) * lateral
 
-	var names: Array = args.slice(2) if args.size() > 2 else VIEWS.keys() + ["top"]
+	var names: Array = args.slice(3) if args.size() > 3 else views.keys() + ["top"]
 	for view: String in names:
 		if view == "top":
 			await _top(camera, environment, line, args)
 			continue
-		var v: Array = VIEWS[view]
+		var v: Array = views[view]
 		camera.fov = v[5]
 		var eye: Vector3 = point.call(v[0], v[1]) + Vector3(0, v[2], 0)
 		var target: Vector3 = point.call(v[0] + v[3], v[4]) + Vector3(0, 1.4, 0)

@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from glb import Glb  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
-TRACKS = {"harbor_night": "circuit"}
+TRACKS = {"harbor_night": "circuit", "alpine_pass": "sprint"}
 VERGE = 2.8
 MIN_RADIUS = 22.0
 MAX_GRADE = 0.12

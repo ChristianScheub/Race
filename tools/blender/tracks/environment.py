@@ -35,16 +35,37 @@ def settings(path, text):
             f.write(text)
 
 
+DAY = {"energy_multiplier = 0.26": "energy_multiplier = 0.9",
+       "ambient_light_source = 2": "ambient_light_source = 3", "ambient_light_energy = 0.9": "ambient_light_energy = 0.9",
+       "tonemap_exposure = 1.45": "tonemap_exposure = 1.0", "glow_intensity = 0.6": "glow_intensity = 0.25",
+       "fog_light_color = Color(0.07, 0.09, 0.14, 1)": "fog_light_color = Color(0.62, 0.72, 0.85, 1)",
+       "fog_density = 0.0018": "fog_density = 0.00038", "adjustment_saturation = 1.08": "adjustment_saturation = 1.12",
+       "Color(0.6, 0.72, 1, 1)": "Color(1, 0.94, 0.84, 1)", "light_energy = 0.45": "light_energy = 1.5",
+       "directional_shadow_max_distance = 80.0": "directional_shadow_max_distance = 110.0"}
+
+
+def day(tscn):
+    for night, value in DAY.items():
+        assert night in tscn, night
+        tscn = tscn.replace(night, value)
+    return tscn
+
+
 def write(track_id):
     out = os.path.join(ROOT, "assets", "tracks", track_id)
+    lightmap = os.path.join(out, "lightmap.png")
     settings(os.path.join(out, track_id + ".glb"), SCENE_SETTINGS)
     for name in os.listdir(os.path.join(out, "tex")):
         if not name.endswith(".import"):
             normal = 1 if "_normal" in name else 0
             settings(os.path.join(out, "tex", name), TEXTURE_SETTINGS.format(mode=2, normal=normal, mipmaps="true"))
-    settings(os.path.join(out, "lightmap.png"), TEXTURE_SETTINGS.format(mode=0, normal=0, mipmaps="false"))
-    with open(os.path.join(out, "lights.json")) as f:
-        lamps = json.load(f)["lamps"]
+    if os.path.exists(lightmap):
+        settings(lightmap, TEXTURE_SETTINGS.format(mode=0, normal=0, mipmaps="false"))
+    if not os.path.exists(lightmap):
+        lamps = []
+    else:
+        with open(os.path.join(out, "lights.json")) as f:
+            lamps = json.load(f)["lamps"]
     nodes = []
     for k, (x, y, z, r, g, b) in enumerate(lamps):
         nodes.append(f"""[node name="Lamp{k:03d}" type="SpotLight3D" parent="Lamps"]
@@ -106,5 +127,7 @@ directional_shadow_max_distance = 80.0
 [node name="Lamps" type="Node3D" parent="."]
 
 """ + "\n".join(nodes)
+    if track_id == "alpine_pass":
+        tscn = day(tscn)
     with open(os.path.join(out, track_id + "_env.tscn"), "w") as f:
         f.write(tscn)

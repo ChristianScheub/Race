@@ -1,13 +1,19 @@
-"""Downloads the Poly Haven assets (all CC0) used by the tracks. Usage: fetch_ph.py <out>"""
+"""Downloads the Poly Haven assets (all CC0) used by the tracks. Usage: fetch_ph.py <out> <track id>"""
 import hashlib
 import json
 import os
 import sys
 import urllib.request
 
-HDRI = ("kloppenheim_07_puresky", "2k")
-TEXTURES = ["asphalt_pit_lane", "concrete_floor_worn_001", "rusty_metal_02"]
-MODELS = ["concrete_road_barrier", "Barrel_01", "barrel_03", "wooden_crate_02", "old_tyre"]
+SETS = {
+    "harbor_night": {"hdri": ("kloppenheim_07_puresky", "2k"),
+                     "textures": ["asphalt_pit_lane", "concrete_floor_worn_001", "rusty_metal_02"],
+                     "models": ["concrete_road_barrier", "Barrel_01", "barrel_03", "wooden_crate_02", "old_tyre"]},
+    "alpine_pass": {"hdri": ("kloofendal_48d_partly_cloudy_puresky", "2k"),
+                    "textures": ["asphalt_pit_lane", "concrete_floor_worn_001", "rusty_metal_02",
+                                 "aerial_grass_rock", "rock_face_03", "snow_02"],
+                    "models": ["fir_sapling_medium", "rock_moss_set_01", "boulder_01"]},
+}
 
 
 def get(url):
@@ -32,13 +38,14 @@ def files(asset):
 
 
 if __name__ == "__main__":
-    out = sys.argv[1]
-    save(files(HDRI[0])["hdri"][HDRI[1]]["hdr"], f"{out}/sky.hdr")
-    for name in TEXTURES:
+    out, chosen = sys.argv[1], SETS[sys.argv[2]]
+    name, size = chosen["hdri"]
+    save(files(name)["hdri"][size]["hdr"], f"{out}/sky_{sys.argv[2]}.hdr")
+    for name in chosen["textures"]:
         info = files(name)
         for key, short in (("Diffuse", "diff"), ("nor_gl", "normal"), ("Rough", "rough")):
             save(info[key]["2k"]["jpg"], f"{out}/tex/{name}_{short}.jpg")
-    for name in MODELS:
+    for name in chosen["models"]:
         entry = files(name)["gltf"]["1k"]["gltf"]
         save(entry, f"{out}/models/{name}/{name}.gltf")
         for relative, sub in entry["include"].items():

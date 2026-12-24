@@ -1,0 +1,427 @@
+"""Alpine Pass: a climbing sprint with switchbacks, in the photo look."""
+import json
+import os
+
+import bpy
+import numpy as np
+
+import impostor
+from harbor import ROOT, Harbor
+from layouts import ALPINE, ALPINE_HEIGHTS
+from path import Track, yaw_deg
+from scene import B, Mesh, add, export, material, reset
+
+ID = "alpine_pass"
+OUT = os.path.join(ROOT, "assets", "tracks", ID)
+HALF, WALL = 5.5, 8.3
+
+
+def smooth(x):
+    x = np.clip(x, 0, 1)
+    return x * x * (3 - 2 * x)
+
+
+def value_noise(seed, scale):
+    table = np.random.default_rng(seed).random((64, 64))
+
+    def f(x, z, octaves=4):
+        total, amp, norm = 0.0, 1.0, 0.0
+        for o in range(octaves):
+            u, v = np.asarray(x) / scale * 2 ** o, np.asarray(z) / scale * 2 ** o
+            i, j = np.floor(u).astype(int), np.floor(v).astype(int)
+            a, b = smooth(u - i), smooth(v - j)
+            p = lambda di, dj: table[(j + dj) % 64, (i + di) % 64]  # noqa: E731
+            total += amp * ((p(0, 0) * (1 - a) + p(1, 0) * a) * (1 - b) + (p(0, 1) * (1 - a) + p(1, 1) * a) * b)
+            norm += amp
+            amp *= 0.5
+        return total / norm
+
+    return f
+
+
+class Alpine(Harbor):
+    wall = WALL
+
+    def __init__(self, sources):
+        # the fir cards are rendered first: rendering uses its own Blender scene
+        tex = os.path.join(OUT, "tex")
+        os.makedirs(tex, exist_ok=True)
+        self.cards = {"fir_a": impostor.render(sources, "fir_sapling_medium", os.path.join(tex, "fir_a.png"), 0),
+                      "fir_b": impostor.render(sources, "fir_sapling_medium", os.path.join(tex, "fir_b.png"), 1)}
+        reset()
+        self.sources = sources
+        self.rng = np.random.default_rng(202)
+        self.track = Track(ALPINE, False, ALPINE_HEIGHTS, smooth_m=90)
+        self.length = self.track.length
+        self.start, self.finish = 70.0, self.length - 80.0
+        self.chunks, self.lights, self.taken, self.prefabs, self.count = {}, [], [], {}, {}
+        self.big = value_noise(31, 620.0)
+        self.mid = value_noise(32, 140.0)
+
+    # ------------------------------------------------------------- terrain
+    def natural(self, x, z, d):
+        p = self.track.p
+        order = np.argsort(p[:, 2])
+        base = np.interp(z, p[order, 2], p[order, 1]) - 1.0
+        rise = smooth((d - 20) / 230) * (25 + 330 * np.clip(self.big(x, z, 6) - 0.3, 0, 1))
+        valley = -smooth((d - 16) / 110) * 95 * smooth((x - 215) / 90)
+        rough = smooth((d - 14) / 50) * (self.mid(x, z) - 0.5) * 26
+        return base + rise * (1 - smooth((x - 215) / 110)) + valley + rough
+
+    def heights(self, xs, zs, drop):
+        """Terrain height grid that always stays below the road."""
+        gx, gz = np.meshgrid(xs, zs)
+        pts = np.stack([gx.ravel(), gz.ravel()], 1)
+        dist, _ = self.track.nearest(pts)
+        flat = HALF + (xs[1] - xs[0]) + 3.0
+        ref = np.empty(len(pts))
+        c, cy = self.track.p[:, [0, 2]], self.track.p[:, 1]
+        for a in range(0, len(pts), 3000):
+            d = np.sqrt(((pts[a:a + 3000, None, :] - c[None]) ** 2).sum(-1))
+            w = 1.0 / np.maximum(d - flat, 0.4) ** 4
+            ref[a:a + 3000] = (w * cy).sum(1) / w.sum(1)
+        k = smooth((dist - flat) / 34.0)
+        h = (ref - drop) * (1 - k) + self.natural(pts[:, 0], pts[:, 1], dist) * k
+        return gx, gz, h.reshape(gx.shape), dist.reshape(gx.shape)
+
+    def grid_object(self, name, gx, gz, h, keep):
+        """Smooth mesh from the cells of a height grid selected by `keep`."""
+        rows, cols = h.shape
+        used = {}
+        verts, faces = [], []
+
+        def vertex(i, j):
+            if (i, j) not in used:
+                used[(i, j)] = len(verts)
+                verts.append(B((gx[i, j], h[i, j], gz[i, j])))
+            return used[(i, j)]
+
+        for i in range(rows - 1):
+            for j in range(cols - 1):
+                if keep[i, j]:
+                    faces.append([vertex(i + 1, j), vertex(i + 1, j + 1), vertex(i, j + 1), vertex(i, j)])
+        if not faces:
+            return
+        me = bpy.data.meshes.new(name)
+        me.from_pydata(verts, [], faces)
+        me.materials.append(material("terrain"))
+        me.polygons.foreach_set("use_smooth", np.ones(len(faces), bool))
+        me.update()
+        add(me, name)
+
+    def terrain(self):
+        p = self.track.p
+        lo, hi = p[:, [0, 2]].min(0) - 190, p[:, [0, 2]].max(0) + 190
+        xs, zs = np.arange(lo[0], hi[0] + 7, 7.0), np.arange(lo[1], hi[1] + 7, 7.0)
+        gx, gz, h, dist = self.heights(xs, zs, 0.55)
+        self.grid = (xs, zs, h)
+        cd = (dist[:-1, :-1] + dist[1:, 1:]) / 2
+        near = cd < 45
+        self.grid_object("Ground-col", gx, gz, h, near)
+        block = 30
+        for i in range(0, cd.shape[0], block):
+            for j in range(0, cd.shape[1], block):
+                part = ~near[i:i + block, j:j + block]
+                self.grid_object(f"Terrain_{i}_{j}", gx[i:i + block + 1, j:j + block + 1],
+                                 gz[i:i + block + 1, j:j + block + 1], h[i:i + block + 1, j:j + block + 1], part)
+        # the mountains around, coarse
+        far_lo, far_hi = lo - 1100, hi + 1100
+        xs2, zs2 = np.arange(far_lo[0], far_hi[0], 45.0), np.arange(far_lo[1], far_hi[1], 45.0)
+        fx, fz = np.meshgrid(xs2, zs2)
+        dx = np.maximum(np.maximum(lo[0] - fx, fx - hi[0]), 0)
+        dz = np.maximum(np.maximum(lo[1] - fz, fz - hi[1]), 0)
+        out = np.hypot(dx, dz)
+        base = np.interp(fz, p[np.argsort(p[:, 2]), 2], p[np.argsort(p[:, 2]), 1])
+        ridge = 1 - np.abs(self.big(fx * 0.8, fz * 0.8, 6) * 2 - 1)
+        fh = base + 30 + smooth(out / 650) * 430 * ridge ** 2 + (self.mid(fx, fz) - 0.5) * 45
+        fh -= smooth((fx - 300) / 250) * smooth(1 - out / 900) * 120
+        # meet the near terrain at its border
+        ix = np.clip(((fx - xs[0]) / 7.0).astype(int), 0, len(xs) - 1)
+        iz = np.clip(((fz - zs[0]) / 7.0).astype(int), 0, len(zs) - 1)
+        k = smooth(out / 160)
+        fh = (h[iz, ix] - 2.0) * (1 - k) + fh * k
+        inside = (fx[:-1, :-1] > lo[0] + 40) & (fx[1:, 1:] < hi[0] - 40) & (fz[:-1, :-1] > lo[1] + 40) & (fz[1:, 1:] < hi[1] - 40)
+        self.grid_object("Terrain_far", fx, fz, fh, ~inside)
+
+    def height(self, x, z):
+        xs, zs, h = self.grid
+        fx = np.clip((x - xs[0]) / (xs[1] - xs[0]), 0, len(xs) - 1.001)
+        fz = np.clip((z - zs[0]) / (zs[1] - zs[0]), 0, len(zs) - 1.001)
+        i, j = int(fx), int(fz)
+        fx, fz = fx - i, fz - j
+        return float((h[j, i] * (1 - fx) + h[j, i + 1] * fx) * (1 - fz) + (h[j + 1, i] * (1 - fx) + h[j + 1, i + 1] * fx) * fz)
+
+    # ------------------------------------------------------- road and rails
+    def road(self):
+        t = self.track
+        lat = [-WALL - 0.3, -HALF - 0.6, -HALF, 0, HALF, HALF + 0.6, WALL + 0.3]
+        lift = [-0.06, 0, 0, 0, 0, 0, -0.06]
+        rows = [[t.offset(i, l, y) for l, y in zip(lat, lift)] for i in range(t.n)]
+        whole = self.mesh("Road-col")
+        for i in range(t.n - 1):
+            part = self.mesh(f"Roadvis_{int(t.s[i] // 60)}")
+            ti, tj = ((t.t[n][0] * 0.5 + 0.5, t.t[n][2] * 0.5 + 0.5, 0.0) for n in (i, i + 1))
+            for k in range(len(lat) - 1):
+                quad = [rows[i][k], rows[i][k + 1], rows[i + 1][k + 1], rows[i + 1][k]]
+                uvs = [(lat[k], t.s[i]), (lat[k + 1], t.s[i]), (lat[k + 1], t.s[i + 1]), (lat[k], t.s[i + 1])]
+                for m in (whole, part):
+                    m.face(quad, "road", [(u / 3.0, v / 3.0) for u, v in uvs], colour=[ti, ti, tj, tj])
+
+    def rails(self):
+        """Galvanised W-beam guardrail with posts, and the collision walls behind it."""
+        profile = [(0.0, 0.45), (-0.07, 0.52), (0.0, 0.60), (-0.07, 0.68), (0.0, 0.76)]
+        wall = self.mesh("Barrier-colonly")
+        for side in (-1, 1):
+            for s in np.arange(0, self.length - 1, 4.0):
+                s1 = min(s + 4.0, self.length)
+                a, b = self.at(s, side * WALL), self.at(s1, side * WALL)
+                ra, rb = self.frame(s)[2] * side, self.frame(s1)[2] * side
+                m = self.chunk("Rail", a)
+                for (d0, y0), (d1, y1) in zip(profile, profile[1:]):
+                    m.face([a + ra * d0 + [0, y0, 0], b + rb * d0 + [0, y0, 0], b + rb * d1 + [0, y1, 0],
+                            a + ra * d1 + [0, y1, 0]], "steel")
+                post = a + ra * 0.07
+                m.box("steel", post + [0, 0.35, 0], (0.1, 0.95, 0.1), yaw=self.frame(s)[3], colour=(0.55, 0.57, 0.6))
+                m.box("emit", post + [0, 0.66, 0] - ra * 0.16, (0.05, 0.09, 0.05), colour=(0.5, 0.2, 0.02))
+                q = [a + [0, -0.4, 0], b + [0, -0.4, 0], b + [0, 1.8, 0], a + [0, 1.8, 0]]
+                wall.face(q, "steel")
+                wall.face(q[::-1], "steel")
+        for s in (0.0, self.length):
+            a, b = self.at(s, -WALL, -0.4), self.at(s, WALL, -0.4)
+            q = [a, b, b + [0, 2.2, 0], a + [0, 2.2, 0]]
+            wall.face(q, "steel")
+            wall.face(q[::-1], "steel")
+
+    # ------------------------------------------------------------- nature
+    def card(self, name, key):
+        """Three crossed planes with the rendered tree; 1 m tall, scaled per copy."""
+        width, frame = self.cards[key]
+        w = width / frame / 2
+        m = Mesh()
+        for k in range(3):
+            a = k * np.pi / 3
+            dx, dz = np.cos(a) * w, -np.sin(a) * w
+            m.face([(-dx, 0, -dz), (dx, 0, dz), (dx, 1, dz), (-dx, 1, -dz)], key, [(0, 0), (1, 0), (1, 1), (0, 1)])
+        me = m.data(name)
+        # light the planes like a soft crown, not like three walls
+        normals = [B((0, 1, 0.001))] * len(me.vertices)
+        me.polygons.foreach_set("use_smooth", np.ones(len(me.polygons), bool))
+        me.normals_split_custom_set_from_vertices(normals)
+        self.prefabs[name] = me
+
+    def scatter(self, count, box, dmin, dmax):
+        x0, x1, z0, z1 = box
+        pts = self.rng.random((count * 4, 2)) * [x1 - x0, z1 - z0] + [x0, z0]
+        d, _ = self.track.nearest(pts)
+        return pts[(d > dmin) & (d < dmax)][:count]
+
+    def scaled(self, name, pos, yaw, scale):
+        n = self.count.get(name, 0)
+        self.count[name] = n + 1
+        ob = add(self.prefabs[name], f"{name}_{n:04d}", pos, yaw)
+        ob.scale = (scale, scale, scale)
+
+    def forest(self):
+        self.card("TreeA", "fir_a")
+        self.card("TreeB", "fir_b")
+        self.card("Shrub", "fir_b")
+        p = self.track.p
+        box = (p[:, 0].min() - 170, p[:, 0].max() + 170, p[:, 2].min() - 150, p[:, 2].max() + 120)
+        wood = value_noise(41, 150.0)
+        placed = 0
+        for x, z in self.scatter(16000, box, WALL + 5.0, 170):
+            y = self.height(x, z)
+            if wood(x, z) < 0.5 or y > 170 or any((x - a) ** 2 + (z - b) ** 2 < r * r for a, b, r in self.taken):
+                continue
+            self.scaled(("TreeA", "TreeB")[placed % 2], (x, y - 0.5, z), self.rng.uniform(0, 6.3), self.rng.uniform(8, 17))
+            placed += 1
+            if placed >= 4200:
+                break
+        for x, z in self.scatter(1500, box, WALL + 2.0, 30):
+            self.scaled("Shrub", (x, self.height(x, z) - 0.15, z), self.rng.uniform(0, 6.3), self.rng.uniform(0.7, 2.2))
+
+    def rocks(self):
+        self.scan("boulder_01", 350, "Boulder")
+        self.scan("rock_moss_set_01", 700, "Stones")
+        p = self.track.p
+        box = (p[:, 0].min() - 100, p[:, 0].max() + 100, p[:, 2].min() - 80, p[:, 2].max() + 80)
+        for x, z in self.scatter(420, box, WALL + 4.0, 70):
+            self.scaled("Boulder", (x, self.height(x, z) - 0.3, z), self.rng.uniform(0, 6.3), self.rng.uniform(0.8, 2.6))
+        for x, z in self.scatter(120, box, WALL + 6.0, 55):
+            self.scaled("Stones", (x, self.height(x, z) - 0.3, z), self.rng.uniform(0, 6.3), self.rng.uniform(0.6, 1.3))
+        for k, (f0, f1, side) in enumerate(((0.13, 0.2, -1), (0.37, 0.44, 1), (0.62, 0.66, -1),
+                                            (0.79, 0.84, -1), (0.79, 0.84, 1))):
+            self.cutting(k, self.length * f0, self.length * f1, side)
+
+    def cutting(self, key, s0, s1, side):
+        """A blasted rock face right beside the road, with boulders fallen to its foot."""
+        steps = int((s1 - s0) / 2.5)
+        levels = 9
+        grid = np.zeros((steps + 1, levels + 3, 3))
+        ok = np.ones(steps + 1, bool)
+        for i in range(steps + 1):
+            s = s0 + i * 2.5
+            ramp = smooth(min(i, steps - i) / 8.0)
+            tall = (6.0 + 13.0 * self.mid(s * 2.3, key * 40.0, 3)) * (0.15 + 0.85 * ramp)
+            base = self.at(s, side * (WALL + 2.4))
+            out = self.frame(s)[2] * side
+            for j in range(levels + 1):
+                f = j / levels
+                bulge = (self.mid(s * 9.0, j * 37.0 + key, 4) - 0.45) * 5.0
+                ledge = 1.1 * (j // 3)
+                grid[i, j] = base + out * (f * 2.0 + ledge + max(bulge, -1.0) + self.rng.uniform(-0.25, 0.25)) + [0, f * tall - 0.8, 0]
+            for j, (back, drop) in enumerate(((9.0, 0.2), (18.0, 1.0)), levels + 1):
+                q = grid[i, levels] + out * back
+                q[1] = grid[i, levels][1] * (1 - drop) + (self.height(q[0], q[2]) - 1.0) * drop + (1.0 - drop) * 0.8
+                grid[i, j] = q
+            ok[i] = self.track.nearest(grid[i][:, [0, 2]])[0].min() > WALL + 0.6
+        verts = [B(v) for v in grid.reshape(-1, 3)]
+        columns = levels + 3
+        faces = []
+        for i in range(steps):
+            if not (ok[i] and ok[i + 1]):
+                continue
+            for j in range(columns - 1):
+                a, b, c, d = i * columns + j, (i + 1) * columns + j, (i + 1) * columns + j + 1, i * columns + j + 1
+                faces.append([a, b, c, d] if side > 0 else [d, c, b, a])
+        me = bpy.data.meshes.new(f"Cutting_{key}")
+        me.from_pydata(verts, [], faces)
+        me.materials.append(material("cliff"))
+        me.update()
+        add(me, f"Cutting_{key}")
+        for i in range(4, steps - 4, 5):
+            q = self.at(s0 + i * 2.5, side * (WALL + 2.0))
+            self.scaled("Boulder", (q[0], q[1] - 0.25, q[2]), self.rng.uniform(0, 6.3), self.rng.uniform(0.35, 0.8))
+            self.taken.append((q[0], q[2], 16.0))
+
+    # ------------------------------------------------------------ landmarks
+    def gallery(self, s0, length=56.0):
+        m = self.mesh("Gallery")
+        w = WALL + 0.9
+        for k in range(int(length / 7)):
+            a, b = s0 + k * 7, s0 + (k + 1) * 7
+
+            def q(s, x, y):
+                return self.at(s, x, y)
+
+            m.face([q(a, -w - 1, 7.1), q(a, w + 1, 7.1), q(b, w + 1, 7.1), q(b, -w - 1, 7.1)], "concrete")
+            m.face([q(a, -w - 1, 6.1), q(b, -w - 1, 6.1), q(b, w + 1, 6.1), q(a, w + 1, 6.1)], "concrete")
+            for x in (-w - 1, w + 1):
+                m.face([q(a, x, 6.1), q(b, x, 6.1), q(b, x, 7.1), q(a, x, 7.1)], "concrete")
+            m.face([q(a, -w, -0.4), q(b, -w, -0.4), q(b, -w, 6.1), q(a, -w, 6.1)], "concrete")
+            m.box("concrete", q(a, w, 3.0), (0.8, 6.4, 0.9), yaw=self.frame(a)[3])
+            m.box("emit", q(a + 3.5, 0, 6.05), (0.8, 0.08, 1.6), yaw=self.frame(a)[3], colour=(1.0, 0.8, 0.5))
+        for s in (s0, s0 + int(length / 7) * 7):
+            p, fwd, right, yaw = self.frame(s)
+            m.box("concrete", p + [0, 6.6, 0], (w * 2 + 2.4, 1.3, 0.7), yaw=yaw)
+
+    def chalet(self, s, side, off, wide):
+        p, fwd, right, yaw = self.frame(s)
+        q = p + right * side * off
+        if self.track.nearest([(q[0], q[2])])[0][0] < WALL + 7:
+            return
+        y = self.height(q[0], q[2])
+        self.taken.append((q[0], q[2], 13.0))
+        m = self.mesh(f"Chalet_{int(s)}_{side}")
+        c = np.array([q[0], y, q[2]])
+
+        def at(x, h, z):
+            return c + right * x + fwd * z + [0, h, 0]
+
+        m.box("concrete", at(0, 1.0, 0), (7.6, 2.4, wide), yaw=yaw)
+        m.box("wood", at(0, 3.6, 0), (7.8, 2.8, wide + 0.2), yaw=yaw)
+        for end in (-wide / 2 - 0.9, wide / 2 + 0.9):
+            m.face([at(-4.0, 5.0, end * 0.93), at(4.0, 5.0, end * 0.93), at(0, 7.6, end * 0.93)], "wood")
+        for sx in (-1, 1):
+            roof = [at(sx * 5.0, 4.75, -wide / 2 - 1.0), at(sx * 5.0, 4.75, wide / 2 + 1.0), at(0, 7.85, wide / 2 + 1.0),
+                    at(0, 7.85, -wide / 2 - 1.0)]
+            m.face(roof, "wood", colour=(0.35, 0.33, 0.34))
+        for z in np.arange(-wide / 2 + 1.3, wide / 2 - 0.8, 2.2):
+            for x in (-3.95, 3.95):
+                m.box("emit", at(x, 3.6, z), (0.06, 1.0, 0.9), yaw=yaw, colour=(0.06, 0.08, 0.1))
+                m.box("concrete", at(x * 1.01, 3.0, z), (0.12, 0.12, 1.2), yaw=yaw)
+
+    def cable_car(self, s):
+        m = self.mesh("CableCar")
+        p, fwd, right, yaw = self.frame(s)
+        ends = []
+        for side in (-1, 1):
+            q = p + right * side * 90
+            ground = self.height(q[0], q[2])
+            top = np.array([q[0], max(ground + 16, p[1] + 30), q[2]])
+            for dx in (-2.5, 2.5):
+                for dz in (-2.5, 2.5):
+                    m.tube("steel", (q[0] + dx, ground - 1, q[2] + dz), top + [dx * 0.3, 0, dz * 0.3], 0.28, sides=5)
+            m.box("steel", top, (3.2, 1.0, 3.2), yaw=yaw)
+            ends.append(top)
+        a, b = ends
+        for o in (-1.3, 1.3):
+            m.tube("steel", a + fwd * o, b + fwd * o, 0.07, sides=3, colour=(0.15, 0.15, 0.17))
+        for t, o in ((0.32, -1.3), (0.6, 1.3)):
+            q = a + (b - a) * t + fwd * o
+            m.tube("steel", q, q - [0, 2.4, 0], 0.09, sides=4, colour=(0.15, 0.15, 0.17))
+            m.box("steel", q - [0, 3.9, 0], (2.4, 2.8, 2.2), yaw=yaw, colour=(0.6, 0.05, 0.04))
+            m.box("emit", q - [0, 3.6, 0], (2.45, 0.9, 2.25), yaw=yaw, colour=(0.05, 0.07, 0.09))
+
+    def landmarks(self):
+        self.gallery(self.length * 0.335)
+        self.cable_car(self.length * 0.56)
+        for s, side, off, wide in ((95, -1, 19, 9), (125, 1, 21, 11), (165, -1, 23, 8), (210, 1, 18, 9),
+                                   (self.finish - 60, 1, 19, 12), (self.finish + 30, -1, 20, 9)):
+            self.chalet(s, side, off, wide)
+        for f in (0.335, 0.36, 0.56):
+            q = self.at(self.length * f)
+            self.taken.append((q[0], q[2], 24.0))
+
+    def marks(self):
+        t, previous = self.track, -100
+        for i in range(t.n):
+            if abs(t.curv[i]) > 1 / 70 and i - previous > 7:
+                previous = i
+                side = -1 if t.curv[i] > 0 else 1
+                a = self.at(t.s[i] - 2.2, side * (WALL - 0.12), 0.95)
+                b = self.at(t.s[i] + 2.2, side * (WALL - 0.12), 0.95)
+                m = self.chunk("Signs", a)
+                if side < 0:
+                    self.board(m, 7, a, b, 0.75)
+                else:
+                    up = np.array([0, 0.75, 0])
+                    m.face([b, a, a + up, b + up], "signs", [(1, 0), (0, 0), (0, 0.125), (1, 0.125)])
+
+    # ------------------------------------------------------------ data
+    def write_data(self):
+        t = self.track
+        line = t.p[::2]
+        start, end = int(round(self.start / (2 * t.step))), int(round(self.finish / (2 * t.step)))
+        cps = list(range(start, end - 20, 40)) + [end]
+        slots = []
+        for k in range(8):
+            s = self.start - 8.0 - 6.5 * k
+            p = self.at(s, -2.4 if k % 2 == 0 else 2.4)
+            fwd = self.frame(s)[1]
+            slots.append({"pos": [round(float(p[0]), 3), round(float(p[1]) + 0.2, 3), round(float(p[2]), 3)],
+                          "yaw_deg": round(yaw_deg(fwd), 2)})
+        data = {"id": ID, "name": "Alpenpass", "type": "sprint", "model": f"res://assets/tracks/{ID}/{ID}.glb",
+                "environment": "day", "length_m": int(round(self.finish - self.start)), "road_width_m": HALF * 2,
+                "centerline": [[round(float(v), 3) for v in p] for p in line], "checkpoints": cps, "start_grid": slots}
+        with open(os.path.join(ROOT, "data", "tracks", ID + ".json"), "w") as f:
+            f.write("{\n" + ",\n".join(f'  "{k}": {json.dumps(v)}' for k, v in data.items()) + "\n}\n")
+
+    def build(self):
+        self.terrain()
+        self.road()
+        self.rails()
+        self.landmarks()
+        self.rocks()
+        self.forest()
+        self.marks()
+        for s, name in ((self.start + 1, "Gantry_start"), (self.finish, "Gantry_finish")):
+            self.gantry(s, name, 0)
+        for name, mesh in self.chunks.items():
+            if mesh.f:
+                add(mesh.data(name), name)
+        self.write_data()
+        export(os.path.join(OUT, ID + ".glb"))
+        tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in bpy.context.scene.collection.objects
+                   if o.type == "MESH")
+        print("triangles", tris, "length", round(self.length))
