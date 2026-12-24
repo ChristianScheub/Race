@@ -21,10 +21,10 @@ Stand: 24.12.2026. Alle Entscheidungen trifft die koordinierende Session, der Au
 
 Godot gewinnt, weil alles ohne Konto, ohne Kosten und vollautomatisch geht. Der Preis dafür: die Grafikobergrenze liegt unter Unity und Unreal.
 
-- Renderer: `mobile` (Vulkan bzw. Metal)
+- Renderer: Forward+ auf starken Geräten, `mobile` als Rückfall (Vulkan bzw. Metal)
 - Sprache: GDScript mit statischen Typen
 - Physik: Jolt (in Godot enthalten)
-- Querformat, Ziel 60 fps auf Mittelklasse-Handys ab etwa 2022
+- Querformat; Bildraten siehe Grafikziel
 
 ## Grafikziel: maximaler Fotorealismus
 
