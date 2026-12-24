@@ -1,0 +1,17 @@
+{
+  "id": "strix",
+  "name": "Strix RS",
+  "class": "B",
+  "model": "res://assets/cars/strix/strix.glb",
+  "mass_kg": 1420,
+  "top_speed_kmh": 258,
+  "accel_0_100_s": 4.6,
+  "handling": 0.82,
+  "braking": 0.74,
+  "nitro": 0.55,
+  "wheelbase_m": 2.475,
+  "track_width_m": 1.835,
+  "wheel_radius_m": 0.361,
+  "price": 32000,
+  "default_color": "#f0640c"
+}

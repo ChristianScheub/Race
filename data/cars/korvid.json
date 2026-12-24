@@ -1,0 +1,17 @@
+{
+  "id": "korvid",
+  "name": "Korvid V8",
+  "class": "B",
+  "model": "res://assets/cars/korvid/korvid.glb",
+  "mass_kg": 1680,
+  "top_speed_kmh": 275,
+  "accel_0_100_s": 4.4,
+  "handling": 0.64,
+  "braking": 0.66,
+  "nitro": 0.7,
+  "wheelbase_m": 2.978,
+  "track_width_m": 1.947,
+  "wheel_radius_m": 0.383,
+  "price": 38000,
+  "default_color": "#46207c"
+}
