@@ -232,6 +232,13 @@ func apply_environment(world: WorldEnvironment) -> void:
 	if environment.volumetric_fog_enabled:
 		environment.volumetric_fog_density = authored.fog_density * 4.0
 		environment.volumetric_fog_albedo = authored.fog_light_color
+	var sun: DirectionalLight3D = null
+	var scene: Node = world.get_parent()
+	if scene != null:
+		var suns: Array[Node] = scene.find_children("*", "DirectionalLight3D", false, false)
+		if not suns.is_empty():
+			sun = suns[0]
+	ColorGrade.apply(environment, authored, ColorGrade.mood_of(sun))
 	world.environment = environment
 
 
@@ -241,7 +248,14 @@ func apply_sun(sun: DirectionalLight3D) -> void:
 		sun.set_meta("authored_distance", sun.directional_shadow_max_distance)
 	sun.shadow_enabled = sun.get_meta("authored_shadow") and quality >= Quality.MEDIUM
 	var distance: float = sun.get_meta("authored_distance")
-	sun.directional_shadow_max_distance = minf(distance, [30.0, 60.0, 120.0, 220.0][quality])
+	# Low suns throw long shadows: they need reach, soft edges and no visible
+	# seam between the cascades.
+	sun.directional_shadow_max_distance = minf(distance, [30.0, 90.0, 140.0, 220.0][quality])
+	sun.directional_shadow_blend_splits = quality >= Quality.HIGH
+	sun.shadow_blur = [0.5, 1.0, 1.3, 1.6][quality]
+	RenderingServer.directional_soft_shadow_filter_set_quality(
+			[RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW,
+			RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][quality])
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS \
 			if quality >= Quality.HIGH else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 

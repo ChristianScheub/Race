@@ -70,3 +70,31 @@ func test_frame_counter_and_sharp_textures() -> void:
 	graphics.apply(mesh)
 	assert_eq((box.material as BaseMaterial3D).texture_filter,
 			BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC)
+
+
+func test_colour_grade_mutes_and_keeps_the_scene_settings() -> void:
+	var authored := Environment.new()
+	authored.adjustment_enabled = true
+	authored.adjustment_saturation = 1.2
+	authored.adjustment_contrast = 1.12
+	var copy: Environment = authored.duplicate()
+	ColorGrade.apply(copy, authored, "day")
+	assert_almost(copy.adjustment_saturation, 1.2 * ColorGrade.SATURATION)
+	assert_almost(copy.adjustment_contrast, 1.12)
+	assert_true(copy.adjustment_color_correction != null)
+	assert_almost(authored.adjustment_saturation, 1.2)
+
+
+func test_mood_and_flare_follow_the_sun() -> void:
+	var sun := DirectionalLight3D.new()
+	sun.light_energy = 0.4
+	assert_eq(ColorGrade.mood_of(sun), "night")
+	sun.light_energy = 1.3
+	sun.light_color = Color(1.0, 0.95, 0.9)
+	assert_eq(ColorGrade.mood_of(sun), "day")
+	sun.light_color = Color(1.0, 0.7, 0.45)
+	assert_eq(ColorGrade.mood_of(sun), "sunset")
+	sun.free()
+	assert_almost(LensFlare.sun_weight(12.0, 1.2), 1.0)
+	assert_almost(LensFlare.sun_weight(60.0, 1.2), 0.0)
+	assert_almost(LensFlare.sun_weight(12.0, 0.3), 0.0)
