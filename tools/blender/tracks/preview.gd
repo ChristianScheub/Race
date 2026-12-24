@@ -1,0 +1,86 @@
+extends SceneTree
+## Photographs a track with whatever renderer the project is started with.
+## Arguments: <output prefix> <quality> [view ...]
+
+const ID := "harbor_night"
+## name: [distance along the track in m, lateral, height, look-ahead in m, lateral there, field of view]
+const VIEWS: Dictionary = {
+	"start": [-30.0, 1.5, 2.0, 40.0, 0.0, 55.0],
+	"quay": [78.0, -2.0, 2.3, 45.0, -3.0, 58.0],
+	"curve": [430.0, 1.0, 2.0, 38.0, 0.0, 62.0],
+	"water": [8.0, -3.5, 3.4, 34.0, -24.0, 62.0],
+	"gate": [660.0, -1.5, 2.0, 45.0, 0.0, 58.0],
+	"bridge": [1420.0, 1.5, 2.0, 40.0, 0.0, 58.0],
+}
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	root.size = Vector2i(1920, 1080)
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/tracks/%s.json" % ID))
+	var line := PackedVector3Array()
+	for p: Array in data["centerline"]:
+		line.append(Vector3(p[0], p[1], p[2]))
+	var length := 0.0
+	for i: int in line.size():
+		length += line[i].distance_to(line[(i + 1) % line.size()])
+	var step := length / line.size()
+
+	root.add_child((load(data["model"]) as PackedScene).instantiate())
+	var environment := (load("res://assets/tracks/%s/%s_env.tscn" % [ID, ID]) as PackedScene).instantiate()
+	environment.set("quality", args[1])
+	root.add_child(environment)
+	var camera := Camera3D.new()
+	camera.far = 2500.0
+	root.add_child(camera)
+	camera.current = true
+
+	var point := func(s: float, lateral: float) -> Vector3:
+		var f := fposmod(s, length) / step
+		var i := int(f) % line.size()
+		var a := line[i]
+		var b := line[(i + 1) % line.size()]
+		return a.lerp(b, f - floorf(f)) + (b - a).normalized().cross(Vector3.UP) * lateral
+
+	var names: Array = args.slice(2) if args.size() > 2 else VIEWS.keys() + ["top"]
+	for view: String in names:
+		if view == "top":
+			await _top(camera, environment, line, args)
+			continue
+		var v: Array = VIEWS[view]
+		camera.fov = v[5]
+		var eye: Vector3 = point.call(v[0], v[1]) + Vector3(0, v[2], 0)
+		var target: Vector3 = point.call(v[0] + v[3], v[4]) + Vector3(0, 1.4, 0)
+		camera.look_at_from_position(eye, target)
+		for i: int in 10:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_jpg("%s_%s.jpg" % [args[0], view], 0.9)
+		print("%s %s %s: draw calls %d, primitives %d" % [RenderingServer.get_current_rendering_method(), args[1], view,
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	quit()
+
+
+## Map view from straight above, without fog and with more fill light.
+func _top(camera: Camera3D, environment: Node, line: PackedVector3Array, args: PackedStringArray) -> void:
+	var box := AABB(line[0], Vector3.ZERO)
+	for p: Vector3 in line:
+		box = box.expand(p)
+	var world := environment.get_node("WorldEnvironment") as WorldEnvironment
+	var bright := world.environment.duplicate() as Environment
+	bright.fog_enabled = false
+	bright.ambient_light_energy = 3.0
+	world.environment = bright
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = maxf(box.size.x + 160.0, (box.size.z + 160.0) * 9.0 / 16.0)
+	var centre := box.get_center()
+	camera.look_at_from_position(centre + Vector3(0, 900, 0), centre, Vector3.RIGHT)
+	for i: int in 10:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_jpg("%s_top.jpg" % args[0], 0.9)
