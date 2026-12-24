@@ -26,9 +26,17 @@ Godot gewinnt, weil alles ohne Konto, ohne Kosten und vollautomatisch geht. Der 
 - Physik: Jolt (in Godot enthalten)
 - Querformat, Ziel 60 fps auf Mittelklasse-Handys ab etwa 2022
 
-## Grafikziel
+## Grafikziel: das Maximum
 
-Stilisiert-realistisch: saubere Formen, glänzender Lack mit Klarlack, Reflexionen, Abend- und Nachtstimmung, nasse Straße, Tempo-Effekte. Fotorealismus wie in Need for Speed ist mit selbst skriptgebauten Modellen nicht das Ziel.
+Messlatte sind Need for Speed und Real Racing 3. So nah heran, wie es mit selbst gebauten Modellen auf dem Handy geht:
+
+- detaillierte Autos mit sauberen Flächen, Innenraum-Andeutung, Leuchten und Felgen
+- PBR-Texturen (Farbe, Normalen, Rauheit) und in Blender vorberechnetes Licht bzw. Umgebungsverdeckung
+- Lack-Shader mit Klarlack und Metallic-Flocken, Reflexionen, nasse Straße
+- Glow, Farbkorrektur, Bewegungsunschärfe, Rauch, Funken, Reifenspuren, Gischt
+- Qualitätsstufen Niedrig bis Ultra mit automatischer Wahl; 60 fps haben Vorrang vor Effekten
+
+Jedes UI- und Blender-Asset braucht die Freigabe der UX-Session.
 
 ## Inhalt Version 1
 
