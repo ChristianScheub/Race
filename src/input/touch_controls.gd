@@ -22,6 +22,10 @@ var button_scale: float = 1.0:
 	set(value):
 		button_scale = clampf(value, 0.75, 1.4)
 		_layout()
+var mirrored: bool = false:
+	set(value):
+		mirrored = value
+		_layout()
 ## Fills the ring of the nitro button.
 var nitro_charge: float = 1.0:
 	set(value):
@@ -38,6 +42,7 @@ var _canvas := Control.new()
 var _buttons: Dictionary = {}
 ## finger index -> button name
 var _fingers: Dictionary = {}
+var _reported: bool = false
 
 
 func _init() -> void:
@@ -55,11 +60,6 @@ func _ready() -> void:
 
 func is_down(button: String) -> bool:
 	return _fingers.values().has(button)
-
-
-## True while a finger is on any button.
-func is_any_down() -> bool:
-	return _fingers.values().any(func(button: String) -> bool: return button != "")
 
 
 ## Button under a point in viewport coordinates, or "".
@@ -110,6 +110,10 @@ func _move_finger(index: int, position: Vector2) -> void:
 	if _fingers.get(index, "") == button:
 		return
 	_fingers[index] = button
+	if button != "" and not _reported:
+		_reported = true
+		# Marker for the emulator smoke test (tools/ci/emulator_smoke.sh).
+		print("RACE_TOUCH_OK button=%s" % button)
 	_canvas.queue_redraw()
 
 
@@ -144,6 +148,17 @@ func _layout() -> void:
 		_buttons["brake"] = Vector3(right - size - GAP, bottom, r)
 		_buttons["nitro"] = Vector3(right, bottom, r)
 		_buttons["drift"] = Vector3(right, bottom - size - GAP, r * 0.72)
+	if mirrored:
+		# Pedals to the left, steering to the right; "left" stays left of "right".
+		var centre: float = area.get_center().x
+		for id: String in _buttons:
+			var spot: Vector3 = _buttons[id]
+			spot.x = 2.0 * centre - spot.x
+			_buttons[id] = spot
+		if show_steering:
+			var swap: Vector3 = _buttons["left"]
+			_buttons["left"] = _buttons["right"]
+			_buttons["right"] = swap
 	_canvas.queue_redraw()
 
 

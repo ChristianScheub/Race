@@ -10,6 +10,8 @@ const CHASE_CAMERA := preload("res://scenes/vehicle/chase_camera.tscn")
 
 var track_id: String = "harbor_night"
 var car_id: String = ""
+## Back and reset buttons and the speed; pictures for reviews switch it off.
+var show_overlay: bool = true
 
 var vehicle: Vehicle
 var input: PlayerInput
@@ -42,7 +44,8 @@ func _ready() -> void:
 	camera.target = vehicle
 	add_child(camera)
 	camera.current = true
-	_build_overlay()
+	if show_overlay:
+		_build_overlay()
 	Graphics.apply(self)
 
 

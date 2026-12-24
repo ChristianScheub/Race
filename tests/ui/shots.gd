@@ -53,6 +53,10 @@ func _run() -> void:
 	await _screen("garage", "garage_axon")
 	await _screen("main", "menu_axon")
 	await _screen("settings", "settings")
+	for entry: Array in [["settings_graphics", 640], ["settings_sound", 2000]]:
+		if _wanted(entry[0]):
+			(_app.screen.find_children("*", "ScrollContainer", true, false)[0] as ScrollContainer).scroll_vertical = entry[1]
+			await _shot(entry[0])
 	await _screen("credits", "credits")
 
 	await _race("race_start", {"track_id": "harbor_night", "car_id": "axon", "mode": "circuit", "laps": 2, "opponents": 5}, 2.0)

@@ -29,6 +29,58 @@ func test_touch_layout_is_large_and_separate() -> void:
 				assert_true(gap >= 15.9, "%s and %s only %f apart" % [id, other, gap])
 
 
+## Headless proof of the whole chain: finger on a button -> car input.
+func test_touching_the_buttons_steers_and_drives() -> void:
+	flat_ground()
+	var car: Vehicle = await spawn(SLOW_CAR)
+	var player_input := PlayerInput.new()
+	player_input.vehicle = car
+	player_input.steering_assist = 0.0
+	add_node(player_input)
+	await wait_frames(2)
+	var touch: TouchControls = player_input.get_child(0)
+	touch.visible = true
+	var rects: Dictionary = touch.button_rects()
+	for pair: Array in [[0, "right"], [1, "throttle"]]:
+		var event := InputEventScreenTouch.new()
+		event.index = pair[0]
+		event.pressed = true
+		event.position = (rects[pair[1]] as Rect2).get_center()
+		touch._input(event)
+	await wait_physics_frames(120)
+	assert_true(car.steer_input > 0.5, "steer %f" % car.steer_input)
+	assert_almost(car.throttle_input, 1.0)
+	assert_true(car.speed_kmh > 8.0, "speed %f" % car.speed_kmh)
+
+
+## Sliding backwards or spinning must not produce engine errors in the camera.
+func test_camera_survives_opposite_and_tilted_motion() -> void:
+	flat_ground()
+	var car: Vehicle = await spawn(SLOW_CAR)
+	var camera: ChaseCamera = add_node(ChaseCamera.new())
+	camera.target = car
+	await wait_frames(2)
+	for i in 120:
+		var yaw: float = i * 0.37
+		car.reset_to(Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, 0.2), Vector3(0, 0.1, 0)))
+		# Faster than the threshold, almost exactly against the nose.
+		car.linear_velocity = car.global_basis.z * 20.0 + Vector3(0.001 * (i % 3 - 1), 0, 0)
+		car.speed_kmh = 72.0
+		await wait_frames(1)
+	assert_true(camera.global_position.is_finite())
+	assert_true(camera.global_position.distance_to(car.global_position) < 12.0)
+
+
+func test_touch_controls_can_be_mirrored() -> void:
+	var touch := TouchControls.new()
+	add_node(touch)
+	await wait_frames(2)
+	touch.mirrored = true
+	var rects: Dictionary = touch.button_rects()
+	assert_true((rects["throttle"] as Rect2).get_center().x < (rects["left"] as Rect2).get_center().x)
+	assert_true((rects["left"] as Rect2).get_center().x < (rects["right"] as Rect2).get_center().x)
+
+
 func test_touch_supports_two_fingers_and_sliding() -> void:
 	var touch := TouchControls.new()
 	add_node(touch)

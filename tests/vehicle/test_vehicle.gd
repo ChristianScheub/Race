@@ -153,3 +153,35 @@ func test_reset_to_places_and_stops() -> void:
 	await wait_physics_frames(2)
 	assert_true(car.global_position.distance_to(where.origin) < 0.5)
 	assert_true(car.speed_kmh < 3.0)
+
+
+## Barrier hits at all angles, sides and speeds must never put a car on its roof.
+func test_barrier_hits_keep_the_car_on_its_wheels() -> void:
+	flat_ground()
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.4, 0.9, 600.0)
+	shape.shape = box
+	wall.add_child(shape)
+	wall.position = Vector3(8.0, 0.45, -250.0)
+	add_node(wall)
+	var car: Vehicle = await spawn(FAST_CAR)
+	var lowest: float = 1.0
+	for angle: float in [8.0, 25.0, 50.0, 85.0]:
+		for kmh: float in [70.0, 160.0, 300.0]:
+			car.reset_to(Transform3D(Basis(Vector3.UP, deg_to_rad(-angle)), Vector3(2.0, 0.05, 0.0)))
+			car.linear_velocity = -car.global_basis.z * kmh / 3.6
+			for i in 90:
+				await drive(car, DT, 1.0, 0.0, 1.0, i % 40 > 25)
+				lowest = minf(lowest, car.global_basis.y.y)
+	print("      lowest up after barrier hits: %.2f" % lowest)
+	assert_true(lowest > 0.7, "car tips over: up.y = %.2f" % lowest)
+
+
+func test_car_on_its_roof_gets_back_up() -> void:
+	flat_ground()
+	var car: Vehicle = await spawn(SLOW_CAR)
+	car.reset_to(Transform3D(Basis(Vector3.FORWARD, PI), Vector3(0, 1.4, 0)))
+	await drive(car, 4.0, 0.0, 0.0, 0.0)
+	assert_true(car.global_basis.y.y > 0.95, "still up.y = %.2f" % car.global_basis.y.y)

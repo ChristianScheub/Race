@@ -4,10 +4,11 @@ extends Node3D
 
 const MARK_SEGMENTS: int = 400
 const MARK_WIDTH: float = 0.26
+const FLAME_SHADER := preload("res://src/fx/nitro_flame.gdshader")
 
 var _vehicle: Vehicle
 var _smoke: Array[GPUParticles3D] = []
-var _flames: Array[GPUParticles3D] = []
+var _flames: Array[MeshInstance3D] = []
 var _flame_light := OmniLight3D.new()
 var _sparks: GPUParticles3D
 var _marks := ImmediateMesh.new()
@@ -33,13 +34,13 @@ func build(vehicle: Vehicle, visuals: VehicleVisuals) -> void:
 		smoke.position = Vector3(x * specs.track_width * 0.5, 0.15, rear + 0.15)
 		add_child(smoke)
 		_smoke.append(smoke)
-		var flame := _flame_emitter()
-		flame.position = Vector3(x * 0.45, 0.42, visuals.rear_z + 0.05)
+		var flame := _flame(x * 2.3)
+		flame.position = Vector3(x * 0.54, 0.4, visuals.rear_z + 0.2)
 		add_child(flame)
 		_flames.append(flame)
 	_flame_light.position = Vector3(0.0, 0.5, visuals.rear_z + 0.5)
 	_flame_light.light_color = Color("#3aa8ff")
-	_flame_light.light_energy = 1.2
+	_flame_light.light_energy = 0.7
 	_flame_light.omni_range = 5.0
 	_flame_light.visible = false
 	add_child(_flame_light)
@@ -80,8 +81,8 @@ func _physics_process(_delta: float) -> void:
 		_smoke[index].emitting = skidding and Graphics.particles
 		_extend_mark(index, wheel, skidding)
 		index += 1
-	for flame: GPUParticles3D in _flames:
-		flame.emitting = _vehicle.nitro_active
+	for flame: MeshInstance3D in _flames:
+		flame.visible = _vehicle.nitro_active
 	_flame_light.visible = _vehicle.nitro_active
 	if _marks_dirty:
 		_marks_dirty = false
@@ -206,19 +207,26 @@ func _smoke_emitter() -> GPUParticles3D:
 	return particles
 
 
-func _flame_emitter() -> GPUParticles3D:
-	var process := ParticleProcessMaterial.new()
-	process.direction = Vector3(0, 0, 1)
-	process.spread = 4.0
-	process.gravity = Vector3.ZERO
-	process.initial_velocity_min = 5.0
-	process.initial_velocity_max = 8.0
-	process.scale_min = 0.7
-	process.scale_max = 1.2
-	process.scale_curve = _growth(1.0, 0.25)
-	process.color_ramp = _ramp(PackedColorArray([Color(1.6, 2.0, 2.8, 0.9),
-			Color(0.25, 0.6, 2.0, 0.6), Color(0.1, 0.1, 0.8, 0.0)]), PackedFloat32Array([0.0, 0.35, 1.0]))
-	return _emitter(40, 0.1, _particle_quad(0.18, true, _puff), process, true)
+func _flame(seed_value: float) -> MeshInstance3D:
+	var cone := CylinderMesh.new()
+	cone.bottom_radius = 0.065
+	cone.top_radius = 0.008
+	cone.height = 0.55
+	cone.radial_segments = 16
+	cone.rings = 8
+	cone.cap_top = false
+	cone.cap_bottom = false
+	var material := ShaderMaterial.new()
+	material.shader = FLAME_SHADER
+	material.set_shader_parameter("seed", seed_value)
+	cone.material = material
+	var flame := MeshInstance3D.new()
+	flame.mesh = cone
+	# Lay the cone down so that it points backwards.
+	flame.rotation_degrees.x = 90.0
+	flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	flame.visible = false
+	return flame
 
 
 func _spark_emitter() -> GPUParticles3D:
