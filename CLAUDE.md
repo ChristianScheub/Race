@@ -23,7 +23,7 @@ Lies zuerst `docs/KONZEPT.md`, `docs/ARCHITEKTUR.md` und dein Paket in `docs/ARB
 1. Vorschaubilder bzw. Bildschirmfotos in den eigenen Branch unter `docs/previews/<bereich>/` legen und pushen.
 2. Der UX-Session per `send_message` Branch und Dateipfade schicken.
 3. Nachbessern, bis `UX-Freigabe: JA` vorliegt. Das Urteil steht auch als Kommentar im Pull Request.
-4. Ohne Freigabe wird nicht zusammengeführt.
+4. Fertig ist ein Paket erst mit Freigabe. Zwischenstände darf die Koordination mit offenen UX-Punkten zusammenführen, damit es früh eine spielbare App gibt; die Punkte bleiben offen.
 
 ## Ablauf
 
