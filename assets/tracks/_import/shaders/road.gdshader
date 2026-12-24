@@ -42,19 +42,29 @@ vec3 mirrored(float across, float along, vec3 view, float puddle, vec2 ripple) {
 		float fade = 1.0 / (1.0 + dot(lamp, lamp) / 3000.0);
 		sum += vec3(1.0, 0.66, 0.36) * 3.0 * fade * facing * exp(-turn * turn / spread_side - tilt * tilt / spread_up);
 	}
-	if (abs(view.x) > 0.001) {
-		float wall = view.x < 0.0 ? 9.75 : -9.75;
-		float to_wall = (across - wall) / view.x;
-		float height = view.z * to_wall;
-		if (to_wall > 0.0 && height < 1.6) {
-			float where = along - view.y * to_wall;
-			float k = floor((where - 8.0) / 17.0 + 0.5);
-			float off = where - (8.0 + 17.0 * k);
-			vec3 tone = 0.55 + 0.45 * cos(6.2831 * (fract(k * 0.37 + wall * 0.05) + vec3(0.0, 0.33, 0.67)));
-			sum += tone * 0.8 * exp(-off * off / 2.5 - (height - 0.5) * (height - 0.5) / mix(1.4, 0.12, puddle));
-		}
-	}
 	return sum;
+}
+
+// Colour of whatever stands behind the barrier (neon, containers, gates): the baked light at the
+// foot of that wall knows it, so every coloured patch in the water has a visible source beside it.
+vec3 wall_mirror(float across, vec3 view, vec2 right, vec2 ahead, vec2 at, float puddle) {
+	if (abs(view.x) < 0.001) {
+		return vec3(0.0);
+	}
+	float wall = view.x < 0.0 ? 9.0 : -9.0;
+	float to_wall = (across - wall) / view.x;
+	float height = view.z * to_wall;
+	if (to_wall <= 0.0 || height > 4.0) {
+		return vec3(0.0);
+	}
+	vec2 foot = at + right * (wall - across) - ahead * view.y * to_wall;
+	vec3 stored = textureLod(lightmap, (foot - map_origin) / map_size, 0.0).rgb;
+	vec3 tone = stored * stored * 4.0;
+	float peak = max(tone.r, max(tone.g, tone.b));
+	// cyan, blue, magenta and red only: the amber lamps already have their own streaks
+	float cool = smoothstep(0.55, 0.9, tone.b / max(peak, 0.001));
+	float red = smoothstep(0.72, 0.9, 1.0 - tone.g / max(peak, 0.001));
+	return min(tone, vec3(0.9)) * max(cool, red) * exp(-height * height / mix(4.0, 1.0, puddle)) * 1.1;
 }
 
 float line_at(float x, float centre, float half_width) {
@@ -71,7 +81,7 @@ void fragment() {
 	base = mix(base, texture(albedo_map, p.yx / 17.0).rgb, 0.4);
 	vec3 big = texture(noise_map, p / 47.0).rgb;
 	vec3 mid = texture(noise_map, p / 13.0).rgb;
-	float puddle = smoothstep(0.45, 0.56, big.r * 0.65 + mid.g * 0.35) * wetness;
+	float puddle = smoothstep(0.49, 0.525, big.r * 0.65 + mid.g * 0.35) * wetness;
 	float rubber = (exp(-pow((abs(across) - 2.2) / 0.55, 2.0)) + exp(-pow((abs(across) - 4.3) / 0.55, 2.0)))
 			* smoothstep(0.3, 0.65, texture(noise_map, vec2(across / 3.0, along / 41.0)).g);
 	float edge_paint = line_at(abs(across), road_half - 0.4, 0.09);
@@ -106,5 +116,7 @@ void fragment() {
 	// patches of rough and smooth asphalt tear the streaks apart
 	float patchy = texture(noise_map, p / 5.3).g * texture(noise_map, p.yx / 1.4).b;
 	wet *= mix(smoothstep(0.12, 0.42, patchy) * 1.25 + 0.12, 1.0, puddle);
-	EMISSION = colour * light + light * grazing * mix(0.05, 0.18, puddle) + mirrored(across, along, local, puddle, ripple) * wet;
+	EMISSION = colour * light + light * grazing * mix(0.05, 0.18, puddle) + (mirrored(across, along, local, puddle, ripple) + wall_mirror(across, local, right, ahead, world.xz, puddle)) * wet
+			// the open night sky lies cool and flat on the film between the streaks
+			+ vec3(0.008, 0.012, 0.023) * grazing * wetness * (0.5 + mid.r) * (1.0 + 1.5 * puddle);
 }

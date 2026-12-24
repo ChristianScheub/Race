@@ -36,12 +36,36 @@ def settings(path, text):
 
 
 DAY = {"energy_multiplier = 0.17": "energy_multiplier = 0.9",
-       "ambient_light_source = 2": "ambient_light_source = 3", "ambient_light_energy = 0.9": "ambient_light_energy = 0.9",
+       "ambient_light_source = 2": "ambient_light_source = 3", "ambient_light_energy = 0.9": "ambient_light_energy = 0.72",
        "tonemap_exposure = 1.35": "tonemap_exposure = 1.0", "glow_intensity = 0.6": "glow_intensity = 0.25",
        "fog_light_color = Color(0.07, 0.09, 0.14, 1)": "fog_light_color = Color(0.62, 0.72, 0.85, 1)",
-       "fog_density = 0.0018": "fog_density = 0.00038", "adjustment_saturation = 1.22": "adjustment_saturation = 1.12",
-       "Color(0.6, 0.72, 1, 1)": "Color(1, 0.94, 0.84, 1)", "light_energy = 0.45": "light_energy = 1.5",
-       "directional_shadow_max_distance = 80.0": "directional_shadow_max_distance = 110.0"}
+       "fog_density = 0.0018": "fog_density = 0.00038", "adjustment_saturation = 1.22": "adjustment_saturation = 1.0",
+       "Color(0.6, 0.72, 1, 1)": "Color(1, 0.94, 0.84, 1)", "light_energy = 0.45": "light_energy = 1.25",
+       "directional_shadow_max_distance = 80.0": "directional_shadow_max_distance = 110.0",
+       # where the sun stands in the sky picture
+       "Transform3D(0.79828, 0.38379, -0.46416, -0.00000, 0.77068, 0.63723, 0.60228, -0.50869, 0.61522, 0, 60, 0)":
+       "Transform3D(0.82743, 0.41718, -0.37594, -0.00000, 0.66943, 0.74287, 0.56157, -0.61467, 0.55391, 0, 60, 0)"}
+
+
+def mountains(tscn, track_id):
+    """Lays the rendered ranges of panorama.py over the sky photo."""
+    a = tscn.index('[sub_resource type="PanoramaSkyMaterial" id="sky_material"]')
+    b = tscn.index('[sub_resource type="Sky" id="sky"]')
+    energy = tscn[a:b].split("energy_multiplier = ")[1].split()[0]
+    tscn = tscn[:a] + f"""[sub_resource type="ShaderMaterial" id="sky_material"]
+shader = ExtResource("3")
+shader_parameter/photo = ExtResource("2")
+shader_parameter/energy = {energy}
+shader_parameter/range_a = ExtResource("4")
+shader_parameter/range_b = ExtResource("5")
+
+""" + tscn[b:]
+    tex = f"res://assets/tracks/{track_id}/tex/mountains"
+    return tscn.replace("load_steps=6", "load_steps=9").replace('id="2"]\n', f"""id="2"]
+[ext_resource type="Shader" path="res://assets/tracks/_import/shaders/panorama_sky.gdshader" id="3"]
+[ext_resource type="Texture2D" path="{tex}_a.webp" id="4"]
+[ext_resource type="Texture2D" path="{tex}_b.webp" id="5"]
+""", 1)
 
 
 def day(tscn):
@@ -59,9 +83,8 @@ SUNSET = {"energy_multiplier = 0.17": "energy_multiplier = 0.4",
           "fog_light_color = Color(0.07, 0.09, 0.14, 1)": "fog_light_color = Color(0.78, 0.5, 0.36, 1)",
           "fog_density = 0.0018": "fog_density = 0.0005", "Color(0.6, 0.72, 1, 1)": "Color(1, 0.62, 0.32, 1)",
           "light_energy = 0.45": "light_energy = 2.6",
-          "Transform3D(0.57358, -0.50508, -0.64503, 0, 0.7874, -0.61646, 0.81915, 0.35359, 0.45156, 0, 60, 0)":
+          "Transform3D(0.79828, 0.38379, -0.46416, -0.00000, 0.77068, 0.63723, 0.60228, -0.50869, 0.61522, 0, 60, 0)":
           "Transform3D(0.30700, 0.20903, -0.92847, -0.00000, 0.97558, 0.21964, 0.95171, -0.06743, 0.29951, 0, 60, 0)",
-          "adjustment_saturation = 1.22": "adjustment_saturation = 1.02",
           "adjustment_saturation = 1.22": "adjustment_saturation = 1.02",
           "directional_shadow_max_distance = 80.0": "directional_shadow_max_distance = 150.0"}
 
@@ -80,7 +103,10 @@ def write(track_id):
     for name in os.listdir(os.path.join(out, "tex")):
         if not name.endswith(".import"):
             normal = 1 if "_normal" in name else 0
-            settings(os.path.join(out, "tex", name), TEXTURE_SETTINGS.format(mode=2, normal=normal, mipmaps="true"))
+            text = TEXTURE_SETTINGS.format(mode=2, normal=normal, mipmaps="true")
+            if name.startswith("mountains"):  # seen 1:1 by the sky shader, best block format
+                text = TEXTURE_SETTINGS.format(mode=2, normal=0, mipmaps="false") + "compress/high_quality=true\n"
+            settings(os.path.join(out, "tex", name), text)
     if os.path.exists(lightmap):
         settings(lightmap, TEXTURE_SETTINGS.format(mode=0, normal=0, mipmaps="false"))
     if not os.path.exists(lightmap):
@@ -140,7 +166,7 @@ script = ExtResource("1")
 environment = SubResource("environment")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.57358, -0.50508, -0.64503, 0, 0.7874, -0.61646, 0.81915, 0.35359, 0.45156, 0, 60, 0)
+transform = Transform3D(0.79828, 0.38379, -0.46416, -0.00000, 0.77068, 0.63723, 0.60228, -0.50869, 0.61522, 0, 60, 0)
 light_color = Color(0.6, 0.72, 1, 1)
 light_energy = 0.45
 directional_shadow_mode = 1
@@ -150,7 +176,7 @@ directional_shadow_max_distance = 80.0
 
 """ + "\n".join(nodes)
     if track_id == "alpine_pass":
-        tscn = day(tscn)
+        tscn = mountains(day(tscn), track_id)
     elif track_id == "desert_loop":
         tscn = recolour(tscn, SUNSET)
     with open(os.path.join(out, track_id + "_env.tscn"), "w") as f:
