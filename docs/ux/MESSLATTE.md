@@ -56,6 +56,16 @@ Fünf Bilder mit Logo, ohne HUD, komponiert: Das laufende Rennen sieht vermutlic
 - **Fahrbahn:** feines Korn, Gummispuren, ausgeblichene Linien.
 - **Sparsam bei Geometrie:** Gebäude sind einfach, Zuschauermengen sind auf keinem der Bilder zu sehen.
 
+### Real Racing 3: Rennbild und Menüs (B)
+
+Acht Bilder vom Auftraggeber (ein Rennbild, sieben Menüs; teils ältere Spielversionen). Marken und Logos darin übernehmen wir nicht.
+
+- **Rennbild:** Die Szenerie ist schlichter als auf den Werbebildern (kahle Hügel, einfache Bauten) und damit ein erreichbarer Maßstab. Stark sind Lack, grauer Asphalt mit dunkler Ideallinie, Brücke mit großen Bannern, Kamera dicht am Auto (ca. 27 % Breite).
+- **HUD:** keine Kästen; Runde und Zeit unten links neben der Streckenlinie, Platz und Tempo unten rechts, Name mit Flagge über Gegnern, keine sichtbaren Bedienknöpfe.
+- **Menüs sind Bilderkarten:** jede Serie, jedes Rennen und jedes Tuningteil zeigt ein großes Bild (Auto in Fahrt, Detailfoto des Teils), nicht nur Text.
+- **Fortschritt sichtbar:** Prozentband, „12/12 Autos“, Stufenleiste mit Medaillen, Belohnung als Karte.
+- **Aufbau:** feste Kopfleiste mit Zurück bzw. Start und Guthaben, unscharfe 3D-Szene als Hintergrund, eine klare Hauptaktion.
+
 ### Auf den Bildern gesehen (B)
 
 - **Kamera:** Verfolger tief hinter dem Auto; das eigene Auto steht in der unteren Bildhälfte und nimmt grob 30–45 % der Breite ein. Der Horizont liegt bei etwa 35–45 % von oben.
@@ -200,6 +210,9 @@ Die Werte 44 pt bzw. 48 dp und „häufige Knöpfe nahe am Daumen, Menüs oben�
 | U7 | M | Texte deutsch, nichts abgeschnitten, auch nicht bei 4:3 und 21:9. |
 | U8 | S | Kurze Übergänge (150–300 ms), Knöpfe reagieren sofort; Ergebnisbildschirm zählt die Belohnung hoch und ist überspringbar. |
 | U9 | S | Streckenwahl mit Bild und Streckenverlauf. |
+
+| U10 | M | Serien, Rennen, Strecken, Autos und Tuningteile werden als Bildkarten mit eigenen Renderbildern gezeigt (Auto in Szene bzw. Detail des Teils), nicht als reine Textkacheln. |
+| U11 | M | Fortschritt auf jeder Karte sichtbar (Prozent oder Medaillen, Anzahl Autos). |
 
 ## 12. Kleine Displays, Safe Areas, Barrierefreiheit
 

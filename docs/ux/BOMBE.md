@@ -61,22 +61,26 @@ Stand `716c396`: Nitroflammen mit Licht auf der Straße und Reifenspuren sind de
 
 ## 4. HUD und Touch
 
-Freigegeben; Knöpfe jetzt mit „BREMSE“ und „GAS“. Kein Vergleich mit den neuen Bildern möglich.
+Verglichen mit einem Real-Racing-3-Rennbild.
 
 | Rang | Was | Prüfung | Paket |
 |---|---|---|---|
-| 1 | Knöpfe leiser | verdecken keine Gegner; Ruhe-Deckkraft so, dass die Straße durchscheint | Fahren |
-| 2 | Rennmomente (Überholen, Drift-Punkte, Zieleinlauf) | Bild je Ereignis | Menüs |
+| 1 | Kamera dicht am Auto | Auto 27–35 % der Bildbreite | Fahren |
+| 2 | Leichteres HUD | dunkle Kästen weg bzw. stark zurückgenommen, Lesbarkeit über Schatten | Menüs |
+| 3 | Knöpfe leiser | Straße scheint durch, keine Gegner verdeckt | Fahren |
+| 4 | Name über Gegnern, Rennmomente | Bild je Ereignis | Menüs |
 
 ## 5. Menüs und Garage
 
-Freigegeben (PR #34). Kein Vergleich mit den neuen Bildern möglich.
+**Meine Freigaben aus PR #20 und #34 galten für Bedienbarkeit, nicht für diesen Maßstab.** Für Hauptmenü, Serien, Kampagne, schnelles Rennen und Tuning ziehe ich sie als „fertig“ zurück (U10, U11).
 
 | Rang | Was | Prüfung | Paket |
 |---|---|---|---|
-| 1 | Axon-Heck nicht unter der Werte-Tafel bei 1280 | Bildschirmfoto | Menüs |
-| 2 | Gelb als Lack statt Chromgold | Bildschirmfoto | Menüs, Fahren |
-| 3 | Gestrichelte Kanten am Auto | 100-%-Ausschnitt | Fahren, Autos |
+| 1 | Serien, Kapitel und Rennen als große Bildkarten mit eigenen Renderbildern | keine reine Textkachel mehr | Menüs, Autos |
+| 2 | Hauptmenü als Übersicht: große Karte „Kampagne“ mit Auto in Szene, daneben Serien, schnelles Rennen, Garage | Bildschirmfoto neben Vorbild | Menüs |
+| 3 | Tuningteile als Karten mit Detailbild und „2 von 3 eingebaut“, Werte mit Einheiten (km/h, s, m) oben | Bildschirmfoto | Menüs, Autos |
+| 4 | Fortschritt: Prozentband, Autozahl, Medaillenleiste | auf jeder Serienkarte | Menüs |
+| 5 | Feste Kopfleiste mit Guthaben, unscharfe 3D-Szene als Hintergrund | alle Menüseiten | Menüs |
 
 ## Zurückgestellt, bis das Schaubild überzeugt
 
