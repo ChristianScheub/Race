@@ -1,6 +1,6 @@
 # Was bis „Bombe“ noch fehlt
 
-Stand: 24.12.2026, 19:35 UTC. Neu priorisiert nach dem Urteil „Auflösung und Effekte noch ultra unrealistisch“ (`docs/GRAFIKOFFENSIVE.md`). Gepflegt von der UX-Session.
+Stand: 24.12.2026, 21:00 UTC. Neu priorisiert nach dem Urteil „Auflösung und Effekte noch ultra unrealistisch“ (`docs/GRAFIKOFFENSIVE.md`). Gepflegt von der UX-Session.
 
 ## Wie belastbar das ist
 
@@ -20,7 +20,24 @@ Stand: 24.12.2026, 19:35 UTC. Neu priorisiert nach dem Urteil „Auflösung und 
 | Tempogefühl (Unschärfe) | 2 | Verschmiert grob, auch das Heck des eigenen Autos. |
 | Funken, Gischt, Staub, Hitzeflimmern | 1 | In keinem Bild gesehen. |
 
-## Priorisierte Liste
+## Zuerst: die Strecke (Schaubild Alpenpass)
+
+Auftraggeber: Autos ok, Strecke „verwaschen, unsauber, ungenau, unscharf“; Ziel beinahe Real Racing 3. Stand PR #48, Referenz ist ein kleines Real-Racing-3-Bild von Wikipedia (416×239, ältere Version, nicht für Schärfe geeignet).
+
+| Rang | Punkt | Note 1–5 | Nächster Schritt | Paket |
+|---|---|---|---|---|
+| 1 | Zuschauer sehen wie Spielfiguren aus | 1 | fotobasierte, gedeckte Menschenkarten | Strecken |
+| 2 | Auto fast schwarz, ohne Spiegelung | 1 | Sonde mit HDRI, Licht aufs Heck, Klarlack | Fahren |
+| 3 | Auto nur 17 % breit (Ziel 28–40 %) | 2 | Kamera näher und tiefer | Strecken, Fahren |
+| 4 | Hänge glatt, Felszacken, kahle Tribünen | 2 | Wald, Fels, Gliederung | Strecken |
+| 5 | Bonbonfarben | 2 | Sättigung senken | Fahren, Strecken |
+| 6 | Kaum Schattenwurf und Verdeckung | 2 | tiefere Sonne, gebacken | Strecken |
+| 7 | Randlinie zerfranst, kein Kiesbett | 3 | Linie, Kies, hohes Gras | Strecken |
+| 8 | Blasses Mittelfeld vor den Bergen | 3 | ins Panorama einarbeiten | Strecken |
+
+Schwarz/Weiß-Umfang ist jetzt in Ordnung (nicht mehr verwaschen). Bewegungsunschärfe im Rennbild ist noch ungeprüft.
+
+## Weitere Punkte (nach der Strecke)
 
 | Rang | Was fehlt | Paket | Verdacht / erster Schritt |
 |---|---|---|---|
