@@ -21,6 +21,7 @@ func _run() -> void:
 		_drive.track_id = args[1]
 	if args.size() > 2:
 		_drive.car_id = args[2]
+	_drive.show_overlay = false
 	root.add_child(_drive)
 	var vehicle: Node = _drive.vehicle
 	var pilot: Node = _drive.input

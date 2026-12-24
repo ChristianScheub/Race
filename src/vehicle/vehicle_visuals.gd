@@ -139,6 +139,11 @@ func _relative_transform(node: Node3D, root: Node3D) -> Transform3D:
 
 func _add_contact_shadow() -> void:
 	var specs: DriveSpecs = _vehicle.get_specs()
+	# The cars package bakes a shadow per car: 3.2 x 6.0 m, top edge at the front.
+	var baked: String = str(_vehicle.car_data.get("model", "")).get_basename() + "_shadow.png"
+	if ResourceLoader.exists(baked):
+		_add_shadow_quad(load(baked), Vector2(3.2, 6.0), 0.006)
+		return
 	var gradient := Gradient.new()
 	gradient.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
 	gradient.colors = PackedColorArray([Color(0, 0, 0, 0.75), Color(0, 0, 0, 0.6), Color(0, 0, 0, 0)])
@@ -147,18 +152,22 @@ func _add_contact_shadow() -> void:
 	texture.fill = GradientTexture2D.FILL_RADIAL
 	texture.fill_from = Vector2(0.5, 0.5)
 	texture.fill_to = Vector2(1.0, 0.5)
+	_add_shadow_quad(texture, Vector2(specs.track_width + 1.0, specs.wheelbase + 2.6), 0.025)
+
+
+func _add_shadow_quad(texture: Texture2D, size: Vector2, height: float) -> void:
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.albedo_texture = texture
 	material.render_priority = -1
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(specs.track_width + 1.0, specs.wheelbase + 2.6)
+	plane.size = size
 	plane.material = material
 	var shadow := MeshInstance3D.new()
 	shadow.name = "ContactShadow"
 	shadow.mesh = plane
-	shadow.position.y = 0.025
+	shadow.position.y = height
 	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(shadow)
 

@@ -89,33 +89,57 @@ for _ in $(seq 12); do
 done
 [ "$size" -gt 30000 ] || { echo "::error::the screen stayed blank ($size bytes)"; exit 1; }
 
-# Drive a race through the menus: "Rennen", then "Start". The car accelerates
-# by itself (auto throttle is the default); holding the left arrow proves that
-# touches arrive. Positions are for the 2400x1080 screen of the device profile.
+# Drive a race through the menus: "Rennen", then "Start". This APK renders
+# with the cheapest settings (feature "ci_lowgfx"); the player's APK does not.
+# Positions are for the 2400x1080 screen of the device profile.
+seen() { adb logcat -d -s godot | grep -q "$1"; }
+# A crash or "app not responding" is always a failure.
+healthy() {
+	if adb logcat -d | grep -E "FATAL EXCEPTION|Fatal signal|ANR in $package" | head -5 | grep .; then
+		echo "::error::the app crashed or stopped responding"
+		exit 1
+	fi
+	adb shell pidof "$package" >/dev/null || { echo "::error::app is no longer running"; exit 1; }
+}
+wait_for() { # marker, polls of 5 s
+	for _ in $(seq "$2"); do
+		if seen "$1"; then return 0; fi
+		healthy
+		sleep 5
+	done
+	return 1
+}
+fail() {
+	adb exec-out screencap -p >"$out/race.png" || true
+	adb logcat -d -s godot | tail -40
+	echo "::error::$1"
+	exit 1
+}
 step "quick race"
 adb shell input tap 2088 936
 sleep 20
 adb exec-out screencap -p >"$out/quick_race.png"
 adb shell input tap 2090 945
-# Loading and the countdown take long in the software-rendered emulator.
-step "waiting for the car to move"
-seen() { adb logcat -d -s godot | grep -q "$1"; }
-for _ in 1 2 3 4; do
-	ADB_TIMEOUT=60 adb shell input swipe 296 912 296 912 30000 || true
-	if seen "RACE_DRIVE_OK" && seen "RACE_TOUCH_OK"; then break; fi
+if ! wait_for RACE_LOADED 36; then
+	adb shell input tap 2090 945
+	wait_for RACE_LOADED 36 || fail "the race did not load (RACE_LOADED)"
+fi
+step "race loaded, waiting for the start"
+wait_for RACE_GO 60 || fail "the race did not start (RACE_GO)"
+# The car accelerates by itself (auto throttle is the default); holding the left
+# arrow proves that touches arrive. Repeat until both are seen.
+for round in $(seq 8); do
+	step "holding the arrow ($round)"
+	ADB_TIMEOUT=60 adb shell input swipe 296 912 296 912 20000 || true
+	healthy
+	if seen RACE_TOUCH_OK && seen RACE_DRIVE_OK; then break; fi
 done
 adb exec-out screencap -p >"$out/race.png"
-adb logcat -d -s godot | grep -E "RACE_(DRIVE|TOUCH)" || true
-for marker in RACE_DRIVE_OK RACE_TOUCH_OK; do
-	seen "$marker" || {
-		adb logcat -d -s godot | tail -40
-		echo "::error::$marker missing: the race did not run or ignores touches"
-		exit 1
-	}
-done
-adb shell pidof "$package" >/dev/null || { echo "::error::app died in the race"; exit 1; }
+adb logcat -d -s godot | grep -E "RACE_" || true
+seen RACE_DRIVE_OK || fail "the car never moved (RACE_DRIVE_OK)"
+seen RACE_TOUCH_OK || fail "touching a driving button had no effect (RACE_TOUCH_OK)"
+healthy
 adb logcat -d -s godot | tee "$out/godot.log"
-adb shell pidof "$package" >/dev/null || { echo "::error::app is no longer running"; exit 1; }
 if grep -E "SCRIPT ERROR|FATAL EXCEPTION" "$out/godot.log"; then
 	echo "::error::errors in the app log"
 	exit 1
