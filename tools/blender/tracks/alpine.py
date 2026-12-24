@@ -48,7 +48,8 @@ class Alpine(Harbor):
         tex = os.path.join(OUT, "tex")
         os.makedirs(tex, exist_ok=True)
         self.cards = {"fir_a": impostor.render(sources, "fir_sapling_medium", os.path.join(tex, "fir_a.png"), 0),
-                      "fir_b": impostor.render(sources, "fir_sapling_medium", os.path.join(tex, "fir_b.png"), 1)}
+                      "fir_b": impostor.render(sources, "fir_sapling_medium", os.path.join(tex, "fir_b.png"), 1),
+                      "tuft": impostor.render(sources, "grass_medium_02", os.path.join(tex, "tuft.png"), 0, (512, 256))}
         reset()
         self.sources = sources
         self.rng = np.random.default_rng(202)
@@ -83,7 +84,32 @@ class Alpine(Harbor):
             ref[a:a + 3000] = (w * cy).sum(1) / w.sum(1)
         k = smooth((dist - flat) / 34.0)  # flat beside the road, natural further out
         h = (ref - drop) * (1 - k) + self.natural(pts[:, 0], pts[:, 1], dist) * k
+        _, near = self.track.nearest(pts)
+        s0, s1, side = self.drop_stretch()
+        off = pts - self.track.p[near][:, [0, 2]]
+        lateral = (off * self.track.right[near][:, [0, 2]]).sum(1) * side
+        along = self.track.s[near]
+        fade = smooth((along - s0 + 40) / 60) * smooth((s1 + 40 - along) / 60)
+        h -= 34.0 * fade * smooth((lateral - self.wall - 1.0) / 16.0) * smooth((95.0 - dist) / 40.0) * smooth((dist - self.half - 2.0) / 9.0)
         return gx, gz, h.reshape(gx.shape), dist.reshape(gx.shape)
+
+    def drop_stretch(self):
+        """Stretch whose downhill side opens onto the valley: (from, to, side)."""
+        s0, s1 = self.length * 0.70, self.length * 0.77
+        right = self.track.at((s0 + s1) / 2)[2]
+        return s0, s1, 1 if right[2] > 0 else -1
+
+    def retaining_wall(self):
+        s0, s1, side = self.drop_stretch()
+        for s in np.arange(s0 - 10, s1 + 10, 4.0):
+            a, b = self.at(s, side * (self.wall + 0.7)), self.at(s + 4.0, side * (self.wall + 0.7))
+            out_a, out_b = self.frame(s)[2] * side, self.frame(s + 4.0)[2] * side
+            m = self.chunk("Retain", a)
+            low_a, low_b = a + out_a * 2.2 - [0, 15, 0], b + out_b * 2.2 - [0, 15, 0]
+            m.face([a + [0, 0.25, 0], b + [0, 0.25, 0], low_b, low_a], "stone",
+                   [(s / 4, 4), ((s + 4) / 4, 4), ((s + 4) / 4, 0), (s / 4, 0)])
+            m.face([a - out_a * 0.5 + [0, 0.02, 0], b - out_b * 0.5 + [0, 0.02, 0], b + [0, 0.25, 0], a + [0, 0.25, 0]],
+                   "concrete")
 
     def grid_object(self, name, gx, gz, h, keep):
         """Smooth mesh from the cells of a height grid selected by `keep`."""
@@ -127,14 +153,17 @@ class Alpine(Harbor):
                                  gz[i:i + block + 1, j:j + block + 1], h[i:i + block + 1, j:j + block + 1], part)
         # the mountains around, coarse
         far_lo, far_hi = lo - 1100, hi + 1100
-        xs2, zs2 = np.arange(far_lo[0], far_hi[0], 45.0), np.arange(far_lo[1], far_hi[1], 45.0)
+        xs2, zs2 = np.arange(far_lo[0], far_hi[0], 24.0), np.arange(far_lo[1], far_hi[1], 24.0)
         fx, fz = np.meshgrid(xs2, zs2)
         dx = np.maximum(np.maximum(lo[0] - fx, fx - hi[0]), 0)
         dz = np.maximum(np.maximum(lo[1] - fz, fz - hi[1]), 0)
         out = np.hypot(dx, dz)
         base = np.interp(fz, p[np.argsort(p[:, 2]), 2], p[np.argsort(p[:, 2]), 1])
-        ridge = 1 - np.abs(self.big(fx * 0.8, fz * 0.8, 6) * 2 - 1)
-        fh = base + 30 + smooth(out / 650) * 430 * ridge ** 2 + (self.mid(fx, fz) - 0.5) * 45
+        ridge = 1 - np.abs(self.big(fx * 0.8, fz * 0.8, 3) * 2 - 1)
+        spurs = 1 - np.abs(self.mid(fx * 0.55, fz * 0.55, 4) * 2 - 1)
+        gullies = 1 - np.abs(self.mid(fx * 1.9 + 500, fz * 1.9, 3) * 2 - 1)
+        rise = smooth(out / 650)
+        fh = base + 25 + rise * (360 * ridge ** 2.2 + 150 * spurs ** 2 * ridge + 38 * gullies) + (self.mid(fx, fz) - 0.5) * 30
         fh -= smooth((fx - 300) / 250) * smooth(1 - out / 900) * 120
         # meet the near terrain at its border
         ix = np.clip(((fx - xs[0]) / 7.0).astype(int), 0, len(xs) - 1)
@@ -226,6 +255,16 @@ class Alpine(Harbor):
         self.card("TreeA", "fir_a")
         self.card("TreeB", "fir_b")
         self.card("Shrub", "fir_b")
+        self.card("Tuft", "tuft")
+        side_band = (self.track.p[:, 0].min() - 40, self.track.p[:, 0].max() + 40,
+                     self.track.p[:, 2].min() - 40, self.track.p[:, 2].max() + 40)
+        for x, z in self.scatter(9000, side_band, WALL + 1.0, 30):
+            self.scaled("Tuft", (x, self.height(x, z) - 0.05, z), self.rng.uniform(0, 6.3), self.rng.uniform(0.45, 1.1))
+        # tufts also in the strip between the gravel and the guardrail
+        for s in np.arange(3.0, self.length - 3, 2.2):
+            for side in (-1, 1):
+                q = self.at(s + self.rng.uniform(-1, 1), side * self.rng.uniform(WALL + 0.35, WALL + 0.95), -0.45)
+                self.scaled("Tuft", q, self.rng.uniform(0, 6.3), self.rng.uniform(0.3, 0.6))
         p = self.track.p
         box = (p[:, 0].min() - 170, p[:, 0].max() + 170, p[:, 2].min() - 150, p[:, 2].max() + 120)
         wood = value_noise(41, 150.0)
@@ -299,22 +338,29 @@ class Alpine(Harbor):
     def gallery(self, s0, length=56.0):
         m = self.mesh("Gallery")
         w = WALL + 0.9
-        for k in range(int(length / 7)):
-            a, b = s0 + k * 7, s0 + (k + 1) * 7
-
-            def q(s, x, y):
-                return self.at(s, x, y)
-
-            m.face([q(a, -w - 1, 7.1), q(a, w + 1, 7.1), q(b, w + 1, 7.1), q(b, -w - 1, 7.1)], "concrete")
-            m.face([q(a, -w - 1, 6.1), q(b, -w - 1, 6.1), q(b, w + 1, 6.1), q(a, w + 1, 6.1)], "concrete")
-            for x in (-w - 1, w + 1):
-                m.face([q(a, x, 6.1), q(b, x, 6.1), q(b, x, 7.1), q(a, x, 7.1)], "concrete")
-            m.face([q(a, -w, -0.4), q(b, -w, -0.4), q(b, -w, 6.1), q(a, -w, 6.1)], "concrete")
-            m.box("concrete", q(a, w, 3.0), (0.8, 6.4, 0.9), yaw=self.frame(a)[3])
-            m.box("emit", q(a + 3.5, 0, 6.05), (0.8, 0.08, 1.6), yaw=self.frame(a)[3], colour=(1.0, 0.8, 0.5))
-        for s in (s0, s0 + int(length / 7) * 7):
+        stain = [(1.0, 1.0, 1.0), (0.82, 0.8, 0.76), (0.92, 0.9, 0.87)]
+        pieces = int(length / 3.5)
+        for k in range(pieces):
+            a, b = s0 + k * 3.5, s0 + (k + 1) * 3.5
+            q = self.at
+            tone = stain[(k * 7) % 3]
+            m.face([q(a, -w - 1, 7.2), q(a, w + 1.3, 7.2), q(b, w + 1.3, 7.2), q(b, -w - 1, 7.2)], "concrete", colour=tone)
+            m.face([q(a, -w - 1, 6.5), q(b, -w - 1, 6.5), q(b, w + 1.3, 6.5), q(a, w + 1.3, 6.5)], "concrete", colour=(0.6, 0.58, 0.55))
+            for x in (-w - 1, w + 1.3):
+                m.face([q(a, x, 6.4), q(b, x, 6.4), q(b, x, 7.5), q(a, x, 7.5)], "concrete", colour=tone)
+            m.face([q(a, -w, -0.4), q(b, -w, -0.4), q(b, -w, 6.5), q(a, -w, 6.5)], "stone")
+            beam_at = (q(a, 0) + q(a, 0)) / 2
+            m.box("concrete", beam_at + [0, 6.25, 0], (w * 2 + 2.0, 0.55, 0.45), yaw=self.frame(a)[3], colour=(0.72, 0.7, 0.66))
+            if k % 2 == 0:
+                foot = q(a, w)
+                m.box("concrete", foot + [0, 0.35, 0], (1.3, 0.9, 1.3), yaw=self.frame(a)[3], colour=(0.75, 0.73, 0.7))
+                m.tube("concrete", foot + [0, 0.7, 0], foot + [0, 5.7, 0], 0.46, 0.36, sides=14)
+                m.tube("concrete", foot + [0, 5.7, 0], foot + [0, 6.5, 0], 0.36, 0.8, sides=14)
+                m.box("emit", q(a + 1.7, 0, 6.2), (0.5, 0.1, 1.4), yaw=self.frame(a)[3], colour=(1.0, 0.75, 0.4))
+        for s in (s0, s0 + pieces * 3.5):
             p, fwd, right, yaw = self.frame(s)
-            m.box("concrete", p + [0, 6.6, 0], (w * 2 + 2.4, 1.3, 0.7), yaw=yaw)
+            m.box("stone", p + [0, 7.0, 0], (w * 2 + 2.8, 1.4, 0.8), yaw=yaw)
+            m.box("concrete", p + [0, 7.85, 0], (w * 2 + 3.2, 0.3, 1.1), yaw=yaw)
 
     def chalet(self, s, side, off, wide):
         p, fwd, right, yaw = self.frame(s)
@@ -322,50 +368,120 @@ class Alpine(Harbor):
         if self.track.nearest([(q[0], q[2])])[0][0] < WALL + 7:
             return
         y = self.height(q[0], q[2])
-        self.taken.append((q[0], q[2], 13.0))
+        self.taken.append((q[0], q[2], 14.0))
         m = self.mesh(f"Chalet_{int(s)}_{side}")
         c = np.array([q[0], y, q[2]])
+        front = -side  # the face towards the road
 
         def at(x, h, z):
             return c + right * x + fwd * z + [0, h, 0]
 
-        m.box("concrete", at(0, 1.0, 0), (7.6, 2.4, wide), yaw=yaw)
-        m.box("wood", at(0, 3.6, 0), (7.8, 2.8, wide + 0.2), yaw=yaw)
-        for end in (-wide / 2 - 0.9, wide / 2 + 0.9):
-            m.face([at(-4.0, 5.0, end * 0.93), at(4.0, 5.0, end * 0.93), at(0, 7.6, end * 0.93)], "wood")
+        def box(mat, x, h, z, sx, sh, sz, colour=(1, 1, 1)):
+            m.box(mat, at(x, h, z), (sx, sh, sz), yaw=yaw, colour=colour)
+
+        depth, eave, ridge = 8.0, 5.9, 8.6
+        box("stone", 0, 0.1, 0, depth + 0.3, 2.2, wide + 0.3)
+        box("plaster", 0, 2.45, 0, depth, 2.5, wide)
+        box("planks", 0, 4.8, 0, depth + 0.25, 2.2, wide + 0.25)
+        for end in (-wide / 2 - 0.12, wide / 2 + 0.12):
+            m.face([at(-depth / 2 - 0.12, eave, end), at(depth / 2 + 0.12, eave, end), at(0, ridge - 0.05, end)], "planks")
+            box("planks", 0, eave + 0.05, end, depth + 0.6, 0.2, 0.14, (0.6, 0.55, 0.5))
+        reach = depth / 2 + 1.2
         for sx in (-1, 1):
-            roof = [at(sx * 5.0, 4.75, -wide / 2 - 1.0), at(sx * 5.0, 4.75, wide / 2 + 1.0), at(0, 7.85, wide / 2 + 1.0),
-                    at(0, 7.85, -wide / 2 - 1.0)]
-            m.face(roof, "wood", colour=(0.35, 0.33, 0.34))
-        for z in np.arange(-wide / 2 + 1.3, wide / 2 - 0.8, 2.2):
-            for x in (-3.95, 3.95):
-                m.box("emit", at(x, 3.6, z), (0.06, 1.0, 0.9), yaw=yaw, colour=(0.06, 0.08, 0.1))
-                m.box("concrete", at(x * 1.01, 3.0, z), (0.12, 0.12, 1.2), yaw=yaw)
+            low, high = eave - 0.35, ridge + 0.1
+            top = [at(sx * reach, low + 0.22, -wide / 2 - 1.1), at(sx * reach, low + 0.22, wide / 2 + 1.1),
+                   at(0, high + 0.22, wide / 2 + 1.1), at(0, high + 0.22, -wide / 2 - 1.1)]
+            under = [v - [0, 0.22, 0] for v in top]
+            m.face(top, "rooftile")
+            m.face(under[::-1], "planks", colour=(0.55, 0.5, 0.45))
+            for i, j in ((0, 1), (1, 2), (3, 0)):
+                m.face([under[i], under[j], top[j], top[i]], "planks", colour=(0.45, 0.4, 0.36))
+        box("stone", 1.6, ridge + 0.1, wide * 0.25, 0.8, 1.9, 0.8)
+        box("concrete", 1.6, ridge + 1.15, wide * 0.25, 1.0, 0.18, 1.0)
+
+        def window(x, h, z, along_x):
+            # frame, recessed glass with glazing bars, shutters and a sill
+            nx = np.sign(x) if not along_x else 0
+            nz = np.sign(z) if along_x else 0
+
+            def part(mat, du, dh, out, su, sh, st, colour=(1, 1, 1)):
+                if along_x:
+                    box(mat, x + du, h + dh, z + nz * out, su, sh, st, colour)
+                else:
+                    box(mat, x + nx * out, h + dh, z + du, st, sh, su, colour)
+
+            part("steel", 0, 0, 0.02, 0.9, 1.1, 0.05, (0.05, 0.07, 0.1))
+            for du in (-0.5, 0.0, 0.5):
+                part("plaster", du, 0, 0.07, 0.09 if du else 0.05, 1.2, 0.09)
+            for dh in (-0.6, 0.05, 0.6):
+                part("plaster", 0, dh, 0.07, 1.09, 0.09 if dh != 0.05 else 0.05, 0.09)
+            for du in (-0.85, 0.85):
+                part("planks", du, 0, 0.09, 0.55, 1.2, 0.07, (0.25, 0.55, 0.35))
+            part("concrete", 0, -0.7, 0.12, 1.25, 0.1, 0.24)
+
+        for h, half_d in ((2.5, depth / 2), (4.75, depth / 2 + 0.13)):
+            for z in np.arange(-wide / 2 + 1.6, wide / 2 - 1.0, 2.6):
+                window(front * half_d, h, z, False)
+            for end in (-1, 1):
+                for x in (-2.0, 2.0):
+                    window(x, h, end * (wide / 2 + (0.13 if h > 3 else 0.0)), True)
+        box("planks", front * (depth / 2 + 0.75), 3.75, 0, 1.3, 0.16, wide + 0.3, (0.7, 0.62, 0.55))
+        for z in np.arange(-wide / 2, wide / 2 + 0.1, 0.45):
+            box("planks", front * (depth / 2 + 1.34), 4.25, z, 0.07, 0.9, 0.14, (0.75, 0.66, 0.58))
+        box("planks", front * (depth / 2 + 1.34), 4.74, 0, 0.14, 0.1, wide + 0.3, (0.5, 0.42, 0.35))
+        box("planks", front * (depth / 2 + 0.04), 2.2, wide / 2 - 0.9, 0.1, 2.1, 1.1, (0.45, 0.3, 0.22))
 
     def cable_car(self, s):
         m = self.mesh("CableCar")
         p, fwd, right, yaw = self.frame(s)
         ends = []
+        dark = (0.12, 0.12, 0.14)
         for side in (-1, 1):
-            q = p + right * side * 90
+            q = p + right * side * 95
             ground = self.height(q[0], q[2])
-            top = np.array([q[0], max(ground + 16, p[1] + 30), q[2]])
-            for dx in (-2.5, 2.5):
-                for dz in (-2.5, 2.5):
-                    m.tube("steel", (q[0] + dx, ground - 1, q[2] + dz), top + [dx * 0.3, 0, dz * 0.3], 0.28, sides=5)
-            m.box("steel", top, (3.2, 1.0, 3.2), yaw=yaw)
-            ends.append(top)
-        a, b = ends
-        for o in (-1.3, 1.3):
-            m.tube("steel", a + fwd * o, b + fwd * o, 0.07, sides=3, colour=(0.15, 0.15, 0.17))
-        for t, o in ((0.32, -1.3), (0.6, 1.3)):
-            q = a + (b - a) * t + fwd * o
-            m.tube("steel", q, q - [0, 2.4, 0], 0.09, sides=4, colour=(0.15, 0.15, 0.17))
-            m.box("steel", q - [0, 3.9, 0], (2.4, 2.8, 2.2), yaw=yaw, colour=(0.6, 0.05, 0.04))
-            m.box("emit", q - [0, 3.6, 0], (2.45, 0.9, 2.25), yaw=yaw, colour=(0.05, 0.07, 0.09))
+            top = np.array([q[0], max(ground + 20, p[1] + 36), q[2]])
+            legs = [(dx, dz) for dx in (-1, 1) for dz in (-1, 1)]
+
+            def leg(k, f):
+                dx, dz = legs[k]
+                w = 3.2 * (1 - f) + 0.9 * f
+                return np.array([q[0] + dx * w, ground - 1 + (top[1] - ground + 1) * f, q[2] + dz * w])
+
+            for k in range(4):
+                m.tube("steel", leg(k, 0), leg(k, 1), 0.22, sides=6)
+            for n in range(5):
+                for a_, b_ in ((0, 1), (1, 3), (3, 2), (2, 0)):
+                    m.tube("steel", leg(a_, n / 5), leg(b_, (n + 1) / 5), 0.08, sides=3)
+                    m.tube("steel", leg(a_, (n + 1) / 5), leg(b_, (n + 1) / 5), 0.08, sides=3)
+            m.box("steel", top + [0, 0.3, 0], (4.0, 0.5, 4.0), yaw=yaw, colour=(0.55, 0.55, 0.58))
+            for o in (-1.6, 1.6):
+                m.tube("steel", top + fwd * o - right * 0.6 + [0, 0.8, 0], top + fwd * o + right * 0.6 + [0, 0.8, 0],
+                       0.5, sides=12, colour=(0.6, 0.45, 0.05))
+            ends.append(top + [0, 1.1, 0])
+        a_, b_ = ends
+
+        def rope(t, o):
+            return a_ + (b_ - a_) * t + fwd * o - np.array([0, 9.0 * 4 * t * (1 - t), 0])
+
+        for o in (-1.6, 1.6):
+            for k in range(20):
+                m.tube("steel", rope(k / 20, o), rope((k + 1) / 20, o), 0.07, sides=4, colour=dark)
+        for t, o in ((0.3, -1.6), (0.62, 1.6)):
+            hook = rope(t, o)
+            floor = hook - [0, 5.4, 0]
+            m.box("steel", hook, (1.0, 0.3, 0.5), yaw=yaw, colour=dark)
+            m.tube("steel", hook, floor + [0, 3.0, 0], 0.11, sides=5, colour=dark)
+            for h, w, d, colour in ((0.25, 2.5, 2.1, (0.55, 0.05, 0.04)), (0.75, 2.8, 2.35, (0.6, 0.06, 0.05)),
+                                    (2.45, 2.8, 2.35, (0.6, 0.06, 0.05)), (2.85, 2.5, 2.1, (0.75, 0.75, 0.74))):
+                m.box("steel", floor + [0, h, 0], (w, 0.5, d), yaw=yaw, colour=colour)
+            m.box("steel", floor + [0, 1.6, 0], (2.72, 1.25, 2.28), yaw=yaw, colour=(0.04, 0.06, 0.09))
+            for x in (-1.36, -0.45, 0.45, 1.36):
+                for z in (-1.15, 1.15):
+                    m.box("steel", floor + right * x + fwd * z + [0, 1.6, 0], (0.1, 1.3, 0.1), yaw=yaw, colour=(0.7, 0.7, 0.72))
 
     def landmarks(self):
         self.gallery(self.length * 0.335)
+        self.retaining_wall()
         self.cable_car(self.length * 0.56)
         for s, side, off, wide in ((95, -1, 19, 9), (125, 1, 21, 11), (165, -1, 23, 8), (210, 1, 18, 9),
                                    (self.finish - 60, 1, 19, 12), (self.finish + 30, -1, 20, 9)):

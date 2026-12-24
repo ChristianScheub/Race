@@ -79,13 +79,16 @@ static func _mountains(tex: Callable, make: Callable, lit: Callable) -> Dictiona
 		"emit": make.call("emit", {}),
 	}
 	var folder: String = (result["road"] as ShaderMaterial).get_shader_parameter("albedo_map").resource_path.get_base_dir()
-	for card: String in ["fir_a", "fir_b", "quiver", "shrub"]:
+	for card: String in ["fir_a", "fir_b", "quiver", "shrub", "tuft"]:
 		if ResourceLoader.exists("%s/%s.png" % [folder, card]):
-			result[card] = lit.call(card + ".png", "", {"roughness": 1.0, "cutout": 0.45})
+			result[card] = lit.call(card + ".png", "", {"roughness": 1.0, "cutout": 0.45, "foliage": 1.0})
 	for model: String in ["rock_moss_set_01", "boulder_01", "namaqualand_boulder_02", "namaqualand_boulder_05",
 			"concrete_road_barrier", "old_tyre"]:
 		if ResourceLoader.exists("%s/%s_albedo.jpg" % [folder, model]):
 			result["scan_" + model] = lit.call(model + "_albedo.jpg", model + "_normal.jpg", {"roughness": 0.85})
+	for surface: String in ["planks", "plaster", "rooftile", "stone"]:
+		if ResourceLoader.exists("%s/%s_albedo.jpg" % [folder, surface]):
+			result[surface] = lit.call(surface + "_albedo.jpg", surface + "_normal.jpg", {"roughness": 0.85})
 	if ResourceLoader.exists(folder + "/quiver.png"):
 		# the desert: red sand instead of meadow, no snow, warm sandstone
 		for key: String in ["terrain", "cliff"]:

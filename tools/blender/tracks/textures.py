@@ -75,6 +75,10 @@ else:
     for name, asset in (("grass", "aerial_grass_rock"), ("rock", "rock_face_03"), ("snow", "snow_02")):
         save(name + "_albedo", load(f"tex/{asset}_diff.jpg", (1024, 1024)))
         save(name + "_normal", load(f"tex/{asset}_normal.jpg", (1024, 1024)))
+    for name, asset in (("planks", "brown_planks_05"), ("plaster", "painted_plaster_wall"),
+                        ("rooftile", "grey_roof_tiles"), ("stone", "old_stone_wall")):
+        save(name + "_albedo", load(f"tex/{asset}_diff.jpg", (1024, 1024)))
+        save(name + "_normal", load(f"tex/{asset}_normal.jpg", (1024, 1024)))
 
 if TRACK == "harbor_night":
     # ---- six painted, rusty containers in one atlas

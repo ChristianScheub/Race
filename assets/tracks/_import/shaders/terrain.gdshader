@@ -31,12 +31,24 @@ void fragment() {
 	vec3 rock = texture(rock_map, world.zy / 14.0).rgb * weights.x + texture(rock_map, world.xz / 14.0).rgb * weights.y
 			+ texture(rock_map, world.xy / 14.0).rgb * weights.z;
 	rock *= rock_tint * (0.8 + 0.5 * variation.g);
-	float steep = smoothstep(0.16, 0.34, 1.0 - n.y + (detail - 0.5) * 0.18);
+	// far away the photos are stretched much larger, so they do not repeat as a pattern
+	float far = smoothstep(120.0, 650.0, length(CAMERA_POSITION_WORLD - world));
+	vec3 broad = texture(rock_map, world.zy / 170.0).rgb * weights.x + texture(rock_map, world.xz / 210.0).rgb * weights.y
+			+ texture(rock_map, world.xy / 170.0).rgb * weights.z;
+	rock = mix(rock, broad * rock_tint * (0.75 + 0.6 * variation.b), far);
+	grass = mix(grass, texture(grass_map, world.xz / 190.0).rgb * mix(ground_a, ground_b, variation.g), far);
+	// bare earth and stones break up the meadow
+	float bare = smoothstep(0.56, 0.68, texture(noise_map, world.xz / 61.0).b + (detail - 0.5) * 0.3) * (1.0 - all_rock);
+	grass = mix(grass, rock * vec3(1.05, 0.9, 0.7), bare * 0.6);
+	grass *= 0.8 + 0.45 * texture(noise_map, world.xz / 17.0).r;
+	float steep = smoothstep(0.09, 0.26, 1.0 - n.y + (detail - 0.5) * 0.2);
 	float snow = smoothstep(-12.0, 25.0, world.y - snow_line + (variation.b - 0.5) * 90.0) * smoothstep(0.45, 0.2, 1.0 - n.y);
 	steep = max(steep, all_rock);
 	snow *= 1.0 - all_rock;
 	vec3 colour = mix(grass * 1.3, rock * 1.15, steep);
 	colour = mix(colour, texture(snow_map, world.xz / 11.0).rgb, snow);
+	// thin blue haze with distance
+	colour = mix(colour, vec3(0.2, 0.27, 0.38), smoothstep(350.0, 1700.0, length(CAMERA_POSITION_WORLD - world)) * 0.55 * (1.0 - all_rock));
 	ALBEDO = colour;
 	ROUGHNESS = mix(0.95, 0.6, snow);
 	NORMAL_MAP = mix(texture(grass_normal, world.xz / 7.0).rgb, vec3(0.5, 0.5, 1.0), all_rock);

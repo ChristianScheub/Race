@@ -33,6 +33,11 @@ Alles von Poly Haven, CC0. Die Fotos und Scans werden beim Bauen geladen (`tools
 | https://polyhaven.com/a/fir_sapling_medium | Rob Tuytel, Rico Cilliers | CC0 | Tannen, als Karten gerendert (Alpenpass) |
 | https://polyhaven.com/a/rock_moss_set_01 | Kless Gyzen | CC0 | Steine (Alpenpass) |
 | https://polyhaven.com/a/boulder_01 | Rico Cilliers | CC0 | Findlinge (Alpenpass) |
+| https://polyhaven.com/a/brown_planks_05 | Rob Tuytel | CC0 | Holz der Häuser (Alpenpass) |
+| https://polyhaven.com/a/painted_plaster_wall | Amal Kumar | CC0 | Putz der Häuser (Alpenpass) |
+| https://polyhaven.com/a/grey_roof_tiles | Rob Tuytel | CC0 | Dächer (Alpenpass) |
+| https://polyhaven.com/a/old_stone_wall | Charlotte Baglioni | CC0 | Sockel, Stützmauer, Galerie (Alpenpass) |
+| https://polyhaven.com/a/grass_medium_02 | Rico Cilliers | CC0 | Grasbüschel, als Karten gerendert (Alpenpass) |
 | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky | Greg Zaal, Jarod Guest | CC0 | Taghimmel (Alpenpass) |
 | https://polyhaven.com/a/red_sand | Rohit Seervi | CC0 | Sand (Wüstenring) |
 | https://polyhaven.com/a/cliff_side | James Ray Cock, Jenelle van Heerden, Dario Barresi | CC0 | Sandstein (Wüstenring) |

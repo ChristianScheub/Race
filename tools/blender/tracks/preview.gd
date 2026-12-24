@@ -23,9 +23,11 @@ const VIEW_SETS: Dictionary = {
 		"start": [42.0, 1.0, 2.0, 40.0, 0.0, 58.0],
 		"forest": [470.0, 0.0, 2.0, 45.0, 0.0, 62.0],
 		"gallery": [900.0, 1.0, 2.0, 40.0, 0.0, 62.0],
-		"cable": [1500.0, -1.0, 2.4, 60.0, 0.0, 65.0],
+		"cable": [1470.0, -1.0, 4.0, 115.0, 0.0, 78.0],
 		"cliff": [2230.0, 0.0, 2.0, 45.0, 0.0, 62.0],
 		"high": [1900.0, 1.0, 7.0, 60.0, 0.0, 65.0],
+		"valley": [2115.0, 30.0, 4.0, -85.0, 3.0, 70.0],
+		"village": [70.0, 2.0, 2.4, 40.0, -10.0, 55.0],
 	},
 }
 
@@ -44,9 +46,11 @@ func _run() -> void:
 	for p: Array in data["centerline"]:
 		line.append(Vector3(p[0], p[1], p[2]))
 	var length := 0.0
-	for i: int in line.size():
+	var closed: bool = data["type"] == "circuit"
+	var links := line.size() if closed else line.size() - 1
+	for i: int in links:
 		length += line[i].distance_to(line[(i + 1) % line.size()])
-	var step := length / line.size()
+	var step := length / links
 
 	root.add_child((load(data["model"]) as PackedScene).instantiate())
 	var environment := (load("res://assets/tracks/%s/%s_env.tscn" % [id, id]) as PackedScene).instantiate()
