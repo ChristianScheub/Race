@@ -67,6 +67,7 @@ def tune_materials():
             mat.name = "trim"
     smooth_paint(mats["paint"])
     smooth_paint(mats["trim_gloss"])
+    strip_emission()
     # alpha-blended tinted glass: Godot has no glTF transmission
     glass = mats["glass"]
     socket(glass, "Transmission Weight").default_value = 0.0
@@ -90,8 +91,6 @@ def tune_materials():
     socket(under, "Roughness").default_value = 0.75
     socket(under, "Specular IOR Level").default_value = 0.2
     socket(under, "Base Color").default_value = (0.012, 0.012, 0.013, 1)
-    # the lit instrument cluster reads as an error through the side window
-    socket(mats["trim_dash"], "Emission Strength").default_value = 0.0
 
 
 def smooth_paint(mat):
@@ -99,6 +98,24 @@ def smooth_paint(mat):
     Sparkle belongs into the game's paint shader."""
     for link in list(socket(mat, "Normal").links):
         mat.node_tree.links.remove(link)
+
+
+EMITTERS = {"light_front", "light_rear", "trim_signal"}
+
+
+def strip_emission():
+    """Only lamps may glow. The source also uses its plate logo as the emissive
+    texture of trim, rim and brake materials, which would ship the trademark."""
+    for mat in bpy.data.materials:
+        if mat.name in EMITTERS or not mat.node_tree:
+            continue
+        if "Principled BSDF" not in mat.node_tree.nodes:
+            continue
+        for name in ("Emission Color", "Emission Strength"):
+            for link in list(socket(mat, name).links):
+                mat.node_tree.links.remove(link)
+        socket(mat, "Emission Color").default_value = (0, 0, 0, 1)
+        socket(mat, "Emission Strength").default_value = 0.0
 
 
 def straighten_front_wheels():

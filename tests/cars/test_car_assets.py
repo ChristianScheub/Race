@@ -53,6 +53,11 @@ def check(car_id):
         width, height = struct.unpack(">II", head[16:24])
         expect(max(width, height) <= MAX_TEXTURE, "texture %dx%d too large" % (width, height))
 
+    for material in gltf["materials"]:
+        glows = material.get("emissiveTexture") or any(material.get("emissiveFactor", [0]))
+        expect(not glows or material["name"] in ("light_front", "light_rear", "trim_signal"),
+               "%s must not glow" % material["name"])
+
     nodes = {n.get("name"): n for n in gltf["nodes"]}
     roots = [gltf["nodes"][i].get("name") for i in gltf["scenes"][0]["nodes"]]
     expect(sorted(roots) == sorted(NODES), "root nodes are %s" % roots)
