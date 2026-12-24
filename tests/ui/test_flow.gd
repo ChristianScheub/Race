@@ -181,6 +181,19 @@ func test_lowest_quality_spares_the_studio() -> void:
 	assert_eq(mirror.render_target_update_mode, SubViewport.UPDATE_ALWAYS)
 
 
+func test_fps_switch() -> void:
+	var service: Node = tree.root.get_node("Graphics")
+	var before: bool = service.show_fps
+	await _press("settings")
+	var chips: Node = _app.screen.find_child("show_fps", true, false)
+	assert_true(chips != null, "no switch")
+	(chips.get_node("Chip_true") as Button).pressed.emit()
+	assert_true(service.show_fps)
+	(chips.get_node("Chip_false") as Button).pressed.emit()
+	assert_false(service.show_fps)
+	service.set_show_fps(before)
+
+
 func test_credits_name_every_cc_by_author() -> void:
 	var shown: String = ""
 	for entry: Dictionary in CreditsData.ENTRIES:
