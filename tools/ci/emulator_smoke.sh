@@ -53,18 +53,28 @@ done
 adb shell settings put secure immersive_mode_confirmations confirmed
 step "installing"
 ADB_TIMEOUT=240 adb install "$apk"
-adb logcat -c
-step "starting the app"
-adb shell monkey -p "$package" -c android.intent.category.LAUNCHER 1
-
+# The software-rendered emulator sometimes stalls during the first start, so
+# try up to three times. A real startup bug fails all of them.
 started=""
-for _ in $(seq 60); do
-	if adb logcat -d -s godot | grep -q "RACE_BOOT_OK"; then
-		started=1
-		break
-	fi
-	sleep 3
+for attempt in 1 2 3; do
+	step "starting the app (attempt $attempt)"
+	adb shell am force-stop "$package"
+	adb logcat -c
+	adb shell monkey -p "$package" -c android.intent.category.LAUNCHER 1
+	for _ in $(seq 30); do
+		if adb logcat -d -s godot | grep -q "RACE_BOOT_OK"; then
+			started=1
+			break
+		fi
+		sleep 3
+	done
+	[ -n "$started" ] && break
+	echo "::warning::no start scene after attempt $attempt"
+	adb logcat -d | grep -E "godot|AndroidRuntime|DEBUG   |ActivityManager|ActivityTaskManager|lowmemory|$package" | tail -80 || true
+	echo "process: $(adb shell pidof "$package" || echo none)"
+	adb shell dumpsys activity activities | grep -E "ResumedActivity" || true
 done
+[ -n "$started" ] || { echo "::error::start scene did not report RACE_BOOT_OK"; exit 1; }
 sleep 15
 adb exec-out screencap -p >"$out/emulator.png"
 adb logcat -d -s godot | tee "$out/godot.log"
