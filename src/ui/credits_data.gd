@@ -4,7 +4,7 @@ extends RefCounted
 ## exported into the app); tests/ui checks that no CC BY entry is missing.
 
 const ENTRIES: Array = [
-	{"title": "Car Concept (Auto „Axon One“)",
+	{"title": "Car Concept (Grundlage aller sechs Autos)",
 		"text": "„Car Concept“ von Eric Chadwick (Darmstadt Graphics Group GmbH), CC BY 4.0, verändert.\ngithub.com/KhronosGroup/glTF-Sample-Assets · creativecommons.org/licenses/by/4.0"},
 	{"title": "Hallenfoto „Empty Warehouse 01“",
 		"text": "Sergej Majboroda, Poly Haven, CC0"},

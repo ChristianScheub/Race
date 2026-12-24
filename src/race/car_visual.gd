@@ -19,16 +19,15 @@ static func paint(model: Node3D, color: Color) -> void:
 		var instance := node as MeshInstance3D
 		for surface in instance.mesh.get_surface_count():
 			var material: Material = instance.mesh.surface_get_material(surface)
-			var is_paint: bool = material != null and material.resource_name.begins_with("paint")
-			if not is_paint and (material == null or material.resource_name != "trim_gloss"):
+			if material == null or material.resource_name != "paint":
 				continue
 			var copy := material.duplicate() as BaseMaterial3D
-			# Godot drops the glTF clearcoat (docs/ARCHITEKTUR.md).
+			# Godot drops the glTF clearcoat. Only on the paint: on trim it draws
+			# light lines along the edges.
 			copy.clearcoat_enabled = true
 			copy.clearcoat = 1.0
-			copy.clearcoat_roughness = 0.03
-			if is_paint:
-				copy.albedo_color = color
+			copy.clearcoat_roughness = 0.05
+			copy.albedo_color = color
 			instance.set_surface_override_material(surface, copy)
 
 
