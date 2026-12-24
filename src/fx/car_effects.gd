@@ -39,7 +39,7 @@ func build(vehicle: Vehicle, visuals: VehicleVisuals) -> void:
 		_flames.append(flame)
 	_flame_light.position = Vector3(0.0, 0.5, visuals.rear_z + 0.5)
 	_flame_light.light_color = Color("#3aa8ff")
-	_flame_light.light_energy = 2.5
+	_flame_light.light_energy = 1.2
 	_flame_light.omni_range = 5.0
 	_flame_light.visible = false
 	add_child(_flame_light)
@@ -216,9 +216,9 @@ func _flame_emitter() -> GPUParticles3D:
 	process.scale_min = 0.7
 	process.scale_max = 1.2
 	process.scale_curve = _growth(1.0, 0.25)
-	process.color_ramp = _ramp(PackedColorArray([Color(2.5, 3.0, 4.0, 1.0),
-			Color(0.3, 0.8, 3.0, 0.8), Color(0.1, 0.1, 1.0, 0.0)]), PackedFloat32Array([0.0, 0.35, 1.0]))
-	return _emitter(40, 0.1, _particle_quad(0.26, true, _puff), process, true)
+	process.color_ramp = _ramp(PackedColorArray([Color(1.6, 2.0, 2.8, 0.9),
+			Color(0.25, 0.6, 2.0, 0.6), Color(0.1, 0.1, 0.8, 0.0)]), PackedFloat32Array([0.0, 0.35, 1.0]))
+	return _emitter(40, 0.1, _particle_quad(0.18, true, _puff), process, true)
 
 
 func _spark_emitter() -> GPUParticles3D:

@@ -75,7 +75,7 @@ func _build_track() -> bool:
 	for track: Dictionary in GameData.list_tracks():
 		if track["id"] != track_id or not ResourceLoader.exists(track["model"]):
 			continue
-		add_child((load(track["model"]) as PackedScene).instantiate())
+		add_child(Models.load_scene(track["model"]).instantiate())
 		var environment: String = "res://assets/tracks/%s/%s_env.tscn" % [track_id, track_id]
 		if ResourceLoader.exists(environment):
 			add_child((load(environment) as PackedScene).instantiate())

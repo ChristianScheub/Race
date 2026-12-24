@@ -112,6 +112,8 @@ KI-Fahrer steuern ihre Fahrzeuge ausschließlich über `set_input`.
 - Lackfarben: `CarPaint.COLORS` (7 Stück, Name → Hex).
 - Physik-Interpolation ist eingeschaltet: nach dem Versetzen von Körpern `reset_physics_interpolation()` aufrufen (`reset_to` tut das).
 
+**Modelle laden:** `.glb`-Dateien immer mit `Models.load_scene(pfad)` laden (`src/core/models.gd`). Ein direktes `load()` kann mit dem Vulkan-Renderer bei mehreren Texturen hängen bleiben.
+
 ## Grafikstufen: Autoload `Graphics` (`src/core/graphics.gd`)
 
 - `quality` (0 Niedrig … 3 Ultra, Namen in `QUALITY_NAMES`), `set_quality()`; `motion_blur`, `particles` mit Settern; Signal `quality_changed`.

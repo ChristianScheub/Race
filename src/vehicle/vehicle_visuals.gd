@@ -27,7 +27,7 @@ func build(vehicle: Vehicle) -> void:
 	var path: String = str(vehicle.car_data.get("model", ""))
 	var model: Node3D
 	if not path.is_empty() and ResourceLoader.exists(path):
-		model = (load(path) as PackedScene).instantiate()
+		model = Models.load_scene(path).instantiate()
 	else:
 		model = _placeholder()
 	add_child(model)

@@ -29,7 +29,9 @@ func _run() -> void:
 	pilot.controls_visible = true
 	pilot.get_child(0).visible = true
 
+	print("scene ready")
 	await _pilot(vehicle, pilot, 0.6, 0.0)
+	print("settled")
 	await _shot("start")
 	await _until(vehicle, pilot, 50.0)
 	await _shot("050kmh")

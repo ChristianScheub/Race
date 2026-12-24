@@ -66,7 +66,7 @@ func _build_stage() -> void:
 func _build_car() -> void:
 	var cars: Array[Dictionary] = GameData.list_cars()
 	if not cars.is_empty() and ResourceLoader.exists(cars[0]["model"]):
-		var scene: PackedScene = load(cars[0]["model"])
+		var scene: PackedScene = Models.load_scene(cars[0]["model"])
 		_turntable.add_child(scene.instantiate())
 		return
 	var paint: StandardMaterial3D = _material(Color("#c8102e"), 0.5, 0.2)
