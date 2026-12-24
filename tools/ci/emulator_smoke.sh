@@ -100,7 +100,10 @@ adb shell input tap 2090 945
 # Loading and the countdown take long in the software-rendered emulator.
 step "waiting for the car to move"
 seen() { adb logcat -d -s godot | grep -q "$1"; }
-for _ in 1 2 3 4; do
+# The harbor track renders at one or two frames per second here, so allow
+# several minutes of wall time for a few seconds of race.
+for round in $(seq 10); do
+	step "holding the arrow ($round)"
 	ADB_TIMEOUT=60 adb shell input swipe 296 912 296 912 30000 || true
 	if seen "RACE_DRIVE_OK" && seen "RACE_TOUCH_OK"; then break; fi
 done
