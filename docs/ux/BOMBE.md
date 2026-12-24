@@ -9,6 +9,12 @@ Stand: 24.12.2026, 21:45 UTC. Gepflegt von der UX-Session. Auftraggeber: „in a
 - Unser Stand: Schaubild `f5a58ac`, Fahr-Bilder `716c396`/`7b957ce`, Auto-Renderbilder. Nichts auf einem Handy gemessen.
 - Sortiert nach Wirkung aufs Bild. Jeder Punkt hat eine Prüfung.
 
+## Korrektur: Spielbilder statt Vorschauskript
+
+„Auto fast schwarz“ und „nur 17 % breit“ stammten aus `tools/blender/tracks/preview.gd` (eigene Kamera, eigener Lack). In den Spielbildern (`claude/driving`, `alpenpass_spiel_*`) ist der Lack rot mit Glanz und das Auto rund 29 % breit: beide Punkte sind dort erfüllt. **Kamera und Lack werden nur noch an Spielbildern bewertet.**
+
+Offen aus den Spielbildern, nach Wirkung: (1) bei 229 km/h kein Tempogefühl, das Bild wirkt wie im Stand (T1 nicht erfüllt, Fahren); (2) der Hang füllt das Bild als Sandwand, kaum Himmel (Strecken); (3) flaches Licht ohne tiefe Sonne (Strecken); (4) Lack spiegelt noch keine erkennbare Umgebung (Fahren).
+
 ## 0. Die Straße (Auftraggeber: „Welten“ bei Auflösung und Schärfe)
 
 Befunde aus `assets/tracks/_import/shaders/road.gdshader` und den Import-Dateien auf `main`. Die Wirkung der Änderungen ist noch nicht erprobt.
