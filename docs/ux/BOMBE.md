@@ -1,69 +1,87 @@
 # Was bis „Bombe“ noch fehlt
 
-Stand: 24.12.2026, 21:00 UTC. Neu priorisiert nach dem Urteil „Auflösung und Effekte noch ultra unrealistisch“ (`docs/GRAFIKOFFENSIVE.md`). Gepflegt von der UX-Session.
+Stand: 24.12.2026, 21:45 UTC. Gepflegt von der UX-Session. Auftraggeber: „in allem deutlich schlechter“ als Real Racing 3. Das stimmt für das Bild im Rennen.
 
-## Wie belastbar das ist
+## Grundlage und Grenzen
 
-**Bilder in Stufe „Hoch“, Forward+, 2400×1080 und in Stufe „Mittel“ lagen noch nicht vor.** Verglichen habe ich die neuesten Bilder (1920×1080 bis 2340×1080, Software-Rendering, Grafikstufe meist nicht angegeben) direkt neben Play-Store-Bildern von NFS No Limits (Werbematerial, eher geschönt). Die Noten sind deshalb vorläufig. Die Ursachen in der Spalte „Verdacht“ stammen aus `GRAFIKOFFENSIVE.md` bzw. sind Vermutungen; ich habe sie nicht nachgemessen.
+- Referenz: fünf Real-Racing-3-Bilder vom Auftraggeber (Werbe- bzw. Fotomodus, ohne HUD und Menüs). Sie liegen nicht im Repo.
+- **HUD und Menüs kann man damit nicht vergleichen.** Deren Listen stützen sich auf NFS No Limits, CarX Street und Asphalt.
+- Unser Stand: Schaubild `f5a58ac`, Fahr-Bilder `716c396`/`7b957ce`, Auto-Renderbilder. Nichts auf einem Handy gemessen.
+- Sortiert nach Wirkung aufs Bild. Jeder Punkt hat eine Prüfung.
 
-## Schärfe und Effekte (1 = weit weg, 5 = auf Vorbildniveau)
+## 0. Die Straße (Auftraggeber: „Welten“ bei Auflösung und Schärfe)
 
-| Merkmal | Note | Was man im Vergleich sieht |
-|---|---|---|
-| Schärfe, Kanten | 2 | Zäune, Gitter und ferne Kräne zerfallen in Flimmermuster, Fensterpunkte statt Fassaden, gestrichelte Kanten am Auto. |
-| Nitro | 1 | Vorbild: breite blauviolette Flamme, die Heck und Straße einfärbt. Wir: zwei kleine weiße Kegel. |
-| Reifenrauch | 1 | Vorbild: dichte, beleuchtete Staubwolke. Wir: grauer Schleier. |
-| Reifenspuren | 1 | Vorbild: kräftige schwarze Bögen. Wir: in keinem Bild erkennbar. |
-| Nässe, Spiegelungen auf der Straße | 3 | Im Hafen jetzt nass mit Lampenspiegelungen; Neon und Umgebung spiegeln noch nicht. |
-| Lack und Spiegelung am Auto | 2 | Nachts stumpf und dunkel, keine wandernden Lichtbänder, keine Flocken. |
-| Farbe, Bloom, Kamerabild | 2 | Vorbild: warm-kalt, leuchtende Himmel. Wir: grau-braun, flau. |
-| Tempogefühl (Unschärfe) | 2 | Verschmiert grob, auch das Heck des eigenen Autos. |
-| Funken, Gischt, Staub, Hitzeflimmern | 1 | In keinem Bild gesehen. |
+Befunde aus `assets/tracks/_import/shaders/road.gdshader` und den Import-Dateien auf `main`. Die Wirkung der Änderungen ist noch nicht erprobt.
 
-## Zuerst: die Strecke (Schaubild Alpenpass)
-
-Auftraggeber: Autos ok, Strecke „verwaschen, unsauber, ungenau, unscharf“; Ziel beinahe Real Racing 3. Stand PR #48, Referenz ist ein kleines Real-Racing-3-Bild von Wikipedia (416×239, ältere Version, nicht für Schärfe geeignet).
-
-| Rang | Punkt | Note 1–5 | Nächster Schritt | Paket |
-|---|---|---|---|---|
-| 1 | Zuschauer sehen wie Spielfiguren aus | 1 | fotobasierte, gedeckte Menschenkarten | Strecken |
-| 2 | Auto fast schwarz, ohne Spiegelung | 1 | Sonde mit HDRI, Licht aufs Heck, Klarlack | Fahren |
-| 3 | Auto nur 17 % breit (Ziel 28–40 %) | 2 | Kamera näher und tiefer | Strecken, Fahren |
-| 4 | Hänge glatt, Felszacken, kahle Tribünen | 2 | Wald, Fels, Gliederung | Strecken |
-| 5 | Bonbonfarben | 2 | Sättigung senken | Fahren, Strecken |
-| 6 | Kaum Schattenwurf und Verdeckung | 2 | tiefere Sonne, gebacken | Strecken |
-| 7 | Randlinie zerfranst, kein Kiesbett | 3 | Linie, Kies, hohes Gras | Strecken |
-| 8 | Blasses Mittelfeld vor den Bergen | 3 | ins Panorama einarbeiten | Strecken |
-
-Schwarz/Weiß-Umfang ist jetzt in Ordnung (nicht mehr verwaschen). Bewegungsunschärfe im Rennbild ist noch ungeprüft.
-
-## Weitere Punkte (nach der Strecke)
-
-| Rang | Was fehlt | Paket | Verdacht / erster Schritt |
+| Rang | Befund | Änderung | Paket |
 |---|---|---|---|
-| 1 | **Schärfe:** native Auflösung, saubere Kanten, keine vergröberten Modelle. | Fahren | 77 %/67 % Renderauflösung, MSAA 2x, LOD-Schwelle 2–4 |
-| 2 | **Autos verbeult:** In Godot haben mehrere Karosserien Knitterfalten und gezackte Kanten an den Scheiben. | Autos, Fahren | vermutlich automatische LODs oder Normalen; auch Netz nach der Verformung prüfen |
-| 3 | **Nitro** mit Bildfolge, Licht auf der Straße, Blickwinkelstoß, Hitzeflimmern. | Fahren | |
-| 4 | **Drift:** beleuchteter Rauch (Flipbook), Reifenspuren. | Fahren | 36 Teilchen, Deckkraft 0,22, unbeleuchtet |
-| 5 | **Nasse Straße:** im Hafen freigegeben (PR #38, „Hoch“ und „Mittel“). Rest: Neon und Farben mitspiegeln, Vordergrund aufhellen, Pfützen; Compatibility-Renderer noch zu dunkel. | Strecken | klein |
-| 6 | **Lack:** Reflexionssonde ab „Mittel“, Flocken, Klarlack, Kontaktschatten. | Fahren, Autos | Sonde erst ab „Hoch“ |
-| 7 | **Kamerabild:** Farbkorrektur je Strecke, Bloom, Vignette; Unschärfe ohne eigenes Auto. | Fahren | |
-| 8 | **Kulisse:** Fernberge im Alpenpass mit Panorama deutlich besser (PR #42), blasse glatte Hänge darunter noch offen; Hochhäuser, Schiff, Brücke, Felswände weiter als Scan bzw. Panorama. | Strecken | in Arbeit |
-| 9 | **Nahe Flächen** mit 2048 px und Detail-Normalmap, ASTC. | Strecken | |
-| 10 | **Sechs Autos unterscheidbar:** gleiche Front, gleiche Leuchten, vier fast gleiche Umrisse. | Autos | |
-| 11 | **Garage und Menü:** freigegeben (PR #34). Rest: Axon-Heck unter der Tafel bei 1280, Untertitel-Kontrast, Gelb wirkt wie Chrom. | Menüs | klein |
-| 12 | **Leben am Rand:** Masten, Fahnen, Bögen, Dampf, Zuschauer. | Strecken | |
-| 13 | **Touch-Knöpfe** im Spielstil statt großer dünner Kreise. | Fahren | |
-| 14 | **Rennmomente:** Ereignisanzeigen, Überholen, Zieleinlauf. | Menüs | |
+| 1 | Zu 40 % wird eine zweite, auf 17 m gestreckte Kopie der Textur eingemischt: verwischt das Korn | entfernen oder höchstens 10 %; Variation über Helligkeit | Strecken |
+| 2 | Normalmap wird auch trocken zu 45 % plattgedrückt, sie und die Rauheit haben nur 1024 px | volle Stärke, 2048 px | Strecken |
+| 3 | Gebackenes Licht kommt als Leuchtfarbe hinzu und ignoriert die Normalmap (Vermutung: deshalb ohne Relief) | Sonnenanteil von der Normalen abhängig machen | Strecken |
+| 4 | Fahrbahntextur ohne hohe Qualität importiert (`high_quality=false`, auf Handys ETC2 statt ASTC) | ASTC für Albedo und Normal | Strecken |
+| 5 | Trocken wird die Farbe mit 2,3 multipliziert: hell und sandig | dunkler, grauer Asphalt | Strecken |
+| 6 | Markierungen werden mit Rauschen zerfressen | scharfe Kante, Abnutzung nur in der Fläche | Strecken |
 
-## Schon gut
+**Prüfung:** verlustfreier 100-%-Ausschnitt (PNG) der Fahrbahn neben dem Vorbild; einzelne Körner zeigen eine helle und eine dunkle Seite, die Linienkante ist glatt. Vorschaubilder als JPG unter 300 KB taugen nicht zum Schärfeurteil.
 
-- Alle bisher gezeigten Bildschirme freigegeben, inklusive Hauptmenü, Garage und Dialogkarten.
-- Alle sechs Autos, alle drei Strecken sind geliefert.
-- Kamera, HUD-Anordnung, echte Asphalttextur, Blender-Bilder der Autos.
+## 1. Strecke, Licht und Schatten (Schaubild)
 
-## Nächste Lieferungen für die Prüfung
+Motiv: später Nachmittag, keine Zuschauer (Koordination). Empfehlung: flache, baumgesäumte Gerade.
 
-Je Grafik-PR Vorher/Nachher, jeweils **2400×1080 in „Hoch“ (Forward+) und in „Mittel“**, mit Angabe der Stufe im Dateinamen: Fahrt bei 220, Nitro, Drift, Hafen nass, ein Auto nah von hinten.
+| Rang | Was | Prüfung | Paket |
+|---|---|---|---|
+| 1 | Wolkenhimmel mit tiefer Sonne, passend ausgerichtet | Himmel hat Wolkenstruktur auf ≥ 2/3; Sonne unter 25° | Strecken |
+| 2 | Lange Schatten über die Fahrbahn | ≥ 3 erkennbare Schattenformen auf der Straße im Bild | Strecken, Fahren |
+| 3 | Dunkles Grün, ein Farbklang | Helligkeit (HSV-V, Median) von Gras und Laub ≤ 40 %; wir 55–58 %, Vorbild 18–35 % (zwei Bilder gemessen) | Fahren, Strecken |
+| 4 | Baumwände mit durchbrochener Silhouette, Fangzaun | kein kahler Hang und keine gerade Baumkante im Blickfeld; ≥ 3 Baumarten | Strecken |
+| 5 | Luftperspektive | fernste Baumreihe sichtbar heller und bläulicher als die nahe | Strecken |
+| 6 | Fahrbahn gealtert | Randlinie ausgeblichen, durchgehend, nicht zerfranst; Gummispuren | Strecken |
 
-**Nicht beurteilt:** Bildrate (auf keinem Handy gemessen), Fahrgefühl, Ton.
+## 2. Auto
+
+| Rang | Was | Prüfung | Paket |
+|---|---|---|---|
+| 1 | Lack spiegelt Himmel und Umgebung | im 100-%-Ausschnitt Horizontlinie an Seite und Heck erkennbar; nie als schwarze Silhouette | Fahren |
+| 2 | Größe im Bild | 28–40 % der Bildbreite in Geradeausfahrt | Fahren, Strecken |
+| 3 | Fahrer mit Helm, sichtbarer Innenraum | aus der Verfolgerkamera ist ein Kopf im Cockpit zu sehen | Autos |
+| 4 | Leuchten mit Tiefe | Ausschnitt zeigt Glas über mindestens einer inneren Ebene | Autos |
+| 5 | Saubere Fugen, eingelassene Lüftungen und Diffusor, keine Dellen | 100 % von hinten: nichts wirkt aufgesetzt, keine Knicke im Glanzlicht | Autos |
+| 6 | Lackierungen, Startnummern, erfundene Sponsoren | je Auto ≥ 2 wählbare Designs | Autos, Menüs |
+
+## 3. Effekte
+
+Stand `716c396`: Nitroflammen mit Licht auf der Straße und Reifenspuren sind deutlich besser. Die Referenz hat kein Nitro; Maßstab dafür bleibt NFS.
+
+| Rang | Was | Prüfung | Paket |
+|---|---|---|---|
+| 1 | Sonnenblendung, Linsenreflex, Bloom bei tiefer Sonne | sichtbar, ohne die Fahrbahn zu verdecken | Fahren |
+| 2 | Fahrtunschärfe nur am Rand | Aufnahme aus dem Spiel bei 200 km/h: Auto und Fahrbahnmitte scharf | Fahren |
+| 3 | Rauch dichter und beleuchtet | Drift: Wolke mindestens so hoch wie das Rad, noch als zwei blasse Büschel | Fahren |
+| 4 | Nitroflamme lebendiger | zwei Bilder zeigen verschiedene Form, kein gerader Zylinder | Fahren |
+
+## 4. HUD und Touch
+
+Verglichen mit einem Real-Racing-3-Rennbild.
+
+| Rang | Was | Prüfung | Paket |
+|---|---|---|---|
+| 1 | Kamera dicht am Auto | Auto 27–35 % der Bildbreite | Fahren |
+| 2 | Leichteres HUD | dunkle Kästen weg bzw. stark zurückgenommen, Lesbarkeit über Schatten | Menüs |
+| 3 | Knöpfe leiser | Straße scheint durch, keine Gegner verdeckt | Fahren |
+| 4 | Name über Gegnern, Rennmomente | Bild je Ereignis | Menüs |
+
+## 5. Menüs und Garage
+
+**Meine Freigaben aus PR #20 und #34 galten für Bedienbarkeit, nicht für diesen Maßstab.** Für Hauptmenü, Serien, Kampagne, schnelles Rennen und Tuning ziehe ich sie als „fertig“ zurück (U10, U11).
+
+| Rang | Was | Prüfung | Paket |
+|---|---|---|---|
+| 1 | Serien, Kapitel und Rennen als große Bildkarten mit eigenen Renderbildern | keine reine Textkachel mehr | Menüs, Autos |
+| 2 | Hauptmenü als Übersicht: große Karte „Kampagne“ mit Auto in Szene, daneben Serien, schnelles Rennen, Garage | Bildschirmfoto neben Vorbild | Menüs |
+| 3 | Tuningteile als Karten mit Detailbild und „2 von 3 eingebaut“, Werte mit Einheiten (km/h, s, m) oben | Bildschirmfoto | Menüs, Autos |
+| 4 | Fortschritt: Prozentband, Autozahl, Medaillenleiste | auf jeder Serienkarte | Menüs |
+| 5 | Feste Kopfleiste mit Guthaben, unscharfe 3D-Szene als Hintergrund | alle Menüseiten | Menüs |
+
+## Zurückgestellt, bis das Schaubild überzeugt
+
+Hafen (Skyline, Schiff, Brücke, Neon-Spiegelung), Wüste, übriger Alpenpass, Compatibility-Renderer.
