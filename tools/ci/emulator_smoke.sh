@@ -116,14 +116,26 @@ fail() {
 	exit 1
 }
 step "quick race"
-adb shell input tap 2088 936
-sleep 20
 adb exec-out screencap -p >"$out/quick_race.png"
-adb shell input tap 2090 945
-if ! wait_for RACE_LOADED 36; then
-	adb shell input tap 2090 945
-	wait_for RACE_LOADED 36 || fail "the race did not load (RACE_LOADED)"
-fi
+# "Rennen" on the main menu and "Start" on the next screen share the bottom right
+# corner. The software emulator can stall for half a minute (first frame of the
+# showroom) and swallow a tap, so tap until the app says it is loading.
+asked=""
+for attempt in $(seq 10); do
+	step "tapping bottom right ($attempt)"
+	adb shell input tap 2088 940
+	for _ in $(seq 6); do
+		if seen RACE_LOADING || seen RACE_LOADED; then
+			asked=1
+			break
+		fi
+		healthy
+		sleep 5
+	done
+	[ -n "$asked" ] && break
+done
+[ -n "$asked" ] || fail "the menu never started a race (no RACE_LOADING)"
+wait_for RACE_LOADED 60 || fail "the race did not load (RACE_LOADED)"
 step "race loaded, waiting for the start"
 wait_for RACE_GO 60 || fail "the race did not start (RACE_GO)"
 # Throttle is manual by default: holding the throttle button moves the car and

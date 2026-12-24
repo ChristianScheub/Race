@@ -31,3 +31,42 @@ func test_black_picture_detection() -> void:
 	assert_true(graphics._picture_is_black(image))
 	image.fill_rect(Rect2i(0, 0, 32, 64), Color.GRAY)
 	assert_false(graphics._picture_is_black(image))
+
+
+func test_native_resolution_and_clean_edges_from_medium_on() -> void:
+	var graphics: Node = tree.root.get_node("Graphics")
+	var before: int = graphics.quality
+	var viewport := SubViewport.new()
+	add_node(viewport)
+	for level: int in [1, 2, 3]:
+		graphics.quality = level
+		graphics.apply_viewport(viewport)
+		assert_almost(viewport.scaling_3d_scale, 1.0)
+		assert_eq(viewport.msaa_3d, Viewport.MSAA_4X)
+		assert_true(viewport.mesh_lod_threshold <= 1.0)
+		assert_eq(viewport.anisotropic_filtering_level, Viewport.ANISOTROPY_16X)
+	graphics.quality = before
+
+
+func test_resolution_only_drops_when_frames_are_slow() -> void:
+	var graphics: GDScript = load("res://src/core/graphics.gd")
+	assert_almost(graphics.next_scale(1.0, 16.7), 1.0)
+	assert_almost(graphics.next_scale(1.0, 33.4), 1.0)
+	assert_almost(graphics.next_scale(1.0, 45.0), 0.95)
+	assert_almost(graphics.next_scale(0.8, 60.0), 0.8)
+	assert_almost(graphics.next_scale(0.8, 17.0), 0.85)
+
+
+func test_frame_counter_and_sharp_textures() -> void:
+	var graphics: Node = tree.root.get_node("Graphics")
+	graphics.set_show_fps(true, false)
+	assert_true(graphics.show_fps)
+	graphics.set_show_fps(false, false)
+	var mesh := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.material = StandardMaterial3D.new()
+	mesh.mesh = box
+	add_node(mesh)
+	graphics.apply(mesh)
+	assert_eq((box.material as BaseMaterial3D).texture_filter,
+			BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC)

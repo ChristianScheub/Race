@@ -54,9 +54,12 @@ func set_headlights(on: bool) -> void:
 			light.position = Vector3(x, 0.65, front_z - 0.05)
 			light.rotation_degrees.x = -5.0
 			light.light_color = Color("#e8f0ff")
-			light.light_energy = 6.0
+			# Soft and wide: a tight beam left a white blot on barriers.
+			light.light_energy = 3.5
 			light.spot_range = 45.0
-			light.spot_angle = 30.0
+			light.spot_angle = 40.0
+			light.spot_angle_attenuation = 2.0
+			light.spot_attenuation = 1.4
 			light.shadow_enabled = false
 			add_child(light)
 			_headlights.append(light)
@@ -143,16 +146,24 @@ func _add_contact_shadow() -> void:
 	var baked: String = str(_vehicle.car_data.get("model", "")).get_basename() + "_shadow.png"
 	if ResourceLoader.exists(baked):
 		_add_shadow_quad(load(baked), Vector2(3.2, 6.0), 0.006)
+		# A darker core under the floor makes the car sit on the road.
+		_add_shadow_quad(_radial_shadow(0.6), Vector2(specs.track_width + 0.5, specs.wheelbase + 1.6), 0.012)
 		return
+	var texture: Texture2D = _radial_shadow(0.8)
+	_add_shadow_quad(texture, Vector2(specs.track_width + 1.0, specs.wheelbase + 2.6), 0.025)
+
+
+func _radial_shadow(darkness: float) -> Texture2D:
 	var gradient := Gradient.new()
 	gradient.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
-	gradient.colors = PackedColorArray([Color(0, 0, 0, 0.75), Color(0, 0, 0, 0.6), Color(0, 0, 0, 0)])
+	gradient.colors = PackedColorArray([Color(0, 0, 0, darkness), Color(0, 0, 0, darkness * 0.8),
+			Color(0, 0, 0, 0)])
 	var texture := GradientTexture2D.new()
 	texture.gradient = gradient
 	texture.fill = GradientTexture2D.FILL_RADIAL
 	texture.fill_from = Vector2(0.5, 0.5)
 	texture.fill_to = Vector2(1.0, 0.5)
-	_add_shadow_quad(texture, Vector2(specs.track_width + 1.0, specs.wheelbase + 2.6), 0.025)
+	return texture
 
 
 func _add_shadow_quad(texture: Texture2D, size: Vector2, height: float) -> void:

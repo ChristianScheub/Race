@@ -81,3 +81,45 @@ func test_lost_cup_restarts_without_cost() -> void:
 		Campaign.settle(_profile, id, result)
 	assert_eq(Campaign.next_event(_profile.campaign)["id"], "v_1")
 	assert_true(_profile.money >= money)
+
+
+## Every event of the story on its own track: each named driver gets to the end.
+func test_every_story_driver_arrives_on_every_track() -> void:
+	var lines: Dictionary = {}
+	var seen: Dictionary = {}
+	for chapter: Dictionary in Campaign.chapters():
+		for event: Dictionary in chapter["events"]:
+			var track: Dictionary = Catalog.track(event["track_id"])
+			for rival: String in event["rivals"]:
+				var key: String = "%s/%s" % [track["id"], rival]
+				if seen.has(key):
+					continue
+				seen[key] = true
+				if not lines.has(track["id"]):
+					lines[track["id"]] = RacingLine.new(TrackPath.from_track(track))
+				_drive(track, lines[track["id"]], rival, key)
+	for id: String in Catalog.TRACK_ORDER:
+		assert_true(seen.keys().any(func(k: String) -> bool: return k.begins_with(id)), id + " is raced")
+
+
+func _drive(track: Dictionary, line: RacingLine, rival: String, key: String) -> void:
+	var path: TrackPath = line.path
+	var rules := RaceRules.new(track, path, "circuit" if path.closed else "sprint", 1)
+	var car: Dictionary = Catalog.car("lumo")
+	car["model"] = ""
+	var vehicle: Node3D = (load("res://src/race/placeholder/placeholder_vehicle.gd") as GDScript).new()
+	vehicle.manual = true
+	vehicle.ground_provider = func(at: Vector3) -> float: return path.sample(path.project(at)["s"]).y
+	vehicle.setup(car, Color.RED)
+	add_node(vehicle)
+	vehicle.reset_to(AiDriver.pose_on_track(path, rules.start_s))
+	var racer := Racer.new()
+	racer.vehicle = vehicle
+	rules.add(racer, vehicle.global_position)
+	var driver := AiDriver.new(line, vehicle, car, AiPersona.make(Campaign.drivers()[rival], "medium"), 0.0, 11)
+	while not racer.finished and rules.time < rules.finish_distance / 15.0:
+		driver.drive(1.0 / 20.0, racer, rules)
+		vehicle.step(1.0 / 20.0)
+		rules.advance(1.0 / 20.0, [vehicle.global_position])
+	assert_true(racer.finished, "%s stops at %.0f of %.0f m" % [key, racer.progress, rules.finish_distance])
+	vehicle.queue_free()
