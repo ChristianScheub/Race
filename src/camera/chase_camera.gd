@@ -5,6 +5,8 @@ extends Camera3D
 
 const BASE_FOV: float = 65.0
 const MAX_FOV: float = 80.0
+## Short extra widening when nitro kicks in, degrees.
+const NITRO_KICK: float = 7.0
 const BASE_DISTANCE: float = 7.4
 const HEIGHT: float = 2.15
 const LOOK_AHEAD: float = 6.0
@@ -28,6 +30,9 @@ var _snap: bool = true
 var _impact: float = 0.0
 var _blur: SpeedBlur
 var _time: float = 0.0
+var _kick: float = 0.0
+var _boost: float = 0.0
+var _was_nitro: bool = false
 var _probe: ReflectionProbe
 
 
@@ -91,9 +96,16 @@ func _process(delta: float) -> void:
 	if nitro:
 		wanted = minf(wanted + 0.35, 1.0)
 	speed_factor = wanted if _snap else lerpf(speed_factor, wanted, 1.0 - exp(-4.0 * delta))
-	fov = lerpf(BASE_FOV, MAX_FOV, speed_factor)
+	if nitro and not _was_nitro:
+		_kick = 1.0
+	_was_nitro = nitro
+	_kick = move_toward(_kick, 0.0, delta * 1.4)
+	_boost = lerpf(_boost, 1.0 if nitro else 0.0, 1.0 - exp(-8.0 * delta))
+	var kick: float = sin(_kick * PI) * NITRO_KICK
+	fov = lerpf(BASE_FOV, MAX_FOV, speed_factor) + kick
 	# Move in while the view widens, so the car does not shrink away.
-	var zoom: float = tan(deg_to_rad(BASE_FOV * 0.5)) / tan(deg_to_rad(fov * 0.5))
+	# The kick is not compensated: the car visibly drops back.
+	var zoom: float = tan(deg_to_rad(BASE_FOV * 0.5)) / tan(deg_to_rad((fov - kick) * 0.5))
 	var distance: float = BASE_DISTANCE * lerpf(1.0, zoom, 0.75)
 
 	var at: Vector3 = car.origin - heading * distance + Vector3.UP * HEIGHT
@@ -117,7 +129,21 @@ func _process(delta: float) -> void:
 	_impact = move_toward(_impact, 0.0, delta * 2.5)
 	look_at_from_position(at, look, Vector3.UP)
 	_blur.amount = speed_factor if motion_blur_enabled else 0.0
+	_blur.boost = _boost
+	_keep_car_sharp(car)
 	_snap = false
+
+
+func _keep_car_sharp(car: Transform3D) -> void:
+	var view: Vector2 = get_viewport().get_visible_rect().size
+	var middle: Vector3 = car.origin + Vector3.UP * 0.6
+	if view.x <= 0.0 or view.y <= 0.0 or is_position_behind(middle):
+		return
+	var centre: Vector2 = unproject_position(middle)
+	var side: Vector2 = unproject_position(middle + global_basis.x * 1.25)
+	var top: Vector2 = unproject_position(middle + Vector3.UP * 0.85)
+	_blur.set_car_area(centre / view,
+			Vector2(absf(side.x - centre.x) / view.x, absf(top.y - centre.y) / view.y))
 
 
 ## Yaw of a direction (0 = towards -Z); `fallback` if it points straight up.
