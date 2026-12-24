@@ -1,6 +1,6 @@
 # Was bis „Bombe“ noch fehlt
 
-Stand: 24.12.2026, 16:15 UTC. Gepflegt von der UX-Session, wird bei jeder Lieferung aktualisiert.
+Stand: 24.12.2026, 16:30 UTC. Gepflegt von der UX-Session, wird bei jeder Lieferung aktualisiert.
 
 **Grundlage:** Rennbilder (`claude/race-ui`: `docs/previews/ui/race_*.jpg`), Fahrbilder (`claude/driving`: `docs/previews/driving/`), Hafen auf `main` (`docs/previews/tracks/`, `mobile`-Renderer), Auto (`claude/cars`) und Play-Store-Bilder von NFS No Limits, Asphalt Legends und CarX Street (Werbematerial, also eher geschönt).
 
@@ -26,7 +26,7 @@ Die Rennbilder zeigen noch den alten Low-Poly-Hafen; sie zählen hier nur für H
 | 12 | Heck und Innenraum: weißer Überrollkäfig zieht den Blick, Heckanbauten wirken angeklebt. | Autos | offen |
 | 13 | Menüs mit Auto in beleuchteter Halle (Spiegelung, Lichtbänder), Tuning mit Vorher/Nachher, Dialogkarten. | Menüs | ungesehen |
 | 14 | Rennmomente: Ereignisse („Drift +125“, Überholen, Zieleinlauf), Countdown, der keine Gegner verdeckt. | Menüs | offen |
-| 15 | Alpenpass und Wüstenring im Foto-Look (die Kampagne braucht beide). | Strecken | offen |
+| 15 | Alpenpass und Wüstenring im Foto-Look (die Kampagne braucht beide). Alpenpass ist geliefert: ferne Berge, Galerie, Felsen, Häuser und Wiese fallen noch durch den Foto-Test (PR #18). Wüste fehlt. | Strecken | in Arbeit |
 
 ## Schon gut
 
