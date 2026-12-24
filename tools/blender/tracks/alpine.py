@@ -252,6 +252,10 @@ class Alpine(Harbor):
         ob = add(self.prefabs[name], f"{name}_{n:04d}", pos, yaw)
         ob.scale = (scale, scale, scale)
 
+    def foot(self, x, z, reach):
+        """The lowest ground around a spot, so that nothing hovers on the downhill side."""
+        return min(self.height(x + dx, z + dz) for dx, dz in ((0, 0), (reach, 0), (-reach, 0), (0, reach), (0, -reach)))
+
     def forest(self):
         self.card("TreeA", "fir_a")
         self.card("TreeB", "fir_b")
@@ -290,9 +294,9 @@ class Alpine(Harbor):
         p = self.track.p
         box = (p[:, 0].min() - 100, p[:, 0].max() + 100, p[:, 2].min() - 80, p[:, 2].max() + 80)
         for x, z in self.scatter(420, box, WALL + 4.0, 70):
-            self.scaled("Boulder", (x, self.height(x, z) - 0.3, z), self.rng.uniform(0, 6.3), self.rng.uniform(0.8, 2.6))
+            self.scaled("Boulder", (x, self.foot(x, z, 1.6) - 0.2, z), self.rng.uniform(0, 6.3), self.rng.uniform(0.8, 2.6))
         for x, z in self.scatter(120, box, WALL + 6.0, 55):
-            self.scaled("Stones", (x, self.height(x, z) - 0.3, z), self.rng.uniform(0, 6.3), self.rng.uniform(0.6, 1.3))
+            self.scaled("Stones", (x, self.foot(x, z, 1.2) - 0.2, z), self.rng.uniform(0, 6.3), self.rng.uniform(0.6, 1.3))
         for k, (f0, f1, side) in enumerate(((0.13, 0.2, -1), (0.37, 0.44, 1), (0.62, 0.66, -1),
                                             (0.79, 0.84, -1), (0.79, 0.84, 1))):
             self.cutting(k, self.length * f0, self.length * f1, side)
@@ -341,8 +345,9 @@ class Alpine(Harbor):
             q = self.at(s0 + i * step, side * (self.wall + self.rng.uniform(1.6, 2.6)))
             self.scaled("Boulder", (q[0], q[1] - 0.3, q[2]), self.rng.uniform(0, 6.3), self.rng.uniform(0.2, 0.75))
             if i % 6 == 3 and ok[i]:
-                top = grid[i, levels]
-                self.scaled("Boulder", (top[0], top[1] - 0.5, top[2]), self.rng.uniform(0, 6.3), self.rng.uniform(0.6, 1.5))
+                # behind the rim and bedded into it, never hanging over the edge
+                top = grid[i, levels] + (grid[i, levels + 1] - grid[i, levels]) * 0.45
+                self.scaled("Boulder", (top[0], top[1] - 0.8, top[2]), self.rng.uniform(0, 6.3), self.rng.uniform(0.6, 1.5))
             if i % 4 == 1:
                 self.taken.append((q[0], q[2], 10.0))
 

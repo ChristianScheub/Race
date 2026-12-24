@@ -37,7 +37,7 @@ def settings(path, text):
 
 DAY = {"energy_multiplier = 0.17": "energy_multiplier = 0.9",
        "ambient_light_source = 2": "ambient_light_source = 3", "ambient_light_energy = 0.9": "ambient_light_energy = 0.72",
-       "tonemap_exposure = 1.35": "tonemap_exposure = 1.0", "glow_intensity = 0.6": "glow_intensity = 0.25",
+       "tonemap_exposure = 1.35": "tonemap_exposure = 0.88", "glow_intensity = 0.6": "glow_intensity = 0.25",
        "fog_light_color = Color(0.07, 0.09, 0.14, 1)": "fog_light_color = Color(0.62, 0.72, 0.85, 1)",
        "fog_density = 0.0018": "fog_density = 0.00038", "adjustment_saturation = 1.22": "adjustment_saturation = 1.0",
        "Color(0.6, 0.72, 1, 1)": "Color(1, 0.94, 0.84, 1)", "light_energy = 0.45": "light_energy = 1.25",

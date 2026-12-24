@@ -148,8 +148,8 @@ def build_scene(textures):
     far = new("ShaderNodeMapRange")
     far.inputs["From Min"].default_value = 1500.0
     far.inputs["From Max"].default_value = 11000.0
-    far.inputs["To Min"].default_value = 0.1
-    far.inputs["To Max"].default_value = 0.72
+    far.inputs["To Min"].default_value = 0.03
+    far.inputs["To Max"].default_value = 0.62
     link(camera.outputs["View Distance"], far.inputs["Value"])
     haze = new("ShaderNodeEmission")
     haze.inputs["Color"].default_value = (0.33, 0.47, 0.70, 1)
