@@ -18,6 +18,8 @@ var centerline := PackedVector3Array()
 
 var _start := Transform3D.IDENTITY
 var _speed := Label.new()
+var _reported_throttle: bool = false
+var _reported_moving: bool = false
 
 
 func _ready() -> void:
@@ -48,6 +50,13 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	_speed.text = "%3d km/h" % int(round(vehicle.speed_kmh))
+	# Markers for the emulator smoke test (tools/ci/emulator_smoke.sh).
+	if not _reported_throttle and vehicle.throttle_input > 0.5:
+		_reported_throttle = true
+		print("RACE_DRIVE_THROTTLE fps=%.1f" % Engine.get_frames_per_second())
+	if not _reported_moving and vehicle.speed_kmh > 8.0:
+		_reported_moving = true
+		print("RACE_DRIVE_OK fps=%.1f" % Engine.get_frames_per_second())
 
 
 func _unhandled_input(event: InputEvent) -> void:

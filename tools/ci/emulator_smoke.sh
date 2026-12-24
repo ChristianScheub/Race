@@ -82,8 +82,17 @@ adb exec-out screencap -p >"$out/emulator.png"
 step "test drive"
 adb shell input tap 2088 936
 sleep 25
-ADB_TIMEOUT=40 adb shell input swipe 2232 912 2232 912 12000
+# The software-rendered emulator runs in slow motion, so hold the throttle long.
+ADB_TIMEOUT=120 adb shell input swipe 2232 912 2232 912 60000 &
+swipe=$!
+for _ in $(seq 18); do
+	sleep 3
+	if adb logcat -d -s godot | grep -q "RACE_DRIVE_OK"; then break; fi
+done
 adb exec-out screencap -p >"$out/drive.png"
+wait "$swipe" || true
+adb logcat -d -s godot | grep -E "RACE_DRIVE" || true
+adb logcat -d -s godot | grep -q "RACE_DRIVE_OK" || { echo "::error::the car did not move with the throttle button held"; exit 1; }
 adb shell pidof "$package" >/dev/null || { echo "::error::app died in the test drive"; exit 1; }
 adb logcat -d -s godot | tee "$out/godot.log"
 # A plain black 2400x1080 PNG is about 13 kB; the start scene is far larger.
