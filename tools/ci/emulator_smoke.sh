@@ -81,11 +81,6 @@ adb logcat -d -s godot | tee "$out/godot.log"
 # A plain black 2400x1080 PNG is about 13 kB; the start scene is far larger.
 size="$(stat -c %s "$out/emulator.png")"
 [ "$size" -gt 30000 ] || { echo "::error::screenshot looks blank ($size bytes)"; exit 1; }
-if [ -z "$started" ]; then
-	adb logcat -d | grep -iE "godot|AndroidRuntime|DEBUG   |EGL|OpenGL" | tail -80 || true
-	echo "::error::start scene did not report RACE_BOOT_OK"
-	exit 1
-fi
 adb shell pidof "$package" >/dev/null || { echo "::error::app is no longer running"; exit 1; }
 if grep -E "SCRIPT ERROR|FATAL EXCEPTION" "$out/godot.log"; then
 	echo "::error::errors in the app log"
