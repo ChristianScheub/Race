@@ -1,0 +1,17 @@
+{
+  "id": "zephra",
+  "name": "Zephra X",
+  "class": "A",
+  "model": "res://assets/cars/zephra/zephra.glb",
+  "mass_kg": 1380,
+  "top_speed_kmh": 322,
+  "accel_0_100_s": 3.1,
+  "handling": 0.86,
+  "braking": 0.86,
+  "nitro": 0.75,
+  "wheelbase_m": 2.731,
+  "track_width_m": 2.059,
+  "wheel_radius_m": 0.372,
+  "price": 85000,
+  "default_color": "#8fd000"
+}
