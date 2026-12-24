@@ -28,7 +28,7 @@ var hud: CanvasLayer
 
 var _recording: Ghost
 var _ghost_car: Node3D
-var _input: Node
+var _controls: Node
 var _end_left: float = -1.0
 var _result_sent: bool = false
 var _wrong_s: float = 0.0
@@ -87,7 +87,7 @@ func _spawn_field() -> void:
 		var color: Color
 		if is_player:
 			racer.name = "Du"
-			data = Upgrades.apply(own, Profile.upgrades_of(own["id"]))
+			data = Profile.tuned(own)
 			color = Color(str(config["color"]))
 			player = racer
 		else:
@@ -114,12 +114,15 @@ func _spawn_field() -> void:
 		vehicle.transform = pose
 		add_child(vehicle)
 		vehicle.call("reset_to", pose)
+		if is_player:
+			CarLook.apply(vehicle, Profile.look_of(own["id"]), color)
 		vehicle.set("controls_enabled", false)
 		racer.vehicle = vehicle
 		if not is_player:
-			racer.driver = AiDriver.new(line, vehicle, data, config["difficulty"], randf_range(-1.6, 1.6))
+			var persona: AiPersona = AiPersona.make(cast.get(racer.driver_id, {}), config["difficulty"])
+			racer.driver = AiDriver.new(line, vehicle, data, persona, randf_range(-1.6, 1.6))
 		elif config.get("autopilot", false):
-			racer.driver = AiDriver.new(line, vehicle, data, "hard", 0.0)
+			racer.driver = AiDriver.new(line, vehicle, data, AiPersona.make({}, "hard"), 0.0)
 		rules.add(racer, pose.origin)
 	_last_progress = player.progress
 
@@ -132,25 +135,25 @@ func _spawn_player_parts() -> void:
 	add_child(camera)
 	if config.get("autopilot", false):
 		return
-	_input = Parts.player_input()
-	_input.set("vehicle", player.vehicle)
+	_controls = Parts.player_input()
+	_controls.set("vehicle", player.vehicle)
 	for key: String in ["scheme", "auto_throttle", "steering_assist", "tilt_sensitivity",
 			"controls_scale", "controls_opacity", "controls_mirrored"]:
-		Parts.put(_input, key, Profile.setting(key))
+		Parts.put(_controls, key, Profile.setting(key))
 	# Names used by the input scene of the driving package.
-	Parts.put(_input, "button_scale", Profile.setting("controls_scale"))
-	Parts.put(_input, "button_opacity", Profile.setting("controls_opacity"))
-	Parts.put(_input, "tilt_range_deg", 28.0 / float(Profile.setting("tilt_sensitivity")))
-	add_child(_input)
-	_input.call("set_track", path.points)
+	Parts.put(_controls, "button_scale", Profile.setting("controls_scale"))
+	Parts.put(_controls, "button_opacity", Profile.setting("controls_opacity"))
+	Parts.put(_controls, "tilt_range_deg", 28.0 / float(Profile.setting("tilt_sensitivity")))
+	add_child(_controls)
+	_controls.call("set_track", path.points)
 	# Takes the way the phone is held at the start as straight ahead.
-	if Profile.setting("scheme") == "tilt" and _input.has_method("calibrate_tilt"):
-		_input.call("calibrate_tilt")
+	if Profile.setting("scheme") == "tilt" and _controls.has_method("calibrate_tilt"):
+		_controls.call("calibrate_tilt")
 
 
 func _setup_time_trial() -> void:
 	var key: String = "%s:time_trial:%d" % [config["track_id"], config["laps"]]
-	var car: Dictionary = Upgrades.apply(Catalog.car(str(config["car_id"])), Profile.upgrades_of(str(config["car_id"])))
+	var car: Dictionary = Profile.tuned(Catalog.car(str(config["car_id"])))
 	# Medal times follow from the distance and what the car can do.
 	var pace: float = float(car["top_speed_kmh"]) / 3.6 * 0.6
 	var base: float = rules.finish_distance / pace + 3.0
@@ -209,15 +212,11 @@ func _drive_opponents(delta: float) -> void:
 	for racer: Racer in rules.racers:
 		if racer.driver == null or not racer.active():
 			continue
-		if not racer.is_player:
+		# A light rubber band, but none in a duel on "hard".
+		if not racer.is_player and not (config["duel"] and config["difficulty"] == "hard"):
 			var gap: float = player.progress - racer.progress
 			racer.driver.boost = 1.0 + clampf(gap / 1500.0, -0.05, 0.05)
-			racer.driver.avoid = 0.0
-			for other: Racer in rules.racers:
-				var ahead: float = other.progress - racer.progress
-				if other != racer and ahead > 0.0 and ahead < 9.0 and absf(other.lateral - racer.lateral) < 2.2:
-					racer.driver.avoid = 2.8 if racer.lateral >= other.lateral else -2.8
-		racer.driver.drive(delta, racer)
+		racer.driver.drive(delta, racer, rules)
 
 
 func _watch_player(delta: float) -> void:

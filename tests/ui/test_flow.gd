@@ -65,8 +65,10 @@ func test_career_race_pays_and_garage_spends() -> void:
 	var race: Node = _app.race
 	# Let the AI drive the player's car and hurry to the end of the race.
 	race.config["autopilot"] = true
+	# The player's input would overrule the autopilot.
+	race._controls.queue_free()
 	race.player.driver = AiDriver.new(RacingLine.new(race.path), race.player.vehicle,
-			Catalog.car("lumo"), "hard", 0.0)
+			Catalog.car("lumo"), AiPersona.make({}, "hard"), 0.0)
 	Engine.physics_ticks_per_second = 480
 	Engine.time_scale = 8.0
 	var started: int = Time.get_ticks_msec()
@@ -122,6 +124,28 @@ func test_story_prologue_runs_with_its_cards() -> void:
 	await wait_frames(4)
 	assert_true(_app.race != null, "race after the last card")
 	assert_eq(_app.race.config["mode"], "time_trial")
+
+
+func test_garage_tuning_changes_the_car_that_is_raced() -> void:
+	await _press("garage")
+	await _press("Chip_looks")
+	await _press("glow")
+	await _press("paint")
+	assert_eq(_profile.look_of("lumo")["glow"], "blue")
+	assert_eq(_profile.look_of("lumo")["paint"], "matt")
+	await _press("Chip_sliders")
+	var slider: HSlider = _app.screen.find_child("gearing", true, false)
+	var before: Dictionary = _profile.tuned(Catalog.car("lumo"))
+	slider.value = 1.0
+	await wait_frames(2)
+	var after: Dictionary = _profile.tuned(Catalog.car("lumo"))
+	assert_true(after["top_speed_kmh"] > before["top_speed_kmh"])
+	assert_true(after["accel_0_100_s"] > before["accel_0_100_s"])
+	await _press("BackButton")
+	await _press("quick_race")
+	await _press("start")
+	await wait_frames(4)
+	assert_true(_app.race.player.vehicle.get_node_or_null("Underglow") != null)
 
 
 func test_credits_name_every_cc_by_author() -> void:

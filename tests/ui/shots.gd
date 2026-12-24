@@ -44,15 +44,25 @@ func _run() -> void:
 	await _screen("garage", "garage")
 	_press("engine")
 	await _shot("garage_upgrade_preview")
+	_press("Chip_sliders")
+	await _shot("garage_sliders")
+	_press("Chip_looks")
+	await _shot("garage_looks")
+	_press("glow")
 	_press("paint")
-	_press("Chip_paint")
-	await _shot("garage_paint")
+	_press("paint")
+	await _shot("garage_looks_applied")
+	_press("Chip_parts")
 	_press("next")
 	await _shot("garage_locked_car")
 	profile.selected_car = "axon"
 	await _screen("garage", "garage_axon")
 	await _screen("main", "menu_axon")
 	await _screen("settings", "settings")
+	for entry: Array in [["settings_graphics", 640], ["settings_sound", 2000]]:
+		if _wanted(entry[0]):
+			(_app.screen.find_children("*", "ScrollContainer", true, false)[0] as ScrollContainer).scroll_vertical = entry[1]
+			await _shot(entry[0])
 	await _screen("credits", "credits")
 
 	await _race("race_start", {"track_id": "harbor_night", "car_id": "axon", "mode": "circuit", "laps": 2, "opponents": 5}, 2.0)
@@ -90,7 +100,9 @@ func _screen(screen: String, shot_name: String) -> void:
 
 
 func _press(name: String) -> void:
-	var found: Array[Node] = _app.screen.find_children(name + "*", "Button", true, false)
+	var found: Array[Node] = _app.screen.find_children(name, "Button", true, false)
+	if found.is_empty():
+		found = _app.screen.find_children(name + "*", "Button", true, false)
 	if found.is_empty():
 		printerr("no button " + name)
 		return

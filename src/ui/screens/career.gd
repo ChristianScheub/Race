@@ -36,7 +36,7 @@ func _refresh() -> void:
 	for i in all.size():
 		var other: Dictionary = all[i]
 		var locked: bool = not Career.lock_reason(other, Profile.medals).is_empty()
-		var tab: Button = Ui.button("%s%s\nKlasse %s · %d/%d" % ["🔒 " if locked else "", other["name"], other["class"],
+		var tab: Button = Ui.button("%s\nKlasse %s · %d/%d" % [other["name"], other["class"],
 				Career.medal_count(other, Profile.medals), other["events"].size() * 3],
 				func() -> void:
 					_series_index = i
@@ -44,6 +44,8 @@ func _refresh() -> void:
 					_event_id = ""
 					_refresh(), "Card", Vector2(300, 96))
 		tab.name = str(other["id"])
+		if locked:
+			tab.icon = UiTheme.lock_icon()
 		tab.toggle_mode = true
 		tab.button_pressed = i == _series_index
 		tab.alignment = HORIZONTAL_ALIGNMENT_LEFT
