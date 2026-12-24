@@ -243,3 +243,10 @@ func test_auto_throttle_and_assist_drive_the_test_track() -> void:
 	print("      %.0f m on the test loop, at most %.1f m off the middle" % [travelled, worst])
 	assert_true(travelled > 450.0, "only %f m" % travelled)
 	assert_true(worst < TestTrack.ROAD_WIDTH * 0.5, "left the road by %f" % worst)
+
+
+func test_side_blur_starts_only_at_high_speed() -> void:
+	var camera: GDScript = load("res://src/camera/chase_camera.gd")
+	assert_almost(camera.rush_for(150.0), 0.0)
+	assert_true(camera.rush_for(190.0) > 0.0 and camera.rush_for(190.0) < 1.0)
+	assert_almost(camera.rush_for(230.0), 1.0)
