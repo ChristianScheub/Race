@@ -22,11 +22,12 @@ func _build() -> void:
 		var card: PictureCard = PictureCard.make("car_" + id, str(car["name"]).to_upper(), line, func() -> void:
 			app.call("go", "garage", {"car": id}))
 		card.name = id
-		card.exposure = 1.25
+		# Only the hall of class C was rendered dim.
+		card.exposure = 1.25 if car["class"] == "C" else 1.0
 		card.size_flags_horizontal = SIZE_EXPAND_FILL
 		card.size_flags_vertical = SIZE_EXPAND_FILL
 		if Profile.owns(id):
-			card.badge = "DEIN AUTO" if Profile.selected_car != id else "AUSGEWÄHLT"
+			card.badge = "IM BESITZ" if Profile.selected_car != id else "AUSGEWÄHLT"
 			var levels: Dictionary = Profile.upgrades_of(id)
 			var built: int = 0
 			for part: String in Upgrades.PARTS:
