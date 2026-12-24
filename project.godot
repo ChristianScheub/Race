@@ -100,14 +100,14 @@ sensors/enable_gyroscope=true
 3d/physics_engine="Jolt Physics"
 common/physics_interpolation=true
 
+[race]
+
+; The car models are switched off until the start-up deadlock of Godot 4.7.2
+; with them is solved (godot#123060). Stand-in bodies are shown instead.
+glb_car_models=false
+
 [rendering]
 
 renderer/rendering_method="mobile"
 textures/vram_compression/import_etc2_astc=true
 anti_aliasing/quality/msaa_3d=1
-
-[threading]
-
-; Loading the car models compiles many shader variants at once; with one worker
-; per core (4 on CI) the Vulkan renderer deadlocks there.
-worker_pool/max_threads=16
