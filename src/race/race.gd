@@ -28,7 +28,7 @@ var hud: CanvasLayer
 
 var _recording: Ghost
 var _ghost_car: Node3D
-var _input: Node
+var _controls: Node
 var _end_left: float = -1.0
 var _result_sent: bool = false
 var _wrong_s: float = 0.0
@@ -133,20 +133,20 @@ func _spawn_player_parts() -> void:
 	add_child(camera)
 	if config.get("autopilot", false):
 		return
-	_input = Parts.player_input()
-	_input.set("vehicle", player.vehicle)
+	_controls = Parts.player_input()
+	_controls.set("vehicle", player.vehicle)
 	for key: String in ["scheme", "auto_throttle", "steering_assist", "tilt_sensitivity",
 			"controls_scale", "controls_opacity", "controls_mirrored"]:
-		Parts.put(_input, key, Profile.setting(key))
+		Parts.put(_controls, key, Profile.setting(key))
 	# Names used by the input scene of the driving package.
-	Parts.put(_input, "button_scale", Profile.setting("controls_scale"))
-	Parts.put(_input, "button_opacity", Profile.setting("controls_opacity"))
-	Parts.put(_input, "tilt_range_deg", 28.0 / float(Profile.setting("tilt_sensitivity")))
-	add_child(_input)
-	_input.call("set_track", path.points)
+	Parts.put(_controls, "button_scale", Profile.setting("controls_scale"))
+	Parts.put(_controls, "button_opacity", Profile.setting("controls_opacity"))
+	Parts.put(_controls, "tilt_range_deg", 28.0 / float(Profile.setting("tilt_sensitivity")))
+	add_child(_controls)
+	_controls.call("set_track", path.points)
 	# Takes the way the phone is held at the start as straight ahead.
-	if Profile.setting("scheme") == "tilt" and _input.has_method("calibrate_tilt"):
-		_input.call("calibrate_tilt")
+	if Profile.setting("scheme") == "tilt" and _controls.has_method("calibrate_tilt"):
+		_controls.call("calibrate_tilt")
 
 
 func _setup_time_trial() -> void:

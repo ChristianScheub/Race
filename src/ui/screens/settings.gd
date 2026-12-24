@@ -23,12 +23,12 @@ func _build() -> void:
 
 	_heading("STEUERUNG")
 	_choice("scheme", "Lenken", ["buttons", "tilt"], ["Knöpfe", "Neigen"])
-	_choice("auto_throttle", "Gas", [true, false], ["Automatisch", "Selbst"])
+	_choice("auto_throttle", "Gas", [false, true], ["Selbst", "Automatisch"])
 	_choice("steering_assist", "Lenkhilfe", [0.0, 0.25, 0.5, 0.85], ["Aus", "Wenig", "Mittel", "Stark"])
 	_slider("tilt_sensitivity", "Neigen: Empfindlichkeit", 0.5, 2.0)
 	_slider("controls_scale", "Größe der Knöpfe", 0.8, 1.2)
 	_slider("controls_opacity", "Deckkraft der Knöpfe", 0.3, 1.0)
-	if not ResourceLoader.exists(Parts.INPUT):
+	if Parts.input_has("controls_mirrored"):
 		_choice("controls_mirrored", "Seiten", [false, true], ["Normal", "Gespiegelt"])
 	_heading("GRAFIK")
 	_choice("quality", "Qualität", Array(MenuGraphics.LEVELS),

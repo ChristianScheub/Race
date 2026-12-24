@@ -65,6 +65,8 @@ func test_career_race_pays_and_garage_spends() -> void:
 	var race: Node = _app.race
 	# Let the AI drive the player's car and hurry to the end of the race.
 	race.config["autopilot"] = true
+	# The player's input would overrule the autopilot.
+	race._controls.queue_free()
 	race.player.driver = AiDriver.new(RacingLine.new(race.path), race.player.vehicle,
 			Catalog.car("lumo"), AiPersona.make({}, "hard"), 0.0)
 	Engine.physics_ticks_per_second = 480

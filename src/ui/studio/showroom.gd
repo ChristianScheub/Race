@@ -4,6 +4,8 @@ extends Node3D
 
 const HDRI: String = "res://src/ui/studio/studio_small_09_1k.hdr"
 const BACKDROP := Color(0.012, 0.015, 0.022)
+## Render layer of floor and contact shadow: the reflection camera skips it.
+const FLOOR_LAYER: int = 2
 const FLOOR_SHADER: String = "res://src/ui/studio/floor.gdshader"
 const SHADOW_SHADER: String = "res://src/ui/studio/contact_shadow.gdshader"
 const TURN_SPEED: float = 0.12
@@ -21,6 +23,9 @@ var lift: float = 0.0
 var _camera := Camera3D.new()
 var _turntable := Node3D.new()
 var _shadow := MeshInstance3D.new()
+var _mirror_view := SubViewport.new()
+var _mirror_camera := Camera3D.new()
+var _floor_material := ShaderMaterial.new()
 var _car_id: String = ""
 var _framing_now: float = 0.0
 var _idle: float = 0.0
@@ -28,7 +33,9 @@ var _idle: float = 0.0
 
 func _ready() -> void:
 	_build_environment()
+	_build_hall()
 	_build_floor()
+	_build_reflection()
 	add_child(_turntable)
 	_camera.fov = 30.0
 	add_child(_camera)
@@ -51,30 +58,33 @@ func _build_environment() -> void:
 	environment.ambient_light_energy = 0.4
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
-	environment.tonemap_exposure = 1.0
+	environment.tonemap_exposure = 0.74
 	environment.glow_enabled = true
-	environment.glow_intensity = 0.5
+	environment.glow_intensity = 0.25
+	environment.glow_bloom = 0.0
+	environment.glow_hdr_threshold = 1.8
 	var holder := WorldEnvironment.new()
 	holder.environment = environment
 	add_child(holder)
 	var key := DirectionalLight3D.new()
 	key.rotation_degrees = Vector3(-58.0, 35.0, 0.0)
-	key.light_energy = 0.5
+	key.light_energy = 0.4
 	key.shadow_enabled = true
 	key.shadow_blur = 2.0
+	key.shadow_normal_bias = 2.0
 	key.directional_shadow_max_distance = 30.0
 	add_child(key)
 	var rim := DirectionalLight3D.new()
 	rim.rotation_degrees = Vector3(-18.0, 205.0, 0.0)
 	rim.light_color = Color(0.55, 0.7, 1.0)
-	rim.light_energy = 0.5
+	rim.light_energy = 0.25
 	add_child(rim)
 
 
 func _build_floor() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(80.0, 80.0)
-	var material := ShaderMaterial.new()
+	var material: ShaderMaterial = _floor_material
 	material.shader = load(FLOOR_SHADER)
 	material.set_shader_parameter("albedo_map", load("res://src/ui/studio/floor_diff.jpg"))
 	material.set_shader_parameter("rough_map", load("res://src/ui/studio/floor_rough.jpg"))
@@ -83,6 +93,7 @@ func _build_floor() -> void:
 	plane.material = material
 	var floor_mesh := MeshInstance3D.new()
 	floor_mesh.mesh = plane
+	floor_mesh.layers = FLOOR_LAYER
 	add_child(floor_mesh)
 	var quad := PlaneMesh.new()
 	quad.size = Vector2(3.4, 6.0)
@@ -92,10 +103,52 @@ func _build_floor() -> void:
 	quad.material = shade
 	_shadow.mesh = quad
 	_shadow.position.y = 0.006
+	_shadow.layers = FLOOR_LAYER
 	_turntable.add_child(_shadow)
 
 
-## Puts a car on the turntable (and its mirror image under the floor).
+## A rough concrete wall with vertical light bands behind the car.
+func _build_hall() -> void:
+	var concrete := StandardMaterial3D.new()
+	concrete.albedo_texture = load("res://src/ui/studio/floor_diff.jpg")
+	concrete.albedo_color = Color(0.2, 0.21, 0.24)
+	concrete.normal_enabled = true
+	concrete.normal_texture = load("res://src/ui/studio/floor_nor_gl.jpg")
+	concrete.roughness = 0.9
+	concrete.uv1_scale = Vector3(12.0, 3.0, 1.0)
+	var wall := QuadMesh.new()
+	wall.size = Vector2(56.0, 14.0)
+	wall.material = concrete
+	_add_static(wall, Vector3(0.0, 7.0, -13.0))
+	var glow := StandardMaterial3D.new()
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.albedo_color = Color(0.4, 0.5, 0.72)
+	var tube := BoxMesh.new()
+	tube.size = Vector3(0.1, 2.6, 0.06)
+	tube.material = glow
+	for x: float in [-13.5, -9.0, -4.5, 4.5, 9.0, 13.5]:
+		_add_static(tube, Vector3(x, 1.8, -12.9))
+
+
+func _add_static(mesh: Mesh, where: Vector3) -> void:
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	instance.position = where
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(instance)
+
+
+## A second camera under the floor renders what the concrete reflects.
+func _build_reflection() -> void:
+	_mirror_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(_mirror_view)
+	_mirror_camera.cull_mask = ~FLOOR_LAYER & 0xfffff
+	_mirror_view.add_child(_mirror_camera)
+	_mirror_camera.current = true
+	_floor_material.set_shader_parameter("reflection_map", _mirror_view.get_texture())
+
+
+## Puts a car on the turntable.
 func show_car(car: Dictionary, color: Color) -> void:
 	if car["id"] == _car_id:
 		paint(color)
@@ -108,17 +161,11 @@ func show_car(car: Dictionary, color: Color) -> void:
 	var model: Node3D = CarVisual.build(car, color)
 	model.name = "Car"
 	_turntable.add_child(model)
-	var mirror: Node3D = CarVisual.build(car, color)
-	mirror.name = "Mirror"
-	mirror.scale.y = -1.0
-	for node: Node in mirror.find_children("*", "MeshInstance3D", true, false):
-		(node as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_turntable.add_child(mirror)
 
 
 func paint(color: Color) -> void:
 	for child: Node in _turntable.get_children():
-		if child.name == "Car" or child.name == "Mirror":
+		if child.name == "Car":
 			if ResourceLoader.exists(str(Catalog.car(_car_id)["model"])):
 				CarVisual.paint(child as Node3D, color)
 			else:
@@ -151,6 +198,15 @@ func _place_camera() -> void:
 	var width_at_car: float = 2.0 * distance * tan(deg_to_rad(_camera.fov) * 0.5) * view.x / maxf(view.y, 1.0)
 	_camera.h_offset = -_framing_now * width_at_car
 	_camera.v_offset = -lift * width_at_car * view.y / maxf(view.x, 1.0)
+	# Half resolution is enough for a reflection in rough concrete.
+	var half := Vector2i((view * 0.5).max(Vector2(64, 64)))
+	if _mirror_view.size != half:
+		_mirror_view.size = half
+	_mirror_camera.fov = _camera.fov
+	_mirror_camera.h_offset = _camera.h_offset
+	_mirror_camera.v_offset = -_camera.v_offset
+	var down := Vector3(1.0, -1.0, 1.0)
+	_mirror_camera.look_at_from_position(_camera.position * down, target * down)
 
 
 ## Jumps to the wanted framing without the easing (screenshots).

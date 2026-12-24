@@ -210,7 +210,8 @@ class View extends Control:
 		var charge: float = clampf(float(player.vehicle.get("nitro_charge")), 0.0, 1.0)
 		var width: float = minf(size.x * 0.27, 420.0)
 		var rect := Rect2(mid - width * 0.5, area.position.y + 8.0, width, 28.0)
-		_plate(rect.grow(6.0))
+		# One plate behind bar and caption, readable over bright scenery.
+		_plate(Rect2(rect.position.x - 6.0, rect.position.y - 6.0, rect.size.x + 12.0, 74.0))
 		var ready: bool = charge >= 0.99
 		var color: Color = Color("#35d3ff")
 		if ready:
@@ -273,7 +274,9 @@ class View extends Control:
 			var i: int = clampi(racer.index, 0, _outline.size() - 1)
 			low = _outline[i]
 			if racer != player:
-				draw_circle(low, 6.0, Color("#35d3ff"), true, -1.0, true)
+				# Squares, the own car is an arrow head.
+				draw_rect(Rect2(low - Vector2(7.0, 7.0), Vector2(14.0, 14.0)), Color(0.0, 0.0, 0.0, 0.85))
+				draw_rect(Rect2(low - Vector2(5.0, 5.0), Vector2(10.0, 10.0)), Color("#35d3ff"))
 		# The own car is an arrow head, not just another colour.
 		var here: Vector2 = _outline[clampi(player.index, 0, _outline.size() - 1)]
 		var next: Vector2 = _outline[rules.path.wrap_index(player.index + 3)]

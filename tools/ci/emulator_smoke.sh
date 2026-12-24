@@ -89,9 +89,9 @@ for _ in $(seq 12); do
 done
 [ "$size" -gt 30000 ] || { echo "::error::the screen stayed blank ($size bytes)"; exit 1; }
 
-# Drive a race through the menus: "Rennen", then "Start". The car accelerates
-# by itself (auto throttle is the default); holding the left arrow proves that
-# touches arrive. Positions are for the 2400x1080 screen of the device profile.
+# Drive a race through the menus: "Rennen", then "Start". Throttle is manual by
+# default; holding the throttle button moves the car and proves that touches
+# arrive. Positions are for the 2400x1080 screen of the device profile.
 step "quick race"
 adb shell input tap 2088 936
 sleep 20
@@ -101,7 +101,7 @@ adb shell input tap 2090 945
 step "waiting for the car to move"
 seen() { adb logcat -d -s godot | grep -q "$1"; }
 for _ in 1 2 3 4; do
-	ADB_TIMEOUT=60 adb shell input swipe 296 912 296 912 30000 || true
+	ADB_TIMEOUT=60 adb shell input swipe 2232 912 2232 912 30000 || true
 	if seen "RACE_DRIVE_OK" && seen "RACE_TOUCH_OK"; then break; fi
 done
 adb exec-out screencap -p >"$out/race.png"

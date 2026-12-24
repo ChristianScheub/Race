@@ -6,12 +6,12 @@ extends Node
 
 signal changed
 
-const VERSION: int = 1
+const VERSION: int = 2
 const START_MONEY: int = 5000
 const START_CAR: String = "lumo"
 const DEFAULT_SETTINGS: Dictionary = {
 	"scheme": "buttons",
-	"auto_throttle": true,
+	"auto_throttle": false,
 	"steering_assist": 0.5,
 	"tilt_sensitivity": 1.0,
 	"controls_scale": 1.0,
@@ -87,6 +87,9 @@ func load_save() -> void:
 	best_times = data.get("best_times", {})
 	best_scores = data.get("best_scores", {})
 	var stored: Dictionary = data.get("settings", {})
+	# Version 1 wrote automatic throttle as its default; manual is the default now.
+	if int(data.get("version", 1)) < 2:
+		stored.erase("auto_throttle")
 	for key: String in DEFAULT_SETTINGS:
 		if stored.has(key) and typeof(stored[key]) == typeof(DEFAULT_SETTINGS[key]):
 			settings[key] = stored[key]
