@@ -12,6 +12,9 @@ sdk_tools="$ANDROID_HOME/cmdline-tools/latest/bin"
 echo "downloading the system image"
 yes | "$sdk_tools/sdkmanager" --licenses >/dev/null || true
 "$sdk_tools/sdkmanager" "platform-tools" "emulator" "$image" >/dev/null
+# avdmanager and emulator disagree about the default location on the runners.
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 echo no | "$sdk_tools/avdmanager" create avd --force -n smoke -k "$image" -d pixel_6
 
 step() { echo "[$(date -u +%H:%M:%S)] $*"; }
@@ -33,6 +36,8 @@ finish() {
 trap finish EXIT
 
 step "waiting for the emulator"
+sleep 10
+kill -0 "$emulator_pid" 2>/dev/null || { echo "::error::emulator exited right away"; exit 1; }
 ADB_TIMEOUT=180 adb wait-for-device
 step "waiting for boot"
 booted=""
