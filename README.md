@@ -49,4 +49,4 @@ tools/ci/screenshot.sh res://src/core/boot.tscn build/shot.png 45
 
 ## Pipeline
 
-`.github/workflows/build.yml` läuft bei Pull Requests, Pushes auf `main` und von Hand: Tests und Bildschirmfoto, APK, Start-Test im Android-Emulator, unsignierte IPA auf einem macOS-Runner; auf `main` zusätzlich das Vorab-Release `latest`. Es braucht keine Konten, Secrets oder bezahlten Dienste.
+`.github/workflows/build.yml` läuft bei Pull Requests, Pushes auf `main` und von Hand: Tests und Bildschirmfoto, APK, Start-Test im Android-Emulator (dort mit OpenGL, weil der Emulator kein Vulkan-Bild ausgeben kann), unsignierte IPA auf einem macOS-Runner; auf `main` zusätzlich das Vorab-Release `latest`. Es braucht keine Konten, Secrets oder bezahlten Dienste.

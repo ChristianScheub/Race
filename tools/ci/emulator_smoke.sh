@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Installs the x86_64 APK in a headless emulator, starts it, waits for the
-# start scene and takes a screenshot (GitHub Linux runner with KVM).
+# start scene and takes a screenshot (GitHub Linux runner with KVM). The
+# emulator cannot present Vulkan frames, so this APK uses the OpenGL renderer
+# (feature tag "emulator"); the released APK uses Vulkan.
 #   tools/ci/emulator_smoke.sh <apk> <output dir>
 set -euo pipefail
 apk="${1:?apk}" out="${2:?output dir}"
@@ -22,7 +24,7 @@ step() { echo "[$(date -u +%H:%M:%S)] $*"; }
 adb_bin="$ANDROID_HOME/platform-tools/adb"
 adb() { timeout "${ADB_TIMEOUT:-30}" "$adb_bin" "$@"; }
 "$ANDROID_HOME/emulator/emulator" -avd smoke -no-window -no-audio -no-boot-anim \
-	-no-snapshot -camera-back none -camera-front none -gpu "${EMULATOR_GPU:-swiftshader_indirect}" \
+	-no-snapshot -camera-back none -camera-front none -gpu swiftshader_indirect \
 	-memory 3072 >"$out/emulator.log" 2>&1 &
 emulator_pid=$!
 finish() {
@@ -66,6 +68,9 @@ done
 sleep 15
 adb exec-out screencap -p >"$out/emulator.png"
 adb logcat -d -s godot | tee "$out/godot.log"
+# A plain black 2400x1080 PNG is about 13 kB; the start scene is far larger.
+size="$(stat -c %s "$out/emulator.png")"
+[ "$size" -gt 30000 ] || { echo "::error::screenshot looks blank ($size bytes)"; exit 1; }
 [ -n "$started" ] || { echo "::error::start scene did not report RACE_BOOT_OK"; exit 1; }
 adb shell pidof "$package" >/dev/null || { echo "::error::app is no longer running"; exit 1; }
 if grep -E "SCRIPT ERROR|FATAL EXCEPTION" "$out/godot.log"; then
