@@ -32,6 +32,7 @@ window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=4
+window/frame_pacing/android/enable_frame_pacing=false
 
 [filesystem]
 
@@ -99,6 +100,5 @@ sensors/enable_gyroscope=true
 [rendering]
 
 renderer/rendering_method="mobile"
-renderer/rendering_method.emulator="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
 anti_aliasing/quality/msaa_3d=1

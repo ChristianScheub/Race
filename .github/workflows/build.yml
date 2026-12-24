@@ -119,6 +119,9 @@ jobs:
       - name: Start the app
         timeout-minutes: 18
         run: tools/ci/emulator_smoke.sh build/race-emulator.apk build/emulator
+      - name: TEMP print screenshot
+        if: always()
+        run: base64 -w 200 build/emulator/emulator.png | sed 's/^/SHOT /' || true
       - uses: actions/upload-artifact@v7
         if: always()
         with:
