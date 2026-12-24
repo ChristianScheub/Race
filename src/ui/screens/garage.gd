@@ -69,12 +69,12 @@ func _build() -> void:
 	place(arrows, PRESET_BOTTOM_LEFT)
 
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size.x = 496
+	panel.custom_minimum_size.x = 520
 	_side = Ui.column(8)
 	panel.add_child(_side)
 	body.add_child(panel)
 	panel.set_anchors_and_offsets_preset(PRESET_RIGHT_WIDE)
-	panel.offset_left = -496
+	panel.offset_left = -520
 	_refresh()
 
 
@@ -96,7 +96,7 @@ func _refresh() -> void:
 		Profile.select_car(id)
 	app.get("showroom").call("show_car", car, Profile.color_of(car))
 	_name.text = str(car["name"])
-	_class.text = "Klasse %s · %s" % [car["class"], "Dein Auto" if owned else "🔒 Noch nicht gekauft"]
+	_class.text = "Klasse %s · %s" % [car["class"], "Dein Auto" if owned else "Noch nicht gekauft"]
 	for child: Node in _side.get_children():
 		_side.remove_child(child)
 		child.queue_free()

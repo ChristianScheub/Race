@@ -43,17 +43,24 @@ func _refresh() -> void:
 	for i in all.size():
 		var other: Dictionary = all[i]
 		var open: bool = Campaign.is_open(other["events"][0]["id"], Profile.campaign)
-		var mark: String = "✔ " if Campaign.chapter_done(other, Profile.campaign) else ("" if open else "🔒 ")
+		var mark: String = "✔ " if Campaign.chapter_done(other, Profile.campaign) else ""
 		var tab: Button = Ui.button(mark + str(other["title"]), func() -> void:
 			_chapter = i
 			_event_id = ""
 			_refresh(), "Card", Vector2(330, 96))
 		tab.name = str(other["id"])
+		if not open:
+			tab.icon = UiTheme.lock_icon()
 		tab.toggle_mode = true
 		tab.button_pressed = i == _chapter
 		tab.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		tabs.add_child(tab)
 	layout.add_child(scroll)
+	# The chosen chapter is never left cut off at the bottom.
+	scroll.ready.connect(func() -> void:
+		(func() -> void:
+			if is_instance_valid(scroll):
+				scroll.ensure_control_visible(tabs.get_child(_chapter))).call_deferred(), CONNECT_ONE_SHOT)
 
 	var right: VBoxContainer = Ui.column(12)
 	right.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -123,7 +130,10 @@ func _card(event: Dictionary) -> Button:
 	text.mouse_filter = MOUSE_FILTER_IGNORE
 	text.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 12)
 	var stars: int = Campaign.stars(event["id"], Profile.campaign)
-	var name_label: Label = Ui.label(("" if open else "🔒 ") + str(event["name"]) + "  " + "★".repeat(stars), "Heading")
+	if not open:
+		card.icon = UiTheme.lock_icon()
+		card.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var name_label: Label = Ui.label(str(event["name"]) + "  " + "★".repeat(stars), "Heading")
 	name_label.clip_text = true
 	text.add_child(name_label)
 	var track: Dictionary = Catalog.track(event["track_id"])
