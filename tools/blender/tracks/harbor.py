@@ -200,6 +200,7 @@ class Harbor:
         if far:
             return
         m = self.chunk("Boxes", centre)
+        before = len(m.f)
         y0, y1, period = 0.16, H - 0.12, 0.62
         for side in (1, -1):
             pts, x = [(-L / 2 + 0.16, 0.0)], -L / 2 + 0.16
@@ -232,10 +233,16 @@ class Harbor:
                 m.box("steel", p(x, H / 2, z), (0.16, H, 0.14), yaw=yaw, colour=dark)
         for z in (-0.8, -0.35, 0.35, 0.8):   # lock rods on the doors
             m.tube("steel", p(L / 2 + 0.03, 0.1, z), p(L / 2 + 0.03, H - 0.08, z), 0.025, sides=4)
+        # darker towards the ground and in the gaps between stacked boxes
+        for n in range(before, len(m.f)):
+            base = m.col[n]
+            shade = [0.35 + 0.65 * min(1.0, max(0.0, (m.v[i][1] - cy) / H) * 1.3 + 0.12 + 0.2 * min(cy / 5.0, 1.0))
+                     for i in m.f[n]]
+            m.col[n] = [tuple(c * k for c in base) for k in shade]
 
     def stack(self, x, z, yaw, levels, far=False):
         for level in range(levels):
-            self.container((x + self.rng.uniform(-.08, .08), level * 2.6, z + self.rng.uniform(-.1, .1)),
+            self.container((x + self.rng.uniform(-.5, .5) * (level > 0), level * 2.6, z + self.rng.uniform(-.9, .9) * (level > 0)),
                            yaw + self.rng.uniform(-.012, .012) + (np.pi if self.rng.random() < 0.5 else 0),
                            int(self.rng.integers(6)), far)
 
@@ -271,11 +278,11 @@ class Harbor:
         corner = [u + v, -u + v, -u - v, u - v]
         h = width / 2
         for c in corner:
-            m.tube("steel", a + c * h, b + c * h, chord / 2, sides=4, colour=colour)
+            m.tube("steel", a + c * h, b + c * h, chord, sides=6, colour=colour)
         for i in range(n):
             p, q = a + (b - a) * i / n, a + (b - a) * (i + 1) / n
             for k in range(4):
-                m.tube("steel", p + corner[k] * h, q + corner[(k + 1) % 4] * h, brace / 2, sides=3, colour=colour)
+                m.tube("steel", p + corner[k] * h, q + corner[(k + 1) % 4] * h, brace, sides=4, colour=colour)
 
     def cranes(self):
         yellow, dark = (0.95, 0.66, 0.08), (0.2, 0.21, 0.24)
@@ -316,11 +323,11 @@ class Harbor:
             m.box("emit", q(k * 1.25, 5.5, 0.44), (0.24, 0.14, 0.02), yaw=yaw, colour=(0.85, 0.92, 1.0))
         self.lights.append({"kind": "flood", "pos": q(0, 5.2, 1.0).tolist(), "color": (0.85, 0.92, 1.0), "power": 600.0})
 
-    def board(self, m, row, a, b, height):
+    def board(self, m, row, a, b, height, mat="signs"):
         """Sign from a to b (left to right for the viewer)."""
         v0, v1 = 1 - (row + 1) / 8, 1 - row / 8
         up = np.array([0, height, 0])
-        m.face([a, b, b + up, a + up], "signs", [(0, v0), (1, v0), (1, v1), (0, v1)])
+        m.face([a, b, b + up, a + up], mat, [(0, v0), (1, v0), (1, v1), (0, v1)])
 
     def signs(self):
         glow = {1: (1.0, 0.1, 0.2), 2: (1.0, 0.15, 0.8), 3: (0.1, 0.75, 1.0), 4: (1.0, 0.7, 0.05),
@@ -332,11 +339,13 @@ class Harbor:
             row = int(self.rng.integers(1, 7))
             row = row % 6 + 1 if row == last else row
             last = row
+            if self.rng.random() < 0.3:
+                continue
             o = side * (WALL - 0.04)
             a, b = self.at(s - 1.9, o, 0.22), self.at(s + 1.9, o, 0.22)
             if side > 0:   # left to right as seen from the road
                 a, b = b, a
-            self.board(self.chunk("Signs", a), row, a, b, 0.5)
+            self.board(self.chunk("Signs", a), row, a, b, 0.5, "tarp" if self.rng.random() < 0.55 else "signs")
         for k, s in enumerate(np.arange(55.0, self.length - 40, 140.0)):
             side = -1 if k % 2 else 1
             row = 1 + (k * 5) % 6
@@ -435,9 +444,12 @@ class Harbor:
         yaw = self.rng.uniform(-0.3, 0.3)
         c, s = np.cos(yaw), np.sin(yaw)
         off = (self.rng.integers(16) / 16, self.rng.integers(16) / 16)
-        parts = [(0.0, h * (0.62 if self.rng.random() < 0.5 else 1.0), w, d)]
-        if parts[0][1] < h:
-            parts.append((parts[0][1], h, w * 0.66, d * 0.66))
+        tiers = int(self.rng.integers(1, 4))
+        parts, low, pw, pd = [], 0.0, w, d
+        for k in range(tiers):
+            high = h if k == tiers - 1 else low + (h - low) * self.rng.uniform(0.45, 0.7)
+            parts.append((low, high, pw, pd))
+            low, pw, pd = high, pw * self.rng.uniform(0.62, 0.85), pd * self.rng.uniform(0.62, 0.85)
         for y0, y1, pw, pd in parts:
             corners = [(-pw / 2, pd / 2), (pw / 2, pd / 2), (pw / 2, -pd / 2), (-pw / 2, -pd / 2)]
             for k in range(4):
@@ -448,6 +460,11 @@ class Harbor:
                 m.face([(pa[0], y0, pa[1]), (pb[0], y0, pb[1]), (pb[0], y1, pb[1]), (pa[0], y1, pa[1])], "facade",
                        [(off[0], off[1]), (off[0] + u, off[1]), (off[0] + u, off[1] + v), (off[0], off[1] + v)])
             m.box("steel", (x, y1 + 0.4, z), (pw + .5, .8, pd + .5), yaw=yaw, colour=(0.12, 0.13, 0.15))
+            for _ in range(3):
+                ox, oz = self.rng.uniform(-pw, pw) * 0.3, self.rng.uniform(-pd, pd) * 0.3
+                m.box("steel", (x + ox * c + oz * s, y1 + 1.8, z - ox * s + oz * c),
+                      (self.rng.uniform(2, 5), self.rng.uniform(1.6, 3.2), self.rng.uniform(2, 5)), yaw=yaw,
+                      colour=(0.2, 0.21, 0.24))
         if h > 60:
             m.tube("steel", (x, h, z), (x, h + 12, z), 0.12, sides=4)
             m.box("emit", (x, h + 12, z), (0.7, 0.7, 0.7), colour=(1.0, 0.1, 0.05))

@@ -139,7 +139,7 @@ class Desert(Alpine):
     def rock_arch(self, s, name):
         """Natural stone gate over the road."""
         p, fwd, right, _ = self.frame(s)
-        steps, sides = 34, 14
+        steps, sides = 90, 28
         big = WALL + 7.0
         noise = value_noise(7, 1.0)
         verts = []
@@ -150,7 +150,7 @@ class Desert(Alpine):
             thick = 3.6 + 2.6 * abs(np.cos(a))
             for j in range(sides):
                 t = 2 * np.pi * j / sides
-                r = thick * (0.7 + 0.6 * float(noise(k * 0.55, j * 0.9, 3)))
+                r = thick * (0.55 + 0.6 * float(noise(k * 0.21, j * 0.34, 3)) + 0.35 * float(noise(k * 0.83, j * 1.3 + 9, 2)))
                 c = centre + normal * np.cos(t) * r * (1.0 if np.cos(t) > 0 else 0.7)
                 verts.append(B(p + right * c[0] - fwd * (np.sin(t) * r * 1.3) + [0, c[1], 0]))
         faces = []
@@ -161,11 +161,16 @@ class Desert(Alpine):
         me = bpy.data.meshes.new(name)
         me.from_pydata(verts, [], faces)
         me.materials.append(material("cliff"))
+        me.polygons.foreach_set("use_smooth", np.ones(len(faces), bool))
         me.update()
         add(me, name)
         for side in (-1, 1):
             q = p + right * side * big
             self.taken.append((q[0], q[2], 14.0))
+            for _ in range(26):   # fallen rock around the feet
+                r = q + right * self.rng.uniform(-6, 7) - fwd * self.rng.uniform(-8, 8)
+                if self.track.nearest([(r[0], r[2])])[0][0] > WALL + 1.6:
+                    self.scaled("RockSmall", (r[0], r[1] - 0.2, r[2]), self.rng.uniform(0, 6.3), self.rng.uniform(0.3, 1.6))
 
     def landmarks(self):
         self.rock_arch(self.length * 0.34, "Arch_a")
@@ -174,25 +179,104 @@ class Desert(Alpine):
             self.cutting(k, self.length * f0, self.length * f1, side)
         for s in (0.0, self.length * 0.62):
             self.gantry(s + 1.0, f"Gantry_{int(s)}", 0)
-        # grandstand and pit building along the start straight
         for k, s in enumerate((-45.0, -15.0, 15.0)):
-            p, fwd, right, yaw = self.frame(s % self.length)
-            m = self.mesh(f"Stand_{k}")
-            base = p + right * (WALL + 7.0)
-            for row in range(7):
-                m.box("concrete", base + right * row * 0.9 + [0, 0.35 + row * 0.35, 0], (0.9, 0.5 + row * 0.7, 26), yaw=yaw)
-            for z in (-12.6, 0, 12.6):
-                m.box("steel", base + right * 6.4 - fwd * z + [0, 4.6, 0], (0.25, 9.2, 0.25), yaw=yaw)
-            m.box("steel", base + right * 3.4 + [0, 9.3, 0], (7.6, 0.25, 26.5), yaw=yaw, colour=(0.75, 0.22, 0.1))
-            for row in range(1, 7, 2):
-                m.box("signs", base + right * (row * 0.9 - 0.47) + [0, 0.45 + row * 0.7, 0], (0.03, 0.45, 25), yaw=yaw)
-            q = p - right * (WALL + 11.0)
-            m.box("concrete", q + [0, 2.2, 0], (7, 4.4, 26), yaw=yaw)
-            m.box("steel", q + [0, 4.55, 0], (8.4, 0.3, 26.4), yaw=yaw, colour=(0.75, 0.22, 0.1))
-            for z in np.arange(-10, 11, 5.0):
-                m.box("emit", q + right * 3.55 - fwd * z + [0, 1.5, 0], (0.08, 2.6, 3.6), yaw=yaw, colour=(0.05, 0.06, 0.08))
-            self.taken.append((base[0], base[2], 16.0))
-            self.taken.append((q[0], q[2], 16.0))
+            self.grandstand(k, s)
+            self.pits(k, s)
+        # light masts and flags: something tall every 30 m beside the road
+        mast = Mesh()
+        mast.tube("steel", (0, 0, 0), (0, 9.5, 0), 0.14, 0.09, sides=8, colour=(0.7, 0.7, 0.72))
+        for x in (-0.55, 0.0, 0.55):
+            mast.box("steel", (x, 9.6, 0), (0.45, 0.32, 0.3), colour=(0.2, 0.2, 0.22))
+            mast.box("emit", (x, 9.6, 0.16), (0.34, 0.22, 0.02), colour=(1.0, 0.8, 0.5))
+        self.prefabs["Mast"] = mast.data("Mast")
+        flags = []
+        for k, tone in enumerate(((0.8, 0.12, 0.08), (0.95, 0.65, 0.05))):
+            f = Mesh()
+            f.tube("steel", (0, 0, 0), (0, 5.2, 0), 0.06, sides=5, colour=(0.8, 0.8, 0.8))
+            for j in range(5):
+                a0, a1 = j * 0.28, (j + 1) * 0.28
+                w0, w1 = 0.1 * np.sin(j * 1.7), 0.1 * np.sin((j + 1) * 1.7)
+                q = [(a0, 3.7 - j * 0.05, w0), (a1, 3.65 - j * 0.05, w1), (a1, 5.05 - j * 0.09, w1), (a0, 5.1 - j * 0.09, w0)]
+                f.face(q, "steel", colour=tone)
+            self.prefabs[f"Flag{k}"] = f.data(f"Flag{k}")
+        for n, s in enumerate(np.arange(40.0, self.length - 40, 30.0)):
+            side = 1 if n % 2 else -1
+            q = self.at(s, side * (WALL + 1.5))
+            yaw = self.frame(s)[3]
+            if (n // 8) % 2:
+                self.place(f"Flag{n % 2}", q, yaw + (np.pi if side < 0 else 0))
+            else:
+                self.place("Mast", q, yaw)
+
+    def grandstand(self, key, s):
+        p, fwd, right, yaw = self.frame(s % self.length)
+        m = self.mesh(f"Stand_{key}")
+        base = p + right * (WALL + 7.0)
+
+        def at(x, h, z):
+            return base + right * x + fwd * z + [0, h, 0]
+
+        tones = [(0.6, 0.08, 0.06), (0.75, 0.75, 0.72), (0.07, 0.2, 0.45)]
+        for row in range(8):
+            m.box("concrete", at(row * 0.85, 0.3 + row * 0.22, 0), (0.85, 0.6 + row * 0.44, 26), yaw=yaw)
+            for i, z in enumerate(np.arange(-12.2, 12.3, 0.62)):
+                if (i % 11) == 10:
+                    continue
+                tone = tones[(i // 11 + key) % 3]
+                h = 0.66 + row * 0.44
+                m.box("steel", at(row * 0.85 - 0.05, h, z), (0.4, 0.07, 0.48), yaw=yaw, colour=tone)
+                m.box("steel", at(row * 0.85 + 0.17, h + 0.24, z), (0.07, 0.45, 0.48), yaw=yaw, colour=tone)
+        for z in np.arange(-12.9, 13.0, 6.45):
+            m.tube("steel", at(7.1, -0.2, z), at(7.1, 8.4, z), 0.14, sides=8, colour=(0.65, 0.66, 0.68))
+            self.lattice(m, at(7.1, 8.2, z), at(-0.6, 7.3, z), 0.35, (0.65, 0.66, 0.68), seg=0.9, chord=0.035, brace=0.018)
+            m.tube("steel", at(7.1, 6.0, z), at(3.6, 7.6, z), 0.06, sides=4, colour=(0.65, 0.66, 0.68))
+        for i in range(16):   # corrugated roof sheets
+            z0, z1 = -13.2 + i * 1.65, -13.2 + (i + 1) * 1.65
+            tone = (0.62, 0.2, 0.09) if i % 2 else (0.7, 0.25, 0.11)
+            q = [at(-1.2, 7.5, z0), at(7.6, 8.75, z0), at(7.6, 8.75, z1), at(-1.2, 7.5, z1)]
+            m.face(q, "steel", colour=tone)
+            m.face([v + [0, 0.12, 0] for v in q][::-1], "steel", colour=tone)
+        self.board(m, 1 + key * 2, at(-1.22, 6.85, 6), at(-1.22, 6.85, -6), 0.75, "tarp")
+        m.box("concrete", at(7.2, 2.4, 0), (0.25, 4.8, 26), yaw=yaw, colour=(0.75, 0.7, 0.62))
+        for z in np.arange(-13.0, 13.1, 2.0):   # safety fence
+            m.tube("steel", at(-1.4, -0.2, z), at(-1.4, 1.5, z), 0.035, sides=4, colour=(0.5, 0.5, 0.52))
+        for h in (0.8, 1.45):
+            m.tube("steel", at(-1.4, h, -13), at(-1.4, h, 13), 0.025, sides=4, colour=(0.5, 0.5, 0.52))
+        self.taken.append((base[0], base[2], 17.0))
+
+    def pits(self, key, s):
+        p, fwd, right, yaw = self.frame(s % self.length)
+        m = self.mesh(f"Pits_{key}")
+        base = p - right * (WALL + 11.0)
+
+        def at(x, h, z):
+            return base + right * x + fwd * z + [0, h, 0]
+
+        def box(mat, x, h, z, sx, sh, sz, colour=(1, 1, 1)):
+            m.box(mat, at(x, h, z), (sx, sh, sz), yaw=yaw, colour=colour)
+
+        box("plaster", -0.6, 3.1, 0, 6.6, 6.2, 27.0, (1.0, 0.93, 0.82))
+        for z in np.arange(-13.3, 13.4, 5.32):   # piers between the garages
+            box("concrete", 3.0, 1.9, z, 0.9, 3.8, 0.55, (0.8, 0.77, 0.72))
+        for z in np.arange(-10.64, 10.7, 5.32):
+            for k in range(9):   # roller door slats
+                box("steel", 2.74 + 0.04 * (k % 2), 0.22 + k * 0.36, z, 0.08, 0.33, 4.5, (0.42, 0.44, 0.48))
+            box("steel", 2.8, 3.5, z, 0.2, 0.3, 4.7, (0.15, 0.15, 0.17))
+        box("concrete", 3.1, 3.95, 0, 1.6, 0.35, 27.4, (0.85, 0.82, 0.78))
+        for z in np.arange(-12.0, 12.1, 2.4):   # first floor windows
+            box("steel", 2.73, 5.0, z, 0.08, 1.35, 1.9, (0.05, 0.08, 0.13))
+            for dz in (-0.95, 0.0, 0.95):
+                box("steel", 2.8, 5.0, z + dz, 0.06, 1.45, 0.07, (0.75, 0.75, 0.76))
+            for dh in (-0.7, 0.7):
+                box("steel", 2.8, 5.0 + dh, z, 0.06, 0.08, 1.98, (0.75, 0.75, 0.76))
+        box("steel", -0.4, 6.35, 0, 7.6, 0.22, 27.8, (0.62, 0.2, 0.09))
+        for z in np.arange(-13.0, 13.1, 2.0):
+            m.tube("steel", at(3.3, 6.4, z), at(3.3, 7.45, z), 0.03, sides=4, colour=(0.6, 0.6, 0.62))
+        m.tube("steel", at(3.3, 7.45, -13), at(3.3, 7.45, 13), 0.035, sides=4, colour=(0.6, 0.6, 0.62))
+        for z in (-8.0, -1.0, 7.0):
+            box("concrete", -1.5, 7.0, z, 2.2, 1.1, 2.8, (0.7, 0.68, 0.64))
+        self.board(m, 1 + (key * 2 + 1) % 6, at(3.92, 3.82, -5), at(3.92, 3.82, 5), 0.3, "tarp")
+        self.taken.append((base[0], base[2], 17.0))
 
     def boards(self):
         row = 1
