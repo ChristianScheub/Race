@@ -152,7 +152,7 @@ class Alpine(Harbor):
                 part = ~near[i:i + block, j:j + block]
                 self.grid_object(f"Terrain_{i}_{j}", gx[i:i + block + 1, j:j + block + 1],
                                  gz[i:i + block + 1, j:j + block + 1], h[i:i + block + 1, j:j + block + 1], part)
-        # the mountains around, coarse
+        # the foothills around; the high ranges behind them are a rendered panorama (panorama.py)
         far_lo, far_hi = lo - 1100, hi + 1100
         xs2, zs2 = np.arange(far_lo[0], far_hi[0], 24.0), np.arange(far_lo[1], far_hi[1], 24.0)
         fx, fz = np.meshgrid(xs2, zs2)
@@ -164,7 +164,7 @@ class Alpine(Harbor):
         spurs = 1 - np.abs(self.mid(fx * 0.55, fz * 0.55, 4) * 2 - 1)
         gullies = 1 - np.abs(self.mid(fx * 1.9 + 500, fz * 1.9, 3) * 2 - 1)
         rise = smooth(out / 650)
-        fh = base + 25 + rise * (360 * ridge ** 2.2 + 150 * spurs ** 2 * ridge + 38 * gullies) + (self.mid(fx, fz) - 0.5) * 30
+        fh = base + 12 + rise * (110 * ridge ** 2 + 55 * spurs ** 2 * ridge + 18 * gullies) + (self.mid(fx, fz) - 0.5) * 24
         fh -= smooth((fx - 300) / 250) * smooth(1 - out / 900) * 120
         # meet the near terrain at its border
         ix = np.clip(((fx - xs[0]) / 7.0).astype(int), 0, len(xs) - 1)
