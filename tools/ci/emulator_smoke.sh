@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Installs the x86_64 APK in a headless emulator, starts it, waits for the
+# start scene and takes a screenshot (GitHub Linux runner with KVM).
+#   tools/ci/emulator_smoke.sh <apk> <output dir>
+set -euo pipefail
+apk="${1:?apk}" out="${2:?output dir}"
+package="io.github.christianscheub.race"
+image="system-images;android-34;google_apis;x86_64"
+mkdir -p "$out"
+
+sdk_tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+yes | "$sdk_tools/sdkmanager" --licenses >/dev/null || true
+"$sdk_tools/sdkmanager" "platform-tools" "emulator" "$image" >/dev/null
+echo no | "$sdk_tools/avdmanager" create avd --force -n smoke -k "$image" -d pixel_6
+
+adb="$ANDROID_HOME/platform-tools/adb"
+"$ANDROID_HOME/emulator/emulator" -avd smoke -no-window -no-audio -no-boot-anim \
+	-no-snapshot -camera-back none -camera-front none -gpu swiftshader_indirect \
+	-memory 3072 >"$out/emulator.log" 2>&1 &
+emulator_pid=$!
+finish() {
+	"$adb" logcat -d >"$out/logcat.txt" 2>/dev/null || true
+	"$adb" emu kill >/dev/null 2>&1 || true
+	kill "$emulator_pid" 2>/dev/null || true
+}
+trap finish EXIT
+
+timeout 180 "$adb" wait-for-device
+booted=""
+for _ in $(seq 120); do
+	booted="$("$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+	[ "$booted" = "1" ] && break
+	sleep 3
+done
+[ "$booted" = "1" ] || { echo "::error::emulator did not boot"; exit 1; }
+# Keep system dialogs about immersive mode out of the screenshot.
+"$adb" shell settings put secure immersive_mode_confirmations confirmed
+"$adb" install "$apk"
+"$adb" logcat -c
+"$adb" shell monkey -p "$package" -c android.intent.category.LAUNCHER 1
+
+started=""
+for _ in $(seq 60); do
+	if "$adb" logcat -d -s godot | grep -q "RACE_BOOT_OK"; then
+		started=1
+		break
+	fi
+	sleep 3
+done
+sleep 15
+"$adb" exec-out screencap -p >"$out/emulator.png"
+"$adb" logcat -d -s godot | tee "$out/godot.log"
+[ -n "$started" ] || { echo "::error::start scene did not report RACE_BOOT_OK"; exit 1; }
+"$adb" shell pidof "$package" >/dev/null || { echo "::error::app is no longer running"; exit 1; }
+if grep -E "SCRIPT ERROR|FATAL EXCEPTION" "$out/godot.log"; then
+	echo "::error::errors in the app log"
+	exit 1
+fi
