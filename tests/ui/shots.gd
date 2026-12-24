@@ -104,10 +104,12 @@ func _race(shot_name: String, config: Dictionary, seconds: float) -> void:
 	while _app.race == null:
 		await process_frame
 	# Skip ahead in simulated time; only the last frames need to be drawn.
+	root.disable_3d = true
 	RenderingServer.render_loop_enabled = false
 	for i in int((seconds + 3.0) * 60.0):
 		await physics_frame
 	RenderingServer.render_loop_enabled = true
+	root.disable_3d = false
 	await _shot(shot_name)
 
 

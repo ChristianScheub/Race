@@ -44,7 +44,9 @@ func _ready() -> void:
 	rules.racer_finished.connect(_on_finished)
 	rules.racer_eliminated.connect(_on_eliminated)
 	rules.lap_completed.connect(_on_lap)
-	add_child(TrackWorld.build(track, path))
+	var world: Node3D = TrackWorld.build(track, path)
+	add_child(world)
+	TrackWorld.set_quality(world, str(Profile.setting("quality")))
 	_spawn_field()
 	_spawn_player_parts()
 	if config["mode"] == "drift":
@@ -156,12 +158,15 @@ func _setup_time_trial() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if countdown > 0.0:
+	# Runs on below zero for a moment, that is how long "LOS!" stays.
+	if countdown > -1.0:
+		var waiting: bool = countdown > 0.0
 		countdown -= delta
-		if countdown <= 0.0:
+		if waiting and countdown <= 0.0:
 			for racer: Racer in rules.racers:
 				racer.vehicle.set("controls_enabled", true)
-		return
+		if countdown > 0.0:
+			return
 	var positions: Array[Vector3] = []
 	for racer: Racer in rules.racers:
 		positions.append(racer.vehicle.global_position)
