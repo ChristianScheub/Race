@@ -29,6 +29,30 @@ func test_touch_layout_is_large_and_separate() -> void:
 				assert_true(gap >= 15.9, "%s and %s only %f apart" % [id, other, gap])
 
 
+## Headless proof of the whole chain: finger on a button -> car input.
+func test_touching_the_buttons_steers_and_drives() -> void:
+	flat_ground()
+	var car: Vehicle = await spawn(SLOW_CAR)
+	var player_input := PlayerInput.new()
+	player_input.vehicle = car
+	player_input.steering_assist = 0.0
+	add_node(player_input)
+	await wait_frames(2)
+	var touch: TouchControls = player_input.get_child(0)
+	touch.visible = true
+	var rects: Dictionary = touch.button_rects()
+	for pair: Array in [[0, "right"], [1, "throttle"]]:
+		var event := InputEventScreenTouch.new()
+		event.index = pair[0]
+		event.pressed = true
+		event.position = (rects[pair[1]] as Rect2).get_center()
+		touch._input(event)
+	await wait_physics_frames(120)
+	assert_true(car.steer_input > 0.5, "steer %f" % car.steer_input)
+	assert_almost(car.throttle_input, 1.0)
+	assert_true(car.speed_kmh > 8.0, "speed %f" % car.speed_kmh)
+
+
 func test_touch_controls_can_be_mirrored() -> void:
 	var touch := TouchControls.new()
 	add_node(touch)

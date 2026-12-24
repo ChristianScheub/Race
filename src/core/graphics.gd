@@ -39,6 +39,9 @@ var _present_errors := PresentErrors.new()
 var _config := ConfigFile.new()
 var _frames: int = 0
 var _on_device: bool = false
+## Set only in the APK for the emulator test (export preset "Android Emulator"):
+## the software GPU needs the cheapest picture to get past a few frames a second.
+var _ci_low: bool = OS.has_feature("ci_lowgfx")
 
 
 func _ready() -> void:
@@ -48,6 +51,11 @@ func _ready() -> void:
 	renderer_choice = _config.get_value("graphics", "renderer", "auto")
 	motion_blur = _config.get_value("graphics", "motion_blur", quality >= Quality.HIGH)
 	particles = _config.get_value("graphics", "particles", true)
+	if _ci_low:
+		print("RACE_CI_LOWGFX")
+		quality = Quality.LOW
+		motion_blur = false
+		particles = false
 	apply_viewport(get_viewport())
 	if not _on_device:
 		set_process(false)
@@ -83,7 +91,7 @@ func _process(_delta: float) -> void:
 
 
 func set_quality(value: Quality) -> void:
-	quality = value
+	quality = Quality.LOW if _ci_low else value
 	motion_blur = quality >= Quality.HIGH
 	_save()
 	apply_viewport(get_viewport())
@@ -92,7 +100,7 @@ func set_quality(value: Quality) -> void:
 
 
 func set_motion_blur(value: bool) -> void:
-	motion_blur = value
+	motion_blur = value and not _ci_low
 	_save()
 	quality_changed.emit()
 
@@ -165,6 +173,8 @@ func apply_viewport(viewport: Viewport) -> void:
 	# Coarser distant meshes and smaller shadow maps on the low levels.
 	viewport.mesh_lod_threshold = [4.0, 2.0, 1.0, 0.5][quality]
 	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096, 4096][quality], true)
+	if _ci_low:
+		viewport.scaling_3d_scale = 0.3
 
 
 ## Whether a GPU is fast enough for Forward+ on a phone. Cautious on purpose.

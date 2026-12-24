@@ -42,6 +42,7 @@ var _canvas := Control.new()
 var _buttons: Dictionary = {}
 ## finger index -> button name
 var _fingers: Dictionary = {}
+var _reported: bool = false
 
 
 func _init() -> void:
@@ -59,11 +60,6 @@ func _ready() -> void:
 
 func is_down(button: String) -> bool:
 	return _fingers.values().has(button)
-
-
-## True while a finger is on any button.
-func is_any_down() -> bool:
-	return _fingers.values().any(func(button: String) -> bool: return button != "")
 
 
 ## Button under a point in viewport coordinates, or "".
@@ -114,6 +110,10 @@ func _move_finger(index: int, position: Vector2) -> void:
 	if _fingers.get(index, "") == button:
 		return
 	_fingers[index] = button
+	if button != "" and not _reported:
+		_reported = true
+		# Marker for the emulator smoke test (tools/ci/emulator_smoke.sh).
+		print("RACE_TOUCH_OK button=%s" % button)
 	_canvas.queue_redraw()
 
 
