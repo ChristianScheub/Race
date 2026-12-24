@@ -11,7 +11,7 @@ static func build(track: Dictionary, path: TrackPath) -> Node3D:
 		world.add_child(Models.load_scene(model).instantiate())
 		var environment: String = model.get_basename() + "_env.tscn"
 		if ResourceLoader.exists(environment):
-			world.add_child((load(environment) as PackedScene).instantiate())
+			world.add_child(Models.load_scene(environment).instantiate())
 		else:
 			_light(world, str(track["environment"]))
 		return world

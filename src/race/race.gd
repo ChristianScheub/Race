@@ -46,7 +46,7 @@ func _ready() -> void:
 	rules.lap_completed.connect(_on_lap)
 	var world: Node3D = TrackWorld.build(track, path)
 	add_child(world)
-	TrackWorld.set_quality(world, str(Profile.setting("quality")))
+	TrackWorld.set_quality(world, MenuGraphics.resolve(self, str(Profile.setting("quality"))))
 	_spawn_field()
 	_spawn_player_parts()
 	if config["mode"] == "drift":
@@ -62,6 +62,9 @@ func _ready() -> void:
 	hud.connect("restart_pressed", func() -> void: restart_requested.emit())
 	hud.connect("quit_pressed", func() -> void: quit_requested.emit())
 	MenuGraphics.apply(self, str(Profile.setting("quality")))
+	# Log markers: they tell a hanging load from a merely slow device.
+	print("RACE_LOADED track=%s quality=%s ms=%d" % [config["track_id"],
+			MenuGraphics.resolve(self, str(Profile.setting("quality"))), Time.get_ticks_msec()])
 
 
 func _spawn_field() -> void:
@@ -165,6 +168,7 @@ func _physics_process(delta: float) -> void:
 		if waiting and countdown <= 0.0:
 			for racer: Racer in rules.racers:
 				racer.vehicle.set("controls_enabled", true)
+			print("RACE_GO ms=%d" % Time.get_ticks_msec())
 		if countdown > 0.0:
 			return
 	var positions: Array[Vector3] = []
