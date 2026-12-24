@@ -5,7 +5,7 @@ Stand: 24.12.2026. Alle Entscheidungen trifft die koordinierende Session, der Au
 ## Rahmenbedingungen
 
 - Nichts, was Geld kostet: keine gekauften Assets, keine bezahlten Lizenzen oder Dienste.
-- Automodelle und Strecken entstehen selbst, mit Blender-Skripten.
+- Automodelle und Strecken werden mit Blender gebaut, auch auf Basis freier Modelle und Materialien (Quellen in `docs/ASSET_QUELLEN.md`).
 - Builds (APK und IPA) laufen automatisch über GitHub Actions.
 - Ein eigenes Spiel: eigener Name, erfundene Marken, eigene Strecken. Keine echten Marken, Logos oder nachgebauten Fahrzeuge.
 - Der Auftraggeber arbeitet selbst nicht mit.
@@ -21,20 +21,19 @@ Stand: 24.12.2026. Alle Entscheidungen trifft die koordinierende Session, der Au
 
 Godot gewinnt, weil alles ohne Konto, ohne Kosten und vollautomatisch geht. Der Preis dafür: die Grafikobergrenze liegt unter Unity und Unreal.
 
-- Renderer: `mobile` (Vulkan bzw. Metal)
+- Renderer: Forward+ auf starken Geräten, `mobile` als Rückfall (Vulkan bzw. Metal)
 - Sprache: GDScript mit statischen Typen
 - Physik: Jolt (in Godot enthalten)
-- Querformat, Ziel 60 fps auf Mittelklasse-Handys ab etwa 2022
+- Querformat; Bildraten siehe Grafikziel
 
-## Grafikziel: das Maximum
+## Grafikziel: maximaler Fotorealismus
 
-Messlatte sind Need for Speed und Real Racing 3. So nah heran, wie es mit selbst gebauten Modellen auf dem Handy geht:
+Kein stilisierter oder Low-Poly-Look. Ein Bildschirmfoto soll auf den ersten Blick wie ein Foto bzw. wie Need for Speed wirken.
 
-- detaillierte Autos mit sauberen Flächen, Innenraum-Andeutung, Leuchten und Felgen
-- PBR-Texturen (Farbe, Normalen, Rauheit) und in Blender vorberechnetes Licht bzw. Umgebungsverdeckung
-- Lack-Shader mit Klarlack und Metallic-Flocken, Reflexionen, nasse Straße
-- Glow, Farbkorrektur, Bewegungsunschärfe, Rauch, Funken, Reifenspuren, Gischt
-- Qualitätsstufen Niedrig bis Ultra mit automatischer Wahl; 60 fps haben Vorrang vor Effekten
+- hochwertige freie Modelle (CC0, CC-BY) als Basis, in Blender angepasst; Fotomaterialien und Foto-HDRIs
+- Klarlack-Lack mit Flocken, Reflexionen, gebackenes Licht, nasse Straße, Glow, Farbkorrektur, Bewegungsunschärfe, Partikel
+- Forward+ auf starken Geräten, `mobile`-Renderer als Rückfall (noch zu prüfen)
+- Grafik hat Vorrang: Mittelklasse mindestens 30 fps, Topgeräte 60 fps
 
 Jedes UI- und Blender-Asset braucht die Freigabe der UX-Session.
 
