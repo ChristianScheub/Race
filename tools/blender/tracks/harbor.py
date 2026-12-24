@@ -5,6 +5,7 @@ Usage: build.py <work dir with downloaded sources>
 import json
 import os
 
+import bmesh
 import bpy
 import numpy as np
 from PIL import Image
@@ -26,6 +27,8 @@ def edge(z):
 
 
 class Harbor:
+    wall = WALL
+
     def __init__(self, sources):
         reset()
         self.sources = sources
@@ -45,15 +48,15 @@ class Harbor:
     # ------------------------------------------------------------- helpers
     def at(self, s, lateral=0.0, y=0.0):
         t = self.track
-        f = (s % self.length) / t.step
-        i = int(f) % t.n
-        j, f = (i + 1) % t.n, f - int(f)
+        f = (s % self.length if t.closed else min(max(s, 0.0), self.length)) / t.step
+        i = t.index(int(f))
+        j, f = t.index(i + 1), f - int(f)
         p = t.p[i] * (1 - f) + t.p[j] * f
         r = t.right[i] * (1 - f) + t.right[j] * f
         return p + r / np.linalg.norm(r) * lateral + [0, y, 0]
 
     def frame(self, s):
-        p, fwd, right = self.track.at(s % self.length)
+        p, fwd, right = self.track.at(s % self.length if self.track.closed else s)
         return self.at(s), fwd, right, np.radians(yaw_deg(fwd))
 
     def mesh(self, name):
@@ -302,9 +305,9 @@ class Harbor:
             return p + right * x - fwd * z + [0, y, 0]
 
         grey = (0.55, 0.57, 0.6)
-        for x in (-WALL - 0.5, WALL + 0.5):
+        for x in (-self.wall - 0.5, self.wall + 0.5):
             self.lattice(m, q(x, 0), q(x, 7.0), 0.6, grey, seg=1.0, chord=0.1, brace=0.045)
-        self.lattice(m, q(-WALL - 0.8, 7.4), q(WALL + 0.8, 7.4), 0.8, grey, seg=1.0, chord=0.1, brace=0.045)
+        self.lattice(m, q(-self.wall - 0.8, 7.4), q(self.wall + 0.8, 7.4), 0.8, grey, seg=1.0, chord=0.1, brace=0.045)
         for z in (0.45, -0.45):
             a, b = (-5.0, 5.0) if z > 0 else (5.0, -5.0)
             self.board(m, sign_row, q(a, 5.7, z), q(b, 5.7, z), 1.25)
@@ -482,6 +485,11 @@ class Harbor:
             bpy.ops.object.join()
         ob = bpy.context.view_layer.objects.active
         bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        weld = bmesh.new()   # seams split by the importer would stop the reduction early
+        weld.from_mesh(ob.data)
+        bmesh.ops.remove_doubles(weld, verts=weld.verts, dist=0.001)
+        weld.to_mesh(ob.data)
+        weld.free()
         count = sum(len(p.vertices) - 2 for p in ob.data.polygons)
         if count > triangles:
             mod = ob.modifiers.new("decimate", "DECIMATE")

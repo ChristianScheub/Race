@@ -2,7 +2,7 @@ extends TestCase
 ## Loads each track the way the game does and checks it with real physics queries.
 ## The geometric checks on the .glb live in tools/blender/tracks/validate.py.
 
-const IDS: Array[String] = ["harbor_night"]
+const IDS: Array[String] = ["harbor_night", "alpine_pass", "desert_loop"]
 
 
 func _data(id: String) -> Dictionary:
