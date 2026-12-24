@@ -10,7 +10,10 @@ Diese Datei ist der Vertrag zwischen den parallelen Sessions. Wer eine Schnittst
 | `tools/blender/cars/`, `assets/cars/`, `data/cars/`, `docs/previews/cars/` | Autos |
 | `tools/blender/tracks/`, `assets/tracks/`, `data/tracks/`, `docs/previews/tracks/` | Strecken |
 | `src/vehicle/`, `src/input/`, `src/camera/`, `src/fx/`, `src/audio/`, `scenes/vehicle/` | Fahren |
-| `src/race/`, `src/ai/`, `src/ui/`, `src/career/`, `scenes/race/`, `scenes/ui/`, `data/events/` | Rennen und Menüs |
+| `src/race/`, `src/ai/`, `src/ui/`, `src/career/`, `scenes/race/`, `scenes/ui/`, `data/events/`, `docs/previews/ui/` | Rennen und Menüs |
+| `docs/ux/` | UX-Prüfung |
+
+Vorschaubilder zum Fahren (Effekte, Lack, Kamera) liegen unter `docs/previews/driving/` und gehören „Fahren“.
 
 Tests liegen unter `tests/<bereich>/test_*.gd` und gehören dem jeweiligen Bereich.
 
@@ -26,7 +29,7 @@ Tests liegen unter `tests/<bereich>/test_*.gd` und gehören dem jeweiligen Berei
 - Ursprung: Fahrzeugmitte auf Bodenhöhe (Unterkante der Räder bei y = 0).
 - Knoten: `Body`, `Wheel_FL`, `Wheel_FR`, `Wheel_RL`, `Wheel_RR`. Jedes Rad hat seinen Ursprung in der Nabe und dreht um die lokale X-Achse.
 - Materialnamen: `paint` (umfärbbar), `glass`, `trim`, `tire`, `rim`, `light_front`, `light_rear`
-- Budget: höchstens 60.000 Dreiecke je Auto und 5 MB je Datei. LODs erzeugt der Godot-Import.
+- Budget: höchstens 150.000 Dreiecke je Auto und 15 MB je Datei, Texturen bis 2048 px. LODs erzeugt der Godot-Import; im Rennen müssen 6 Autos mit 60 fps laufen.
 
 ## Auto-Daten: `data/cars/<id>.json`
 
@@ -47,7 +50,7 @@ Tests liegen unter `tests/<bereich>/test_*.gd` und gehören dem jeweiligen Berei
 
 - IDs: `harbor_night` (circuit), `alpine_pass` (sprint), `desert_loop` (circuit)
 - Godot-Importsuffixe: `Road-col`, `Ground-col`, `Barrier-colonly`; Kulisse ohne Suffix.
-- Budget: höchstens 400.000 Dreiecke und 25 MB je Strecke. Wiederholte Objekte als Instanzen.
+- Budget: höchstens 1.000.000 Dreiecke (sichtbar höchstens etwa 300.000) und 60 MB je Strecke, Texturen bis 2048 px. Wiederholte Objekte als Instanzen, Sichtweiten-Stufen für die Kulisse.
 
 ## Strecken-Daten: `data/tracks/<id>.json`
 

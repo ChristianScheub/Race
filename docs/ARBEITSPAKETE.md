@@ -1,6 +1,14 @@
 # Arbeitspakete
 
-Höchstens 5 Cloud-Sessions. Die koordinierende Session plant, prüft und führt zusammen; sie programmiert nicht.
+Höchstens 5 Cloud-Sessions, die UX-Session eingeschlossen. Die koordinierende Session plant, prüft und führt zusammen; sie programmiert nicht.
+
+| Session | Paket |
+|---|---|
+| 1 | Grundgerüst und Pipeline, danach „Fahren“ |
+| 2 | Autos |
+| 3 | Strecken |
+| 4 | UX-Prüfung |
+| 5 | Rennen und Menüs (startet, sobald das Grundgerüst auf `main` ist) |
 
 ## Welle 1 (parallel)
 
@@ -24,6 +32,12 @@ Höchstens 5 Cloud-Sessions. Die koordinierende Session plant, prüft und führt
 3 Strecken per Blender-Python mit Fahrbahn, Banden, Kulisse, `data/tracks/*.json` und Vorschaubildern.
 
 **Fertig, wenn:** alle 3 den Vertrag erfüllen (per Skript geprüft: Mittellinie auf der Fahrbahn, keine Überschneidungen, Startplätze frei).
+
+## UX-Prüfung (läuft durchgehend)
+
+Studiert die Grafik und Bedienung der Vorbildspiele, schreibt die Messlatte nach `docs/ux/MESSLATTE.md` und prüft jedes UI- und Blender-Asset. Urteil je Lieferung: `UX-Freigabe: JA` oder `UX-Freigabe: NEIN` mit konkreten, umsetzbaren Punkten. Screenshots fremder Spiele dienen nur zum Ansehen und kommen nie ins Repo.
+
+**Fertig, wenn:** alle Assets und Bildschirme freigegeben sind.
 
 ## Welle 2 (nach dem Zusammenführen des Grundgerüsts)
 
