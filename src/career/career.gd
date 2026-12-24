@@ -16,12 +16,12 @@ static func series() -> Array:
 	if not data is Dictionary:
 		push_error("Career: cannot read " + PATH)
 		return []
-	_fit_to_tracks(data["series"])
+	fit_to_tracks(data["series"])
 	return data["series"]
 
 
 ## Events on a track that is not delivered yet run on the first one that is.
-static func _fit_to_tracks(all: Array) -> void:
+static func fit_to_tracks(all: Array) -> void:
 	var types: Dictionary = {}
 	for track: Dictionary in Catalog.tracks():
 		types[track["id"]] = track["type"]

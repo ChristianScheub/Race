@@ -40,6 +40,8 @@ static func normalized(request: Dictionary, track: Dictionary) -> Dictionary:
 	var result: Dictionary = {
 		"track_id": "harbor_night", "car_id": "lumo", "color": "#c8102e", "mode": "circuit",
 		"laps": 3, "opponents": 5, "difficulty": "medium",
+		# Story races: named drivers, a driver's ghost, a duel.
+		"rivals": [], "ghost_driver": "", "duel": false, "story": false,
 	}
 	result.merge(request, true)
 	var modes: PackedStringArray = modes_for(str(track.get("type", "circuit")))

@@ -33,6 +33,14 @@ func _run() -> void:
 	await _screen("career", "career")
 	_press("sport")
 	await _shot("career_locked")
+	await _screen("campaign", "campaign")
+	if _wanted("dialog"):
+		_app.start_story("p_1", Catalog.car("lumo"))
+		await _shot("dialog")
+		profile.set_campaign({"done": {"p_1": 1, "k1_1": 2, "k1_2": 1}})
+		_app.start_story("k1_d", Catalog.car("lumo"))
+		await _shot("dialog_duel")
+	await _screen("campaign", "campaign_progress")
 	await _screen("garage", "garage")
 	_press("engine")
 	await _shot("garage_upgrade_preview")
@@ -53,9 +61,8 @@ func _run() -> void:
 		_app.race.hud.pause()
 		await _shot("race_pause")
 		_app.race.hud.resume()
-	await _race("race_drift", {"track_id": "desert_loop", "car_id": "axon", "mode": "drift", "laps": 1}, 8.0)
-	await _race("race_elimination", {"track_id": "desert_loop", "car_id": "lumo", "mode": "elimination", "opponents": 5}, 9.0)
-	await _race("race_sprint", {"track_id": "alpine_pass", "car_id": "lumo", "mode": "sprint", "opponents": 4}, 10.0)
+	await _race("race_drift", {"track_id": "harbor_night", "car_id": "axon", "mode": "drift", "laps": 1}, 8.0)
+	await _race("race_elimination", {"track_id": "harbor_night", "car_id": "lumo", "mode": "elimination", "opponents": 5}, 9.0)
 	if _wanted("results"):
 		var result: Dictionary = {"mode": "circuit", "track_id": "harbor_night", "car_id": "axon", "laps": 2,
 				"difficulty": "medium", "finished": true, "place": 2, "time": 131.42, "score": 0, "distance_m": 4700.0, "racers": []}
@@ -103,6 +110,12 @@ func _race(shot_name: String, config: Dictionary, seconds: float) -> void:
 	_app.start_race(config, "")
 	while _app.race == null:
 		await process_frame
+	# The touch buttons as a phone shows them (there is no touch screen here).
+	# Without a vehicle they do not interfere with the autopilot.
+	var touch: Node = Parts.player_input()
+	_app.race.add_child(touch)
+	if touch.get("_touch") != null:
+		(touch.get("_touch") as CanvasLayer).visible = true
 	# Skip ahead in simulated time; only the last frames need to be drawn.
 	root.disable_3d = true
 	RenderingServer.render_loop_enabled = false

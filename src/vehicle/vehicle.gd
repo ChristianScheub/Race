@@ -14,6 +14,9 @@ const MAX_STEER_RAD: float = 0.56
 const REVERSE_SPEED_MS: float = 9.0
 const NITRO_DURATION_S: float = 3.5
 const DRIFT_ANGLE_DEG: float = 12.0
+## A car lying this far over for this long is put back on its wheels.
+const TIPPED_UP_Y: float = 0.35
+const RIGHTING_DELAY_S: float = 1.0
 
 ## When false the car ignores input and holds its position (countdown, finish).
 var controls_enabled: bool = true
@@ -40,6 +43,7 @@ var _specs := DriveSpecs.new()
 var _visuals: VehicleVisuals
 var _last_velocity := Vector3.ZERO
 var _impact_cooldown: float = 0.0
+var _tipped_for: float = 0.0
 
 
 class Wheel:
@@ -174,7 +178,7 @@ func _build_wheels() -> void:
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	var delta: float = state.step
-	var basis_now: Basis = state.transform.basis
+	var basis_now: Basis = state.transform.basis.orthonormalized()
 	var up: Vector3 = basis_now.y
 	var forward: Vector3 = -basis_now.z
 	var velocity: Vector3 = state.linear_velocity
@@ -185,6 +189,8 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	var handbrake: bool = handbrake_input and controls_enabled
 
 	_report_impacts(state, delta)
+	if _right_if_tipped(state, up, delta):
+		return
 	_update_steering(along, delta)
 	var grounded_count: int = _update_suspension(state, up)
 	var grounded: float = grounded_count / 4.0
@@ -207,8 +213,30 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		var level: Vector3 = up.cross(Vector3.UP)
 		state.apply_torque((level * 6.0 - state.angular_velocity * Vector3(2.0, 0.6, 2.0)) * mass)
 
+	# Resist rolling over after collisions, on the ground too.
+	if up.y < 0.8:
+		var axis: Vector3 = up.cross(Vector3.UP)
+		axis = basis_now.z if axis.length_squared() < 0.001 else axis.normalized()
+		state.apply_torque((axis * 14.0 - state.angular_velocity * 2.0) * mass)
+
 	_update_telemetry(state.linear_velocity, forward, up, delta)
 	_last_velocity = state.linear_velocity
+
+
+## Arcade safety net: a car left on its side or roof stands up again.
+func _right_if_tipped(state: PhysicsDirectBodyState3D, up: Vector3, delta: float) -> bool:
+	_tipped_for = _tipped_for + delta if up.y < TIPPED_UP_Y else 0.0
+	if _tipped_for < RIGHTING_DELAY_S:
+		return false
+	_tipped_for = 0.0
+	var nose: Vector3 = (-state.transform.basis.z).slide(Vector3.UP)
+	if nose.length_squared() < 0.01:
+		nose = Vector3.FORWARD
+	state.transform = Transform3D(Basis.looking_at(nose.normalized()),
+			state.transform.origin + Vector3.UP * 0.6)
+	state.linear_velocity *= 0.3
+	state.angular_velocity = Vector3.ZERO
+	return true
 
 
 func _update_steering(along: float, delta: float) -> void:
@@ -300,7 +328,7 @@ func _apply_tyres(state: PhysicsDirectBodyState3D, ground_normal: Vector3, handb
 			continue
 		var side: Vector3 = right
 		if wheel.is_front:
-			side = right.rotated(state.transform.basis.y, -steer_angle)
+			side = right.rotated(state.transform.basis.y.normalized(), -steer_angle)
 		side = side.slide(ground_normal).normalized()
 		var offset: Vector3 = state.transform * wheel.local_position - state.transform.origin
 		var lateral: float = state.get_velocity_at_local_position(offset).dot(side)

@@ -5,6 +5,8 @@ const SCREENS: Dictionary = {
 	"main": preload("res://src/ui/screens/main_menu.gd"),
 	"quick_race": preload("res://src/ui/screens/quick_race.gd"),
 	"career": preload("res://src/ui/screens/career.gd"),
+	"campaign": preload("res://src/ui/screens/campaign.gd"),
+	"dialog": preload("res://src/ui/screens/dialog.gd"),
 	"garage": preload("res://src/ui/screens/garage.gd"),
 	"settings": preload("res://src/ui/screens/settings.gd"),
 	"credits": preload("res://src/ui/screens/credits.gd"),
@@ -23,6 +25,7 @@ var _shade := ColorRect.new()
 var _loading: Label
 var _race_config: Dictionary = {}
 var _event_id: String = ""
+var _story_id: String = ""
 
 
 func _ready() -> void:
@@ -60,7 +63,7 @@ func _open_showroom() -> void:
 
 ## Opens a screen and remembers the current one for "back".
 func go(name: String, params: Dictionary = {}) -> void:
-	if not screen_name.is_empty() and screen_name != "results":
+	if not screen_name.is_empty() and screen_name not in ["results", "dialog"]:
 		_history.append(screen_name)
 	_show(name, params)
 
@@ -68,6 +71,8 @@ func go(name: String, params: Dictionary = {}) -> void:
 func back() -> void:
 	if screen_name == "results":
 		leave_results()
+	elif screen_name == "dialog":
+		(screen.params["then"] as Callable).call_deferred()
 	elif not _history.is_empty():
 		_show(_history.pop_back(), {})
 	elif screen_name != "main":
@@ -90,8 +95,11 @@ func _show(name: String, params: Dictionary) -> void:
 		# Screens without the car get a dimmed studio behind their panels.
 		var dim: float = 0.0 if screen.car_framing < 1.0 else 0.82
 		_shade.color = Color(0.015, 0.02, 0.035, dim)
-		var car: Dictionary = Catalog.car(Profile.selected_car)
-		showroom.show_car(car, Profile.color_of(car))
+		# A dialogue shows the speaker's car, above its text panel.
+		showroom.lift = 0.14 if name == "dialog" else 0.0
+		if name != "dialog":
+			var car: Dictionary = Catalog.car(Profile.selected_car)
+			showroom.show_car(car, Profile.color_of(car))
 
 
 func _close_screen() -> void:
@@ -106,9 +114,27 @@ func apply_settings() -> void:
 	MenuGraphics.apply(self, str(Profile.setting("quality")))
 
 
-func start_race(config: Dictionary, event_id: String) -> void:
+## A race of the story: its dialogue cards first, then the race.
+func start_story(event_id: String, car: Dictionary) -> void:
+	var event: Dictionary = Campaign.find_event(event_id)
+	var config: Dictionary = Campaign.request(event, str(Profile.setting("difficulty")))
+	config["car_id"] = car["id"]
+	config["color"] = "#" + Profile.color_of(car).to_html(false)
+	var begin := func() -> void: start_race(config, "", event_id)
+	_tell(event.get("intro", []), car["id"], begin)
+
+
+func _tell(cards: Array, car_id: String, then: Callable) -> void:
+	if cards.is_empty():
+		then.call()
+		return
+	_show("dialog", {"cards": cards, "car_id": car_id, "then": then})
+
+
+func start_race(config: Dictionary, event_id: String, story_id: String = "") -> void:
 	if race != null:
 		return
+	_story_id = story_id
 	_race_config = config.duplicate()
 	_event_id = event_id
 	_close_screen()
@@ -144,26 +170,53 @@ func _close_race() -> void:
 
 func restart_race() -> void:
 	_close_race()
-	start_race(_race_config, _event_id)
+	start_race(_race_config, _event_id, _story_id)
 
 
 func _on_race_finished(result: Dictionary) -> void:
-	var event: Dictionary = Career.find_event(_event_id) if not _event_id.is_empty() else {}
-	var reward: Dictionary = Career.settle(Profile, result, _event_id)
+	var event: Dictionary = {}
+	var reward: Dictionary
+	var story: Dictionary = {}
+	if not _story_id.is_empty():
+		event = Campaign.find_event(_story_id)
+		story = Campaign.settle(Profile, _story_id, result)
+		var medal: int = Career.medal_for(event, result)
+		reward = {"medal": maxi(medal, 1) if story["passed"] else 0, "money": story["money"], "record": false}
+	else:
+		event = Career.find_event(_event_id) if not _event_id.is_empty() else {}
+		reward = Career.settle(Profile, result, _event_id)
 	_close_race()
 	_open_showroom()
-	_show("results", {"result": result, "reward": reward, "event_targets": event.get("targets", [])})
+	_show("results", {"result": result, "reward": reward, "story": story,
+			"event_targets": event.get("targets", [])})
 
 
 func _on_race_quit() -> void:
 	_close_race()
 	_open_showroom()
-	_show("career" if not _event_id.is_empty() else "quick_race", {})
+	_show(_race_menu(), {})
+
+
+func _race_menu() -> String:
+	if not _story_id.is_empty():
+		return "campaign"
+	return "career" if not _event_id.is_empty() else "quick_race"
 
 
 func leave_results() -> void:
-	_show("career" if not _event_id.is_empty() else "main", {})
-	_history.assign(["main"] if screen_name != "main" else [])
+	var target: String = _race_menu()
+	if target == "quick_race":
+		target = "main"
+	var back_to_menu := func() -> void:
+		_show(target, {})
+		_history.assign(["main"] if target != "main" else [])
+	# The story goes on with its cards after a passed race.
+	var passed: bool = screen.params.get("story", {}).get("passed", false)
+	if passed:
+		var event: Dictionary = Campaign.find_event(_story_id)
+		_tell(event.get("outro", []), str(_race_config["car_id"]), back_to_menu)
+	else:
+		back_to_menu.call()
 
 
 func _unhandled_input(event: InputEvent) -> void:
