@@ -154,8 +154,10 @@ class View extends Control:
 		_draw_nitro(player, mid)
 		_draw_extras(rules, player, mid)
 		_draw_minimap(rules, player)
-		_draw_tags(rules, player)
 		var countdown: float = race.get("countdown")
+		# During the countdown the number has the middle of the screen to itself.
+		if countdown <= 0.0:
+			_draw_tags(rules, player)
 		if countdown > -0.8:
 			var text: String = str(int(ceilf(countdown))) if countdown > 0.0 else "LOS!"
 			_text(Vector2(mid - 300.0, size.y * 0.42), text, 176, UiTheme.INK if countdown > 0.0 else UiTheme.ACCENT,
@@ -286,7 +288,13 @@ class View extends Control:
 		if camera == null or rules.racers.size() < 2:
 			return
 		var order: Array[Racer] = rules.standings()
-		for racer: Racer in rules.racers:
+		# Nearest first; a sign that would cover another one is left out.
+		var near: Array[Racer] = rules.racers.duplicate()
+		near.sort_custom(func(a: Racer, b: Racer) -> bool:
+			return camera.global_position.distance_squared_to(a.vehicle.global_position) \
+					< camera.global_position.distance_squared_to(b.vehicle.global_position))
+		var taken: Array[Rect2] = []
+		for racer: Racer in near:
 			if racer == player or racer.eliminated > 0:
 				continue
 			var at: Vector3 = racer.vehicle.global_position + Vector3.UP * 1.9
@@ -298,6 +306,10 @@ class View extends Control:
 				continue
 			var text: String = "%d  %s" % [order.find(racer) + 1, racer.name]
 			var width: float = UiTheme.FONT_HEAD.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 24.0
-			_plate(Rect2(screen.x - width * 0.5, screen.y - 34.0, width, 34.0))
+			var sign_rect := Rect2(screen.x - width * 0.5, screen.y - 34.0, width, 34.0)
+			if taken.any(func(other: Rect2) -> bool: return other.intersects(sign_rect.grow(14.0))):
+				continue
+			taken.append(sign_rect)
+			_plate(sign_rect)
 			_text(Vector2(screen.x - width * 0.5, screen.y - 9.0), text, 24, UiTheme.INK,
 					HORIZONTAL_ALIGNMENT_CENTER, width, UiTheme.FONT_HEAD)

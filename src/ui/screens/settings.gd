@@ -32,7 +32,8 @@ func _build() -> void:
 		_choice("controls_mirrored", "Seiten", [false, true], ["Normal", "Gespiegelt"])
 	_heading("GRAFIK")
 	_choice("quality", "Qualität", Array(MenuGraphics.LEVELS),
-			Array(MenuGraphics.LEVELS).map(func(level: String) -> String: return MenuGraphics.NAMES[level]))
+			Array(MenuGraphics.LEVELS).map(func(level: String) -> String: return MenuGraphics.NAMES[level]),
+			MenuGraphics.resolve(self, str(Profile.setting("quality"))))
 	_choice("camera_shake", "Kamerawackeln", [true, false], ["An", "Aus"])
 	_choice("motion_blur", "Bewegungsunschärfe", [true, false], ["An", "Aus"])
 	_heading("TON")
@@ -56,8 +57,8 @@ func _row(caption: String) -> HBoxContainer:
 	return row
 
 
-func _choice(key: String, caption: String, values: Array, names: Array) -> void:
-	var chips: HBoxContainer = Ui.chips(values, names, Profile.setting(key), func(value: Variant) -> void:
+func _choice(key: String, caption: String, values: Array, names: Array, shown: Variant = null) -> void:
+	var chips: HBoxContainer = Ui.chips(values, names, Profile.setting(key) if shown == null else shown, func(value: Variant) -> void:
 		Profile.set_setting(key, value)
 		app.call("apply_settings"), 176.0)
 	chips.name = key

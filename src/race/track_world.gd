@@ -8,14 +8,22 @@ static func build(track: Dictionary, path: TrackPath) -> Node3D:
 	var model: String = str(track["model"])
 	if ResourceLoader.exists(model):
 		var world := Node3D.new()
-		world.add_child((load(model) as PackedScene).instantiate())
+		world.add_child(Models.load_scene(model).instantiate())
 		var environment: String = model.get_basename() + "_env.tscn"
 		if ResourceLoader.exists(environment):
-			world.add_child((load(environment) as PackedScene).instantiate())
+			world.add_child(Models.load_scene(environment).instantiate())
 		else:
 			_light(world, str(track["environment"]))
 		return world
 	return _built(track, path)
+
+
+## Passes the graphics setting on to the lighting of a delivered track.
+static func set_quality(world: Node, level: String) -> void:
+	var wanted: String = "high" if level == "ultra" else level
+	for node: Node in world.find_children("*", "Node3D", true, false):
+		if node.has_method("_apply") and "quality" in node:
+			node.set("quality", wanted)
 
 
 static func _light(world: Node3D, mood: String) -> void:

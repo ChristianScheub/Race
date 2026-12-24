@@ -34,6 +34,7 @@ var _result_sent: bool = false
 var _wrong_s: float = 0.0
 var _lost_s: float = 0.0
 var _last_progress: float = 0.0
+var _tick_ms: int = 0
 
 
 func _ready() -> void:
@@ -44,7 +45,9 @@ func _ready() -> void:
 	rules.racer_finished.connect(_on_finished)
 	rules.racer_eliminated.connect(_on_eliminated)
 	rules.lap_completed.connect(_on_lap)
-	add_child(TrackWorld.build(track, path))
+	var world: Node3D = TrackWorld.build(track, path)
+	add_child(world)
+	TrackWorld.set_quality(world, MenuGraphics.resolve(self, str(Profile.setting("quality"))))
 	_spawn_field()
 	_spawn_player_parts()
 	if config["mode"] == "drift":
@@ -60,6 +63,9 @@ func _ready() -> void:
 	hud.connect("restart_pressed", func() -> void: restart_requested.emit())
 	hud.connect("quit_pressed", func() -> void: quit_requested.emit())
 	MenuGraphics.apply(self, str(Profile.setting("quality")))
+	# Log markers: they tell a hanging load from a merely slow device.
+	print("RACE_LOADED track=%s quality=%s ms=%d" % [config["track_id"],
+			MenuGraphics.resolve(self, str(Profile.setting("quality"))), Time.get_ticks_msec()])
 
 
 func _spawn_field() -> void:
@@ -156,12 +162,20 @@ func _setup_time_trial() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if countdown > 0.0:
-		countdown -= delta
-		if countdown <= 0.0:
+	# Runs on below zero for a moment, that is how long "LOS!" stays.
+	if countdown > -1.0:
+		var waiting: bool = countdown > 0.0
+		# By the clock: a slow device must not stretch three seconds into minutes.
+		var now: int = Time.get_ticks_msec()
+		var passed: float = (now - _tick_ms) / 1000.0 if _tick_ms > 0 else delta
+		_tick_ms = now
+		countdown -= clampf(passed, delta, 0.5)
+		if waiting and countdown <= 0.0:
 			for racer: Racer in rules.racers:
 				racer.vehicle.set("controls_enabled", true)
-		return
+			print("RACE_GO ms=%d" % Time.get_ticks_msec())
+		if countdown > 0.0:
+			return
 	var positions: Array[Vector3] = []
 	for racer: Racer in rules.racers:
 		positions.append(racer.vehicle.global_position)
