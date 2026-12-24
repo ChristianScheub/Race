@@ -41,7 +41,9 @@ Mit kostenloser Apple-ID läuft die App 7 Tage, dann neu signieren. Mit dem Appl
 | Lenken | Pfeile links unten (oder Neigen) | Pfeile / A, D | linker Stick |
 | Gas, Bremse/Rückwärts | rechts unten | ↑, ↓ / W, S | Trigger |
 | Nitro | Blitz | Umschalt | X |
-| Driften (Handbremse) | Reifenspuren | Leertaste | A |
+| Driften (Handbremse) | (P) | Leertaste | A |
+
+Kurz antippen korrigiert nur leicht, Halten lenkt weiter ein; beim Rutschen hilft die Gegenlenkhilfe.
 
 ## Entwickeln
 
