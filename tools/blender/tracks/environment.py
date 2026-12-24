@@ -39,7 +39,7 @@ DAY = {"energy_multiplier = 0.17": "energy_multiplier = 0.9",
        "ambient_light_source = 2": "ambient_light_source = 3", "ambient_light_energy = 0.9": "ambient_light_energy = 0.62",
        "tonemap_exposure = 1.35": "tonemap_exposure = 0.82", "glow_intensity = 0.6": "glow_intensity = 0.25",
        "fog_light_color = Color(0.07, 0.09, 0.14, 1)": "fog_light_color = Color(0.62, 0.72, 0.85, 1)",
-       "fog_density = 0.0018": "fog_density = 0.00008", "adjustment_saturation = 1.22": "adjustment_saturation = 1.08",
+       "fog_density = 0.0018": "fog_density = 0.00008", "adjustment_saturation = 1.22": "adjustment_saturation = 0.96",
        "Color(0.6, 0.72, 1, 1)": "Color(1, 0.94, 0.84, 1)", "light_energy = 0.45": "light_energy = 1.7",
        "directional_shadow_max_distance = 80.0": "directional_shadow_max_distance = 110.0",
        # where the sun stands in the sky picture
