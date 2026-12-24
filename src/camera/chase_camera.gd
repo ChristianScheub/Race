@@ -1,0 +1,123 @@
+class_name ChaseCamera
+extends Camera3D
+## Low follow camera. The car stays at roughly a third of the screen width; the
+## view widens with speed and nitro (UX bar T2, T10).
+
+const BASE_FOV: float = 65.0
+const MAX_FOV: float = 80.0
+const BASE_DISTANCE: float = 7.4
+const HEIGHT: float = 2.15
+const LOOK_AHEAD: float = 6.0
+
+## The node to follow, normally a Vehicle.
+var target: Node3D:
+	set(value):
+		target = value
+		_snap = true
+
+## Camera shake; the settings menu may switch it off.
+var shake_enabled: bool = true
+## Edge blur at speed; also off when Graphics.motion_blur is off.
+var motion_blur_enabled: bool = true
+## Read only, 0..1: how fast it feels, for the screen effects.
+var speed_factor: float = 0.0
+
+var _heading := Vector3.FORWARD
+var _snap: bool = true
+var _impact: float = 0.0
+var _blur: SpeedBlur
+var _time: float = 0.0
+var _probe: ReflectionProbe
+
+
+func _ready() -> void:
+	# The fov is horizontal, so the car has the same width on every screen shape.
+	keep_aspect = Camera3D.KEEP_WIDTH
+	fov = BASE_FOV
+	far = 2500.0
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_blur = SpeedBlur.new()
+	add_child(_blur)
+	Graphics.quality_changed.connect(_update_probe)
+	_update_probe()
+
+
+## Surroundings in the paint of the followed car (high quality only). The probe
+## is re-rendered over a few frames each time it is moved.
+func _update_probe() -> void:
+	if Graphics.quality >= Graphics.Quality.HIGH and _probe == null:
+		_probe = ReflectionProbe.new()
+		_probe.top_level = true
+		_probe.size = Vector3(60.0, 24.0, 60.0)
+		_probe.origin_offset = Vector3(0.0, -0.4, 0.0)
+		_probe.max_distance = 160.0
+		_probe.update_mode = ReflectionProbe.UPDATE_ONCE
+		_probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
+		_probe.cull_mask = 0xFFFFF & ~VehicleVisuals.CAR_LAYER
+		_probe.enable_shadows = false
+		_probe.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(_probe)
+	elif Graphics.quality < Graphics.Quality.HIGH and _probe != null:
+		_probe.queue_free()
+		_probe = null
+
+
+func _process(delta: float) -> void:
+	if target == null or not is_instance_valid(target):
+		return
+	var vehicle := target as Vehicle
+	var car: Transform3D = target.get_global_transform_interpolated()
+	var speed: float = 0.0
+	var nitro: bool = false
+	var heading: Vector3 = -car.basis.z
+	if vehicle != null:
+		if _snap and not vehicle.collided.is_connected(_on_collided):
+			vehicle.collided.connect(_on_collided)
+		speed = vehicle.speed_kmh
+		nitro = vehicle.nitro_active
+		# Lean towards the direction of travel so drifts stay readable.
+		if speed > 25.0 and vehicle.forward_speed() > 0.0:
+			heading = heading.slerp(vehicle.linear_velocity.normalized(), 0.45)
+	heading.y = 0.0
+	heading = heading.normalized()
+	if _snap or _heading.dot(heading) < -0.999:
+		_heading = heading
+		speed_factor = 0.0
+	else:
+		_heading = _heading.slerp(heading, 1.0 - exp(-7.0 * delta)).normalized()
+
+	var wanted: float = clampf((speed - 60.0) / 240.0, 0.0, 1.0)
+	if nitro:
+		wanted = minf(wanted + 0.35, 1.0)
+	speed_factor = wanted if _snap else lerpf(speed_factor, wanted, 1.0 - exp(-4.0 * delta))
+	fov = lerpf(BASE_FOV, MAX_FOV, speed_factor)
+	# Move in while the view widens, so the car does not shrink away.
+	var zoom: float = tan(deg_to_rad(BASE_FOV * 0.5)) / tan(deg_to_rad(fov * 0.5))
+	var distance: float = BASE_DISTANCE * lerpf(1.0, zoom, 0.75)
+
+	var at: Vector3 = car.origin - _heading * distance + Vector3.UP * HEIGHT
+	var look: Vector3 = car.origin + _heading * LOOK_AHEAD + Vector3.UP * 0.75
+	if is_inside_tree():
+		var query := PhysicsRayQueryParameters3D.create(car.origin + Vector3.UP * 1.2, at)
+		if target is CollisionObject3D:
+			query.exclude = [(target as CollisionObject3D).get_rid()]
+		var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+		if not hit.is_empty():
+			at = (hit["position"] as Vector3).lerp(car.origin + Vector3.UP * 1.2, 0.08)
+
+	_time += delta
+	if shake_enabled:
+		var shake: float = speed_factor * speed_factor * 0.012 + _impact * 0.12
+		at += Vector3(sin(_time * 47.0), sin(_time * 61.0 + 1.7), 0.0) * shake
+	if _probe != null:
+		var spot: Vector3 = car.origin + Vector3.UP * 1.4
+		if _snap or _probe.global_position.distance_to(spot) > 5.0:
+			_probe.global_position = spot
+	_impact = move_toward(_impact, 0.0, delta * 2.5)
+	look_at_from_position(at, look, Vector3.UP)
+	_blur.amount = speed_factor if motion_blur_enabled else 0.0
+	_snap = false
+
+
+func _on_collided(impact: float) -> void:
+	_impact = clampf(impact / 12.0, 0.0, 1.0)

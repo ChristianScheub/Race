@@ -5,6 +5,7 @@ Eigenes 3D-Rennspiel für Android und iOS, gebaut mit Godot 4.7. Im Aufbau.
 - [Konzept](docs/KONZEPT.md)
 - [Architektur und Schnittstellen](docs/ARCHITEKTUR.md)
 - [Arbeitspakete](docs/ARBEITSPAKETE.md)
+- [Messlatte Grafik und Bedienung](docs/ux/MESSLATTE.md)
 
 ## App herunterladen
 
@@ -33,6 +34,15 @@ Die IPA ist **unsigniert** und lässt sich so nicht installieren. Kostenlos geht
 
 Mit kostenloser Apple-ID läuft die App 7 Tage, dann neu signieren. Mit dem Apple Developer Program (99 $/Jahr) ein Jahr.
 
+## Steuerung
+
+| | Touch | Tastatur | Gamepad |
+|---|---|---|---|
+| Lenken | Pfeile links unten (oder Neigen) | Pfeile / A, D | linker Stick |
+| Gas, Bremse/Rückwärts | rechts unten | ↑, ↓ / W, S | Trigger |
+| Nitro | Blitz | Umschalt | X |
+| Driften (Handbremse) | Reifenspuren | Leertaste | A |
+
 ## Entwickeln
 
 Godot 4.7.2, keine Add-ons.
@@ -40,7 +50,7 @@ Godot 4.7.2, keine Add-ons.
 ```bash
 godot --headless --path . --import                          # einmal nach dem Klonen und bei neuen Dateien
 godot --headless --path . --script res://tests/run_tests.gd  # Tests (-- <Filter> für einzelne Dateien)
-tools/ci/screenshot.sh res://src/core/boot.tscn build/shot.png 45
+tools/ci/screenshot.sh res://scenes/ui/main.tscn build/shot.png 45
 ```
 
 **Tests:** Datei `tests/<bereich>/test_*.gd`, `extends TestCase`, Methoden `test_*`. Ein Test schlägt auch fehl, wenn er nichts prüft oder wenn ein Skript- oder Engine-Fehler auftritt, den er nicht mit `expect_errors(n)` angekündigt hat.
@@ -49,4 +59,4 @@ tools/ci/screenshot.sh res://src/core/boot.tscn build/shot.png 45
 
 ## Pipeline
 
-`.github/workflows/build.yml` läuft bei Pull Requests, Pushes auf `main` und von Hand: Tests und Bildschirmfoto, APK, Start-Test im Android-Emulator (dort mit OpenGL, weil der Emulator kein Vulkan-Bild ausgeben kann), unsignierte IPA auf einem macOS-Runner; auf `main` zusätzlich das Vorab-Release `latest`. Es braucht keine Konten, Secrets oder bezahlten Dienste.
+`.github/workflows/build.yml` läuft bei Pull Requests, Pushes auf `main` und von Hand: Tests und Bildschirmfoto, APK, Start-Test im Android-Emulator, unsignierte IPA auf einem macOS-Runner; auf `main` zusätzlich das Vorab-Release `latest`. Es braucht keine Konten, Secrets oder bezahlten Dienste.

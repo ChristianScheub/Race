@@ -1,0 +1,254 @@
+class_name CarEffects
+extends Node3D
+## Tyre smoke, skid marks, sparks on impact and nitro flames.
+
+const MARK_SEGMENTS: int = 400
+const MARK_WIDTH: float = 0.26
+
+var _vehicle: Vehicle
+var _smoke: Array[GPUParticles3D] = []
+var _flames: Array[GPUParticles3D] = []
+var _flame_light := OmniLight3D.new()
+var _sparks: GPUParticles3D
+var _marks := ImmediateMesh.new()
+var _mark_instance := MeshInstance3D.new()
+## Ring buffer of quads: four corners each.
+var _quads: Array[PackedVector3Array] = []
+var _quad_next: int = 0
+var _last_edge: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array()]
+var _marks_dirty: bool = false
+
+static var _puff: Texture2D
+
+
+func build(vehicle: Vehicle, visuals: VehicleVisuals) -> void:
+	_vehicle = vehicle
+	name = "Effects"
+	if _puff == null:
+		_puff = _soft_noise_texture()
+	var specs: DriveSpecs = vehicle.get_specs()
+	var rear: float = specs.wheelbase * 0.5
+	for x: float in [-1.0, 1.0]:
+		var smoke := _smoke_emitter()
+		smoke.position = Vector3(x * specs.track_width * 0.5, 0.15, rear + 0.15)
+		add_child(smoke)
+		_smoke.append(smoke)
+		var flame := _flame_emitter()
+		flame.position = Vector3(x * 0.45, 0.42, visuals.rear_z + 0.05)
+		add_child(flame)
+		_flames.append(flame)
+	_flame_light.position = Vector3(0.0, 0.5, visuals.rear_z + 0.5)
+	_flame_light.light_color = Color("#3aa8ff")
+	_flame_light.light_energy = 1.2
+	_flame_light.omni_range = 5.0
+	_flame_light.visible = false
+	add_child(_flame_light)
+	_sparks = _spark_emitter()
+	add_child(_sparks)
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_color = Color(0.005, 0.005, 0.006, 0.55)
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.render_priority = -2
+	_mark_instance.mesh = _marks
+	_mark_instance.material_override = material
+	_mark_instance.top_level = true
+	_mark_instance.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_mark_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_mark_instance)
+	_mark_instance.global_transform = Transform3D.IDENTITY
+	vehicle.collided.connect(_on_collided)
+
+
+## Forgets all skid marks (e.g. when a race restarts).
+func clear_marks() -> void:
+	_quads.clear()
+	_quad_next = 0
+	_marks.clear_surfaces()
+	_last_edge = [PackedVector3Array(), PackedVector3Array()]
+
+
+func _physics_process(_delta: float) -> void:
+	if _vehicle == null:
+		return
+	var index: int = 0
+	for wheel: Vehicle.Wheel in _vehicle.wheels:
+		if wheel.is_front:
+			continue
+		var skidding: bool = wheel.grounded and wheel.skidding and _vehicle.speed_kmh > 25.0
+		_smoke[index].emitting = skidding and Graphics.particles
+		_extend_mark(index, wheel, skidding)
+		index += 1
+	for flame: GPUParticles3D in _flames:
+		flame.emitting = _vehicle.nitro_active
+	_flame_light.visible = _vehicle.nitro_active
+	if _marks_dirty:
+		_marks_dirty = false
+		_rebuild_marks()
+
+
+func _extend_mark(index: int, wheel: Vehicle.Wheel, skidding: bool) -> void:
+	if not skidding:
+		_last_edge[index] = PackedVector3Array()
+		return
+	var direction: Vector3 = _vehicle.linear_velocity.normalized()
+	var side: Vector3 = direction.cross(wheel.contact_normal).normalized() * MARK_WIDTH * 0.5
+	var at: Vector3 = wheel.contact_point + wheel.contact_normal * 0.015
+	var edge := PackedVector3Array([at - side, at + side])
+	var last: PackedVector3Array = _last_edge[index]
+	if last.is_empty():
+		_last_edge[index] = edge
+		return
+	if last[0].distance_to(edge[0]) < 0.35:
+		return
+	var quad := PackedVector3Array([last[0], last[1], edge[1], edge[0]])
+	if _quads.size() < MARK_SEGMENTS:
+		_quads.append(quad)
+	else:
+		_quads[_quad_next] = quad
+		_quad_next = (_quad_next + 1) % MARK_SEGMENTS
+	_last_edge[index] = edge
+	_marks_dirty = true
+
+
+func _rebuild_marks() -> void:
+	_marks.clear_surfaces()
+	if _quads.is_empty():
+		return
+	_marks.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for quad: PackedVector3Array in _quads:
+		for corner: int in [0, 1, 2, 0, 2, 3]:
+			_marks.surface_add_vertex(quad[corner])
+	_marks.surface_end()
+
+
+func _on_collided(impact: float) -> void:
+	if impact < 2.0 or not Graphics.particles:
+		return
+	# Sparks on the side the car was moving towards.
+	var local: Vector3 = _vehicle.global_basis.inverse() * _vehicle.linear_velocity
+	var side: float = -signf(local.x) if absf(local.x) > 0.5 else 1.0
+	_sparks.position = Vector3(side * (_vehicle.get_specs().track_width * 0.5 + 0.2), 0.5, -0.5)
+	_sparks.restart()
+	_sparks.emitting = true
+
+
+func _particle_quad(size: float, additive: bool, texture: Texture2D) -> QuadMesh:
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	material.particles_anim_h_frames = 1
+	material.particles_anim_v_frames = 1
+	material.vertex_color_use_as_albedo = true
+	material.albedo_texture = texture
+	material.disable_receive_shadows = true
+	if additive:
+		material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2(size, size)
+	mesh.material = material
+	return mesh
+
+
+func _ramp(colors: PackedColorArray, offsets: PackedFloat32Array) -> GradientTexture1D:
+	var gradient := Gradient.new()
+	gradient.offsets = offsets
+	gradient.colors = colors
+	var texture := GradientTexture1D.new()
+	texture.gradient = gradient
+	return texture
+
+
+func _growth(from: float, to: float) -> CurveTexture:
+	var curve := Curve.new()
+	curve.max_value = maxf(from, to)
+	curve.add_point(Vector2(0.0, from))
+	curve.add_point(Vector2(1.0, to))
+	var texture := CurveTexture.new()
+	texture.curve = curve
+	return texture
+
+
+func _emitter(amount: int, lifetime: float, mesh: Mesh, process: ParticleProcessMaterial,
+		local: bool) -> GPUParticles3D:
+	var particles := GPUParticles3D.new()
+	particles.amount = amount
+	particles.lifetime = lifetime
+	particles.draw_pass_1 = mesh
+	particles.process_material = process
+	particles.local_coords = local
+	particles.emitting = false
+	particles.visibility_aabb = AABB(Vector3(-12, -4, -12), Vector3(24, 10, 24))
+	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return particles
+
+
+func _smoke_emitter() -> GPUParticles3D:
+	var process := ParticleProcessMaterial.new()
+	process.direction = Vector3(0, 1, 0.4)
+	process.spread = 40.0
+	process.initial_velocity_min = 0.6
+	process.initial_velocity_max = 1.8
+	process.gravity = Vector3(0, 0.5, 0)
+	process.angle_min = -180.0
+	process.angle_max = 180.0
+	process.damping_min = 0.5
+	process.damping_max = 1.0
+	process.scale_min = 0.8
+	process.scale_max = 1.3
+	process.scale_curve = _growth(0.35, 2.2)
+	# Thin enough that the next corner stays visible (UX bar T9).
+	process.color_ramp = _ramp(PackedColorArray([Color(0.75, 0.75, 0.78, 0.0),
+			Color(0.72, 0.72, 0.75, 0.22), Color(0.7, 0.7, 0.72, 0.0)]), PackedFloat32Array([0.0, 0.15, 1.0]))
+	var particles := _emitter(36, 1.3, _particle_quad(1.0, false, _puff), process, false)
+	return particles
+
+
+func _flame_emitter() -> GPUParticles3D:
+	var process := ParticleProcessMaterial.new()
+	process.direction = Vector3(0, 0, 1)
+	process.spread = 4.0
+	process.gravity = Vector3.ZERO
+	process.initial_velocity_min = 5.0
+	process.initial_velocity_max = 8.0
+	process.scale_min = 0.7
+	process.scale_max = 1.2
+	process.scale_curve = _growth(1.0, 0.25)
+	process.color_ramp = _ramp(PackedColorArray([Color(1.6, 2.0, 2.8, 0.9),
+			Color(0.25, 0.6, 2.0, 0.6), Color(0.1, 0.1, 0.8, 0.0)]), PackedFloat32Array([0.0, 0.35, 1.0]))
+	return _emitter(40, 0.1, _particle_quad(0.18, true, _puff), process, true)
+
+
+func _spark_emitter() -> GPUParticles3D:
+	var process := ParticleProcessMaterial.new()
+	process.direction = Vector3(0, 0.6, 1)
+	process.spread = 45.0
+	process.initial_velocity_min = 4.0
+	process.initial_velocity_max = 11.0
+	process.gravity = Vector3(0, -9.8, 0)
+	process.color_ramp = _ramp(PackedColorArray([Color(4.0, 3.0, 1.5, 1.0),
+			Color(3.0, 1.0, 0.2, 1.0), Color(1.0, 0.2, 0.0, 0.0)]), PackedFloat32Array([0.0, 0.5, 1.0]))
+	var particles := _emitter(48, 0.45, _particle_quad(0.05, true, _puff), process, false)
+	particles.one_shot = true
+	particles.explosiveness = 0.9
+	return particles
+
+
+## A round, ragged puff: radial falloff broken up by noise.
+static func _soft_noise_texture() -> ImageTexture:
+	var size: int = 128
+	var noise := FastNoiseLite.new()
+	noise.seed = 5
+	noise.frequency = 0.035
+	noise.fractal_octaves = 4
+	var image := Image.create_empty(size, size, false, Image.FORMAT_RGBA8)
+	for y in size:
+		for x in size:
+			var d: float = Vector2(x + 0.5 - size * 0.5, y + 0.5 - size * 0.5).length() / (size * 0.5)
+			var falloff: float = clampf(1.0 - d, 0.0, 1.0)
+			var alpha: float = clampf(falloff * 1.6 * (0.65 + 0.7 * noise.get_noise_2d(x, y)), 0.0, 1.0)
+			image.set_pixel(x, y, Color(1, 1, 1, alpha))
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)

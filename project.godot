@@ -15,9 +15,11 @@ config/version="0.1.0"
 run/main_scene="res://scenes/ui/main.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://src/core/icon.svg"
+config/project_settings_override="user://override.cfg"
 
 [autoload]
 
+Graphics="*res://src/core/graphics.gd"
 GameData="*res://src/core/game_data.gd"
 Profile="*res://src/career/profile.gd"
 
@@ -32,6 +34,7 @@ window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=4
+window/frame_pacing/android/enable_frame_pacing=false
 
 [filesystem]
 
@@ -95,10 +98,10 @@ sensors/enable_gyroscope=true
 [physics]
 
 3d/physics_engine="Jolt Physics"
+common/physics_interpolation=true
 
 [rendering]
 
 renderer/rendering_method="mobile"
-renderer/rendering_method.emulator="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
 anti_aliasing/quality/msaa_3d=1
