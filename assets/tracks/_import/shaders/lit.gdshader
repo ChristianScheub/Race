@@ -37,6 +37,7 @@ void fragment() {
 	NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, foliage));
 	ROUGHNESS = roughness;
 	METALLIC = metallic;
+	SPECULAR = 0.5 * (1.0 - foliage);  // flat leaf cards would glare pale
 	NORMAL_MAP = texture(normal_map, UV * uv_scale).rgb;
 	vec3 stored = texture(lightmap, (lookup - map_origin) / map_size).rgb;
 	float falloff = exp(-max(world.y - 4.0, 0.0) / 7.0);

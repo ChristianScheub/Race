@@ -5,7 +5,7 @@
 
 [sub_resource type="PanoramaSkyMaterial" id="sky_material"]
 panorama = ExtResource("2")
-energy_multiplier = 0.36
+energy_multiplier = 0.4
 
 [sub_resource type="Sky" id="sky"]
 sky_material = SubResource("sky_material")
@@ -13,23 +13,24 @@ radiance_size = 2
 
 [sub_resource type="Environment" id="environment"]
 background_mode = 2
+sky_rotation = Vector3(0, 5.69, 0)
 sky = SubResource("sky")
-ambient_light_source = 3
-ambient_light_color = Color(0.3, 0.4, 0.62, 1)
-ambient_light_energy = 0.8
+ambient_light_source = 2
+ambient_light_color = Color(0.6, 0.52, 0.68, 1)
+ambient_light_energy = 1.5
 reflected_light_source = 2
 tonemap_mode = 3
-tonemap_exposure = 0.95
+tonemap_exposure = 1.0
 glow_enabled = true
-glow_intensity = 0.4
+glow_intensity = 0.45
 glow_bloom = 0.04
 fog_enabled = true
-fog_light_color = Color(0.75, 0.52, 0.42, 1)
-fog_density = 0.00045
+fog_light_color = Color(0.78, 0.5, 0.36, 1)
+fog_density = 0.0005
 fog_sky_affect = 0.0
 adjustment_enabled = true
-adjustment_contrast = 1.06
-adjustment_saturation = 1.08
+adjustment_contrast = 1.12
+adjustment_saturation = 1.02
 
 [node name="TrackEnvironment" type="Node3D"]
 script = ExtResource("1")
@@ -38,11 +39,11 @@ script = ExtResource("1")
 environment = SubResource("environment")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.78622, -0.19025, -0.58795, 0, 0.95142, -0.30787, 0.61795, 0.24205, 0.74806, 0, 60, 0)
-light_color = Color(1, 0.68, 0.42, 1)
-light_energy = 2.0
+transform = Transform3D(0.30700, 0.20903, -0.92847, -0.00000, 0.97558, 0.21964, 0.95171, -0.06743, 0.29951, 0, 60, 0)
+light_color = Color(1, 0.62, 0.32, 1)
+light_energy = 2.6
 directional_shadow_mode = 1
-directional_shadow_max_distance = 110.0
+directional_shadow_max_distance = 150.0
 
 [node name="Lamps" type="Node3D" parent="."]
 
