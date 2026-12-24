@@ -55,6 +55,13 @@ func test_garage_goes_through_the_car_pictures() -> void:
 	assert_eq(_app.screen_name, "cars")
 
 
+func test_quick_race_card_shows_the_selected_car() -> void:
+	for car: Dictionary in Catalog.cars():
+		assert_true(ResourceLoader.exists(PictureCard.ART % ("hero_quick_" + str(car["id"]))), str(car["id"]))
+	var quick: PictureCard = _app.screen.find_child("quick_race", true, false)
+	assert_true(quick.picture.resource_path.ends_with("hero_quick_lumo.jpg"))
+
+
 ## The emulator start test taps fixed points of a 2400x1080 screen.
 func test_quick_race_stays_where_the_start_test_taps() -> void:
 	var quick: Control = _app.screen.find_child("quick_race", true, false)
