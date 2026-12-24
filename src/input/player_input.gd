@@ -35,6 +35,12 @@ var button_scale: float = 1.0:
 		button_scale = value
 		if _touch != null:
 			_touch.button_scale = value
+## Swaps the sides: steering right, pedals left.
+var controls_mirrored: bool = false:
+	set(value):
+		controls_mirrored = value
+		if _touch != null:
+			_touch.mirrored = value
 var button_opacity: float = 0.75:
 	set(value):
 		button_opacity = value
@@ -67,6 +73,7 @@ func _ready() -> void:
 	_touch.show_steering = scheme != "tilt"
 	_touch.show_throttle = not auto_throttle
 	_touch.button_scale = button_scale
+	_touch.mirrored = controls_mirrored
 	_touch.modulate.a = button_opacity
 	_touch.visible = _wants_touch and controls_visible
 	add_child(_touch)

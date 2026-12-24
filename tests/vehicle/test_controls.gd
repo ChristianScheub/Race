@@ -29,6 +29,16 @@ func test_touch_layout_is_large_and_separate() -> void:
 				assert_true(gap >= 15.9, "%s and %s only %f apart" % [id, other, gap])
 
 
+func test_touch_controls_can_be_mirrored() -> void:
+	var touch := TouchControls.new()
+	add_node(touch)
+	await wait_frames(2)
+	touch.mirrored = true
+	var rects: Dictionary = touch.button_rects()
+	assert_true((rects["throttle"] as Rect2).get_center().x < (rects["left"] as Rect2).get_center().x)
+	assert_true((rects["left"] as Rect2).get_center().x < (rects["right"] as Rect2).get_center().x)
+
+
 func test_touch_supports_two_fingers_and_sliding() -> void:
 	var touch := TouchControls.new()
 	add_node(touch)
