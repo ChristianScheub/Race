@@ -60,12 +60,28 @@ def tire_normal():
     return Image.fromarray(np.uint8(np.round((n * 0.5 + 0.5) * 255)), "RGB")
 
 
-def license_plate(size=(512, 128)):
-    """Blank fictitious plate: white field, blue bar, no real registration."""
+def license_plate(label, size=(512, 128)):
+    """Fictitious show plate: dark field, orange chevrons and the model name."""
     w, h = size
-    img = Image.new("RGB", size, (226, 228, 230))
+    img = Image.new("RGB", size, (20, 22, 26))
     d = ImageDraw.Draw(img)
-    d.rectangle((0, 0, w - 1, h - 1), outline=(20, 22, 26), width=8)
-    d.rectangle((8, 8, 58, h - 9), fill=(24, 62, 150))
-    d.text((w / 2 + 28, h / 2), "RC · 2026", font=font(66), fill=(18, 20, 24), anchor="mm")
+    d.rounded_rectangle((3, 3, w - 4, h - 4), radius=18, outline=(190, 194, 200), width=5)
+    for x0 in (26, w - 92):
+        for k in range(3):
+            x = x0 + k * 22
+            d.polygon([(x, 30), (x + 14, 30), (x + 28, h / 2), (x + 14, h - 30), (x, h - 30),
+                       (x + 14, h / 2)], fill=(240, 120, 20))
+    d.text((w / 2, h / 2 + 2), label, font=font(56), fill=(236, 238, 242), anchor="mm")
+    return img
+
+
+def brake_disc(size=128):
+    """Brushed metal with a few small drillings (tiled 20 x 10 on the disc)."""
+    rng = np.random.default_rng(3)
+    base = 150 + rng.normal(0, 5, (1, size)).repeat(size, axis=0) + rng.normal(0, 3, (size, size))
+    img = Image.fromarray(np.uint8(np.clip(base, 0, 255)), "L").convert("RGB")
+    d = ImageDraw.Draw(img)
+    r = size * 0.14
+    for x, y in ((size * 0.25, size * 0.25), (size * 0.75, size * 0.75)):
+        d.ellipse((x - r, y - r, x + r, y + r), fill=(12, 12, 14))
     return img

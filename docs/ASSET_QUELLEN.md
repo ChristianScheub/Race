@@ -11,7 +11,7 @@ Alle fremden Assets mit Quelle, Autor und Lizenz. CC-BY-Einträge müssen auch i
 - Lizenz: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - Ursprung laut Quelle: [„Free Concept Car 004“ von Unity Fan](https://sketchfab.com/3d-models/free-concept-car-004-public-domain-cc0-4cba124633eb494eadc3bb0c4660ad7e) (CC0)
 - Credits-Text: „Car Concept“ von Eric Chadwick (Darmstadt Graphics Group GmbH), CC BY 4.0, verändert.
-- Änderungen: Logos und Marken entfernt (Kennzeichen, Reifenflanke mit Relief, Lenkrad-Emblem; alle drei sind von der Lizenz ausgenommen), Ersatztexturen selbst erzeugt; Vorderräder gerade gestellt; ausgerichtet und skaliert; Knoten und Materialien auf den Projektvertrag umbenannt; Türen und Hauben zu `Body` zusammengefasst; Glas von Transmission auf Alpha-Blend umgestellt; Flocken-Normalmap im Lack entfernt; Farbvarianten entfernt.
+- Änderungen: Logos und Marken entfernt (Kennzeichen, Reifenflanke mit Relief, Lenkrad-Emblem; alle drei sind von der Lizenz ausgenommen), Ersatztexturen selbst erzeugt; Vorderräder gerade gestellt; ausgerichtet und skaliert; Knoten und Materialien auf den Projektvertrag umbenannt; Türen und Hauben zu `Body` zusammengefasst; Glas von Transmission auf Alpha-Blend umgestellt; Bremsscheiben-Textur ersetzt; Diffusor, Endrohre, Gitter, Lufteinlässe, Splitter, Leuchten-Innenleben und Kontaktschatten ergänzt (eigene Arbeit); Flocken-Normalmap im Lack entfernt; Farbvarianten entfernt.
 
 ## HDRIs (nur für Vorschaubilder, nicht im Repo)
 

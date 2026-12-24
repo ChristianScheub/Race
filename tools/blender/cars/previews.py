@@ -1,5 +1,6 @@
 """Hero image (PNG) and contact sheet (JPG) per car, both at most 300 KB."""
 
+import bpy
 from PIL import Image, ImageDraw
 
 import render
@@ -41,3 +42,32 @@ def make(car_id, out, tmp):
                                font=textures.font(18), fill=(235, 235, 235))
     save_jpg(sheet, out / (car_id + "_sheet.jpg"))
     save_png(cells["front34"].resize((800, 450), Image.LANCZOS), out / (car_id + ".png"))
+    colours(car_id, cam, out, tmp)
+
+
+def colours(car_id, cam, out, tmp):
+    """The same car in black, white and blue paint."""
+    paint = bpy.data.materials["paint"].node_tree.nodes["Principled BSDF"].inputs["Base Color"]
+    original = tuple(paint.default_value)
+    sheet = Image.new("RGB", (1920, 1620))
+    for row, colour in enumerate(((0.005, 0.005, 0.006, 1), (0.8, 0.81, 0.83, 1),
+                                  (0.007, 0.09, 0.57, 1))):
+        paint.default_value = colour
+        for column, view in enumerate(("front34", "rear34")):
+            path = tmp / ("%d_%s.png" % (row, view))
+            render.shoot(cam, view, path, 960, 540)
+            sheet.paste(Image.open(path).convert("RGB"), (column * 960, row * 540))
+    paint.default_value = original
+    save_jpg(sheet, out / (car_id + "_colors.jpg"))
+
+
+def godot_sheet(prefix, out_path, label):
+    """Combine the three Godot screenshots of one renderer (1920 px wide)."""
+    front, chase, close = (Image.open("%s_%s.png" % (prefix, v)).convert("RGB")
+                           for v in ("front", "chase", "close"))
+    sheet = Image.new("RGB", (1920, 1620))
+    sheet.paste(chase, (0, 0))
+    sheet.paste(front.resize((960, 540), Image.LANCZOS), (0, 1080))
+    sheet.paste(close.resize((960, 540), Image.LANCZOS), (960, 1080))
+    ImageDraw.Draw(sheet).text((16, 1052), label, font=textures.font(18), fill=(255, 255, 255))
+    save_jpg(sheet, out_path)

@@ -49,12 +49,13 @@ def replace_image(mat, input_name, image, tmp):
     node.image = new
 
 
-def remove_trademarks():
+def remove_trademarks(label):
     mats = bpy.data.materials
     with tempfile.TemporaryDirectory() as tmp:
         replace_image(mats["Tireside"], "Base Color", textures.tire_color(), tmp)
         replace_image(mats["Tireside"], "Normal", textures.tire_normal(), tmp)
-        replace_image(mats["License"], "Base Color", textures.license_plate(), tmp)
+        replace_image(mats["License"], "Base Color", textures.license_plate(label), tmp)
+        replace_image(mats["Disc"], "Base Color", textures.brake_disc(), tmp)
 
 
 def tune_materials():
@@ -70,10 +71,27 @@ def tune_materials():
     glass = mats["glass"]
     socket(glass, "Transmission Weight").default_value = 0.0
     socket(glass, "Base Color").default_value = (0.012, 0.018, 0.022, 1)
-    socket(glass, "Alpha").default_value = 0.42
+    socket(glass, "Alpha").default_value = 0.24
     socket(glass, "Roughness").default_value = 0.02
     socket(glass, "IOR").default_value = 1.5
     glass.surface_render_method = "BLENDED"
+    # satin lower panels: a clear coat there sparkles along thin edges in Godot
+    satin = mats["trim_gloss"]
+    socket(satin, "Coat Weight").default_value = 0.0
+    socket(satin, "Metallic").default_value = 0.0
+    socket(satin, "Roughness").default_value = 0.55
+    socket(satin, "Base Color").default_value = (0.008, 0.008, 0.009, 1)
+    socket(satin, "Specular IOR Level").default_value = 0.25
+    # matte underbody parts, otherwise they mirror the sky as white patches
+    under = mats["trim_mechanical"]
+    for link in list(socket(under, "Metallic").links) + list(socket(under, "Roughness").links):
+        under.node_tree.links.remove(link)
+    socket(under, "Metallic").default_value = 0.0
+    socket(under, "Roughness").default_value = 0.75
+    socket(under, "Specular IOR Level").default_value = 0.2
+    socket(under, "Base Color").default_value = (0.012, 0.012, 0.013, 1)
+    # the lit instrument cluster reads as an error through the side window
+    socket(mats["trim_dash"], "Emission Strength").default_value = 0.0
 
 
 def smooth_paint(mat):
@@ -127,12 +145,12 @@ def bounds(objects):
     return lo, hi
 
 
-def load():
+def load(label="AXON ONE"):
     """Import and normalise. Returns (body, {name: wheel}, info)."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(sources.fetch("CarConcept.glb")))
     bpy.context.view_layer.update()
-    remove_trademarks()
+    remove_trademarks(label)
     tune_materials()
     straighten_front_wheels()
 

@@ -20,7 +20,9 @@ ROOT = HERE.parents[2]
 sys.path.insert(0, str(HERE))
 
 import concept          # noqa: E402
+import details          # noqa: E402
 import previews         # noqa: E402
+import shadow           # noqa: E402
 
 CARS = {
     "axon": {"name": "Axon One", "class": "A", "price": 120000, "color": "#d40000",
@@ -53,8 +55,10 @@ def main():
     args = ap.parse_args()
     for car_id in args.ids or CARS:
         spec = CARS[car_id]
-        _, _, info = concept.load()
+        body, _, info = concept.load(spec["name"].upper())
+        details.apply(body)
         path = export(car_id, spec, info)
+        shadow.bake(path.with_name(car_id + "_shadow.png"))
         tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons)
                    for o in bpy.context.scene.objects if o.type == "MESH")
         print("%s: %d triangles, %.2f MB, %s" % (car_id, tris, path.stat().st_size / 1e6, info),
