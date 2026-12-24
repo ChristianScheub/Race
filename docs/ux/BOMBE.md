@@ -9,6 +9,21 @@ Stand: 24.12.2026, 21:45 UTC. Gepflegt von der UX-Session. Auftraggeber: „in a
 - Unser Stand: Schaubild `f5a58ac`, Fahr-Bilder `716c396`/`7b957ce`, Auto-Renderbilder. Nichts auf einem Handy gemessen.
 - Sortiert nach Wirkung aufs Bild. Jeder Punkt hat eine Prüfung.
 
+## 0. Die Straße (Auftraggeber: „Welten“ bei Auflösung und Schärfe)
+
+Befunde aus `assets/tracks/_import/shaders/road.gdshader` und den Import-Dateien auf `main`. Die Wirkung der Änderungen ist noch nicht erprobt.
+
+| Rang | Befund | Änderung | Paket |
+|---|---|---|---|
+| 1 | Zu 40 % wird eine zweite, auf 17 m gestreckte Kopie der Textur eingemischt: verwischt das Korn | entfernen oder höchstens 10 %; Variation über Helligkeit | Strecken |
+| 2 | Normalmap wird auch trocken zu 45 % plattgedrückt, sie und die Rauheit haben nur 1024 px | volle Stärke, 2048 px | Strecken |
+| 3 | Gebackenes Licht kommt als Leuchtfarbe hinzu und ignoriert die Normalmap (Vermutung: deshalb ohne Relief) | Sonnenanteil von der Normalen abhängig machen | Strecken |
+| 4 | Fahrbahntextur ohne hohe Qualität importiert (`high_quality=false`, auf Handys ETC2 statt ASTC) | ASTC für Albedo und Normal | Strecken |
+| 5 | Trocken wird die Farbe mit 2,3 multipliziert: hell und sandig | dunkler, grauer Asphalt | Strecken |
+| 6 | Markierungen werden mit Rauschen zerfressen | scharfe Kante, Abnutzung nur in der Fläche | Strecken |
+
+**Prüfung:** verlustfreier 100-%-Ausschnitt (PNG) der Fahrbahn neben dem Vorbild; einzelne Körner zeigen eine helle und eine dunkle Seite, die Linienkante ist glatt. Vorschaubilder als JPG unter 300 KB taugen nicht zum Schärfeurteil.
+
 ## 1. Strecke, Licht und Schatten (Schaubild)
 
 Motiv: später Nachmittag, keine Zuschauer (Koordination). Empfehlung: flache, baumgesäumte Gerade.
