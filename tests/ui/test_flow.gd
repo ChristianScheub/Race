@@ -66,7 +66,7 @@ func test_career_race_pays_and_garage_spends() -> void:
 	# Let the AI drive the player's car and hurry to the end of the race.
 	race.config["autopilot"] = true
 	race.player.driver = AiDriver.new(RacingLine.new(race.path), race.player.vehicle,
-			Catalog.car("lumo"), "hard", 0.0)
+			Catalog.car("lumo"), AiPersona.make({}, "hard"), 0.0)
 	Engine.physics_ticks_per_second = 480
 	Engine.time_scale = 8.0
 	var started: int = Time.get_ticks_msec()

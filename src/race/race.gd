@@ -117,9 +117,10 @@ func _spawn_field() -> void:
 		vehicle.set("controls_enabled", false)
 		racer.vehicle = vehicle
 		if not is_player:
-			racer.driver = AiDriver.new(line, vehicle, data, config["difficulty"], randf_range(-1.6, 1.6))
+			var persona: AiPersona = AiPersona.make(cast.get(racer.driver_id, {}), config["difficulty"])
+			racer.driver = AiDriver.new(line, vehicle, data, persona, randf_range(-1.6, 1.6))
 		elif config.get("autopilot", false):
-			racer.driver = AiDriver.new(line, vehicle, data, "hard", 0.0)
+			racer.driver = AiDriver.new(line, vehicle, data, AiPersona.make({}, "hard"), 0.0)
 		rules.add(racer, pose.origin)
 	_last_progress = player.progress
 
@@ -209,15 +210,11 @@ func _drive_opponents(delta: float) -> void:
 	for racer: Racer in rules.racers:
 		if racer.driver == null or not racer.active():
 			continue
-		if not racer.is_player:
+		# A light rubber band, but none in a duel on "hard".
+		if not racer.is_player and not (config["duel"] and config["difficulty"] == "hard"):
 			var gap: float = player.progress - racer.progress
 			racer.driver.boost = 1.0 + clampf(gap / 1500.0, -0.05, 0.05)
-			racer.driver.avoid = 0.0
-			for other: Racer in rules.racers:
-				var ahead: float = other.progress - racer.progress
-				if other != racer and ahead > 0.0 and ahead < 9.0 and absf(other.lateral - racer.lateral) < 2.2:
-					racer.driver.avoid = 2.8 if racer.lateral >= other.lateral else -2.8
-		racer.driver.drive(delta, racer)
+		racer.driver.drive(delta, racer, rules)
 
 
 func _watch_player(delta: float) -> void:
