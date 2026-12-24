@@ -34,9 +34,7 @@ Die IPA ist **unsigniert** und lässt sich so nicht installieren. Kostenlos geht
 
 Mit kostenloser Apple-ID läuft die App 7 Tage, dann neu signieren. Mit dem Apple Developer Program (99 $/Jahr) ein Jahr.
 
-## Probefahrt
-
-Auf dem Startbildschirm „Probefahrt“ antippen (bis die Menüs fertig sind). Fährt die Strecke „Hafen bei Nacht“, solange sie fehlt eine Teststrecke.
+## Steuerung
 
 | | Touch | Tastatur | Gamepad |
 |---|---|---|---|
@@ -52,7 +50,7 @@ Godot 4.7.2, keine Add-ons.
 ```bash
 godot --headless --path . --import                          # einmal nach dem Klonen und bei neuen Dateien
 godot --headless --path . --script res://tests/run_tests.gd  # Tests (-- <Filter> für einzelne Dateien)
-tools/ci/screenshot.sh res://src/core/boot.tscn build/shot.png 45
+tools/ci/screenshot.sh res://scenes/ui/main.tscn build/shot.png 45
 ```
 
 **Tests:** Datei `tests/<bereich>/test_*.gd`, `extends TestCase`, Methoden `test_*`. Ein Test schlägt auch fehl, wenn er nichts prüft oder wenn ein Skript- oder Engine-Fehler auftritt, den er nicht mit `expect_errors(n)` angekündigt hat.

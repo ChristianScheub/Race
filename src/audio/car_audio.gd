@@ -39,6 +39,10 @@ func build(vehicle: Vehicle) -> void:
 		player.unit_size = 9.0
 		player.max_distance = 120.0
 		player.volume_db = -80.0
+		# The settings screen creates these buses for its volume sliders.
+		var bus: String = "Motor" if pair[1] in ["engine", "load"] else "Effects"
+		if AudioServer.get_bus_index(bus) >= 0:
+			player.bus = bus
 		add_child(player)
 	_engine.play()
 	_load.play()

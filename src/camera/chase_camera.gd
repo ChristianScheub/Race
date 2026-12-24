@@ -17,6 +17,8 @@ var target: Node3D:
 
 ## Camera shake; the settings menu may switch it off.
 var shake_enabled: bool = true
+## Edge blur at speed; also off when Graphics.motion_blur is off.
+var motion_blur_enabled: bool = true
 ## Read only, 0..1: how fast it feels, for the screen effects.
 var speed_factor: float = 0.0
 
@@ -25,6 +27,7 @@ var _snap: bool = true
 var _impact: float = 0.0
 var _blur: SpeedBlur
 var _time: float = 0.0
+var _probe: ReflectionProbe
 
 
 func _ready() -> void:
@@ -35,6 +38,28 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_blur = SpeedBlur.new()
 	add_child(_blur)
+	Graphics.quality_changed.connect(_update_probe)
+	_update_probe()
+
+
+## Surroundings in the paint of the followed car (high quality only). The probe
+## is re-rendered over a few frames each time it is moved.
+func _update_probe() -> void:
+	if Graphics.quality >= Graphics.Quality.HIGH and _probe == null:
+		_probe = ReflectionProbe.new()
+		_probe.top_level = true
+		_probe.size = Vector3(60.0, 24.0, 60.0)
+		_probe.origin_offset = Vector3(0.0, -0.4, 0.0)
+		_probe.max_distance = 160.0
+		_probe.update_mode = ReflectionProbe.UPDATE_ONCE
+		_probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
+		_probe.cull_mask = 0xFFFFF & ~VehicleVisuals.CAR_LAYER
+		_probe.enable_shadows = false
+		_probe.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(_probe)
+	elif Graphics.quality < Graphics.Quality.HIGH and _probe != null:
+		_probe.queue_free()
+		_probe = null
 
 
 func _process(delta: float) -> void:
@@ -84,9 +109,13 @@ func _process(delta: float) -> void:
 	if shake_enabled:
 		var shake: float = speed_factor * speed_factor * 0.012 + _impact * 0.12
 		at += Vector3(sin(_time * 47.0), sin(_time * 61.0 + 1.7), 0.0) * shake
+	if _probe != null:
+		var spot: Vector3 = car.origin + Vector3.UP * 1.4
+		if _snap or _probe.global_position.distance_to(spot) > 5.0:
+			_probe.global_position = spot
 	_impact = move_toward(_impact, 0.0, delta * 2.5)
 	look_at_from_position(at, look, Vector3.UP)
-	_blur.amount = speed_factor
+	_blur.amount = speed_factor if motion_blur_enabled else 0.0
 	_snap = false
 
 

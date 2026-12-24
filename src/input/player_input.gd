@@ -47,6 +47,8 @@ var _track := PackedVector3Array()
 var _nearest: int = 0
 var _steer: float = 0.0
 var _tilt_zero: float = 0.0
+var _reported_throttle: bool = false
+var _reported_moving: bool = false
 
 
 func set_track(centerline: PackedVector3Array) -> void:
@@ -100,6 +102,20 @@ func _physics_process(delta: float) -> void:
 	_steer = move_toward(_steer, wanted, rate * delta) if scheme != "tilt" else wanted
 	var steer: float = assisted_steer(_steer)
 	vehicle.set_input(throttle, brake, steer, handbrake, nitro)
+	_report(touch_on and _touch.is_down("throttle"))
+
+
+## Markers for the emulator smoke test (tools/ci/emulator_smoke.sh): a touch on
+## the throttle button arrived, and the car moved with it.
+func _report(touching: bool) -> void:
+	if not touching:
+		return
+	if not _reported_throttle:
+		_reported_throttle = true
+		print("RACE_DRIVE_THROTTLE fps=%.1f" % Engine.get_frames_per_second())
+	if not _reported_moving and vehicle.speed_kmh > 8.0:
+		_reported_moving = true
+		print("RACE_DRIVE_OK fps=%.1f" % Engine.get_frames_per_second())
 
 
 ## The player's steering, nudged towards the line of the track.

@@ -5,7 +5,7 @@
 # Without Vulkan, Godot falls back to OpenGL (compatibility renderer).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-scene="${1:-res://src/core/boot.tscn}"
+scene="${1:-res://scenes/ui/main.tscn}"
 out="$(realpath -m "${2:-build/screenshot.png}")"
 frames="${3:-30}"
 mkdir -p "$(dirname "$out")" build

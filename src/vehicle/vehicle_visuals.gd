@@ -6,6 +6,8 @@ extends Node3D
 const WHEEL_NAMES: PackedStringArray = ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"]
 ## Fastest visible wheel rotation; above it wheels would seem to turn backwards.
 const MAX_SPIN_RAD_S: float = 42.0
+## Render layer of the cars, so that reflection probes can leave them out.
+const CAR_LAYER: int = 2
 
 var paint: ShaderMaterial
 ## Local position of the rear end, for exhaust flames and lamps.
@@ -40,6 +42,9 @@ func build(vehicle: Vehicle) -> void:
 			node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	_apply_materials(model)
 	_add_contact_shadow()
+	for node: Node in find_children("*", "VisualInstance3D", true, false):
+		if node is GeometryInstance3D:
+			(node as GeometryInstance3D).layers = CAR_LAYER
 
 
 func set_headlights(on: bool) -> void:

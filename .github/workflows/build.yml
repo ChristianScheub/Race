@@ -30,7 +30,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq xvfb mesa-vulkan-drivers
-          tools/ci/screenshot.sh res://src/core/boot.tscn build/screenshot.png 45
+          tools/ci/screenshot.sh res://scenes/ui/main.tscn build/screenshot.png 45
       - uses: actions/upload-artifact@v7
         with:
           name: screenshot
@@ -119,11 +119,6 @@ jobs:
       - name: Start the app
         timeout-minutes: 18
         run: tools/ci/emulator_smoke.sh build/race-emulator.apk build/emulator
-      - name: TEMP print screenshot
-        if: always()
-        run: |
-          base64 -w 200 build/emulator/emulator.png | sed 's/^/SHOT /' || true
-          base64 -w 200 build/emulator/drive.png | sed 's/^/DRIVE /' || true
       - uses: actions/upload-artifact@v7
         if: always()
         with:
