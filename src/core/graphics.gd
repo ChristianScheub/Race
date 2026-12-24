@@ -11,7 +11,9 @@ signal quality_changed
 enum Quality { LOW, MEDIUM, HIGH, ULTRA }
 
 const QUALITY_NAMES: PackedStringArray = ["Niedrig", "Mittel", "Hoch", "Ultra"]
-const RENDERERS: PackedStringArray = ["auto", "forward_plus", "mobile", "gl_compatibility"]
+## The "mobile" renderer is never chosen: it can deadlock at start-up with the
+## car models (godotengine/godot#123060, fixed only in Godot 4.8).
+const RENDERERS: PackedStringArray = ["auto", "forward_plus", "gl_compatibility"]
 const SETTINGS_PATH: String = "user://graphics.cfg"
 const OVERRIDE_PATH: String = "user://override.cfg"
 const PRESENT_ERROR: String = "Couldn't present to Vulkan queue"
@@ -61,6 +63,8 @@ func _ready() -> void:
 	_config.load(SETTINGS_PATH)
 	quality = clampi(_config.get_value("graphics", "quality", _default_quality()), 0, 3) as Quality
 	renderer_choice = _config.get_value("graphics", "renderer", "auto")
+	if not renderer_choice in RENDERERS:
+		renderer_choice = "auto"
 	motion_blur = _config.get_value("graphics", "motion_blur", quality >= Quality.HIGH)
 	particles = _config.get_value("graphics", "particles", true)
 	set_show_fps(_config.get_value("graphics", "show_fps", false), false)
@@ -73,6 +77,14 @@ func _ready() -> void:
 	if not _on_device:
 		return
 	OS.add_logger(_present_errors)
+	# An earlier version may have switched this installation to "mobile".
+	if override_selects_mobile(FileAccess.get_file_as_string(OVERRIDE_PATH)):
+		DirAccess.remove_absolute(OVERRIDE_PATH)
+		_config.set_value("renderer", "trial", "")
+		_config.set_value("renderer", "trial_started", false)
+		_config.save(SETTINGS_PATH)
+		_restart()
+		return
 	if _config.get_value("renderer", "trial", "") != "":
 		if _config.get_value("renderer", "trial_started", false):
 			# The last start with the new renderer never drew a good picture.
@@ -112,8 +124,6 @@ func _process(delta: float) -> void:
 			_config.set_value("renderer", "trial", "")
 			_config.set_value("renderer", "trial_started", false)
 			_config.save(SETTINGS_PATH)
-		elif renderer_choice == "auto":
-			_consider_upgrade()
 
 
 func set_quality(value: Quality) -> void:
@@ -164,18 +174,26 @@ static func next_scale(current: float, frame_ms: float) -> float:
 	return current
 
 
-## "auto" picks Forward+ on strong devices and the mobile renderer elsewhere.
-## Takes effect at the next start (restart_required).
+## "auto" is the project default (Forward+). Takes effect at the next start
+## (restart_required).
 func set_renderer_choice(value: String) -> void:
 	assert(value in RENDERERS)
 	renderer_choice = value
 	_save()
-	var method: String = value
-	if value == "auto":
-		method = "forward_plus" if _is_strong_device() else "mobile"
+	var method: String = "forward_plus" if value == "auto" else value
 	if method != _current_method():
 		_start_trial(method)
 	quality_changed.emit()
+
+
+static func override_selects_mobile(override_text: String) -> bool:
+	return override_text.contains("=\"mobile\"")
+
+
+## Screen space reflections and occlusion are too expensive as a phone default:
+## only on "ultra".
+static func screen_effects(method: String, level: int) -> bool:
+	return method == "forward_plus" and level >= Quality.ULTRA
 
 
 ## Adjusts every environment and sun below `root` to the quality level.
@@ -222,13 +240,12 @@ func apply_environment(world: WorldEnvironment) -> void:
 		world.set_meta("authored", world.environment)
 	var authored: Environment = world.get_meta("authored")
 	var environment: Environment = authored.duplicate()
-	var forward_plus: bool = _current_method() == "forward_plus"
+	var extras: bool = screen_effects(_current_method(), quality)
 	environment.glow_enabled = authored.glow_enabled and quality >= Quality.MEDIUM
-	environment.ssao_enabled = forward_plus and quality >= Quality.HIGH
-	environment.ssr_enabled = forward_plus and quality >= Quality.HIGH
-	environment.ssil_enabled = forward_plus and quality >= Quality.ULTRA
-	environment.volumetric_fog_enabled = forward_plus and quality >= Quality.ULTRA \
-			and authored.fog_enabled
+	environment.ssao_enabled = extras
+	environment.ssr_enabled = extras
+	environment.ssil_enabled = extras
+	environment.volumetric_fog_enabled = extras and authored.fog_enabled
 	if environment.volumetric_fog_enabled:
 		environment.volumetric_fog_density = authored.fog_density * 4.0
 		environment.volumetric_fog_albedo = authored.fog_light_color
@@ -247,9 +264,11 @@ func apply_sun(sun: DirectionalLight3D) -> void:
 
 
 func apply_viewport(viewport: Viewport) -> void:
-	# Native resolution from "medium" on; 4x MSAA is cheap on tile based phone
-	# GPUs. "low" uses FXAA instead.
-	viewport.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_4X, Viewport.MSAA_4X,
+	# Native resolution from "medium" on. MSAA costs more with Forward+, so
+	# "medium" takes 2x there; "low" uses FXAA instead.
+	var medium_msaa: Viewport.MSAA = Viewport.MSAA_2X if _current_method() == "forward_plus" \
+			else Viewport.MSAA_4X
+	viewport.msaa_3d = [Viewport.MSAA_DISABLED, medium_msaa, Viewport.MSAA_4X,
 			Viewport.MSAA_4X][quality]
 	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if quality == Quality.LOW \
 			else Viewport.SCREEN_SPACE_AA_DISABLED
@@ -274,23 +293,11 @@ static func is_strong_gpu(adapter: String, system: String, memory_bytes: int) ->
 	return system == "iOS" and adapter.begins_with("Apple") and memory_bytes > 5_500_000_000
 
 
-func _is_strong_device() -> bool:
-	return _on_device and not _config.get_value("renderer", "forward_plus_broken", false) \
-			and is_strong_gpu(RenderingServer.get_video_adapter_name(), OS.get_name(),
-					OS.get_memory_info().get("physical", 0))
-
-
 func _default_quality() -> int:
 	if not OS.has_feature("mobile"):
 		return Quality.HIGH
 	return Quality.HIGH if is_strong_gpu(RenderingServer.get_video_adapter_name(), OS.get_name(),
 			OS.get_memory_info().get("physical", 0)) else Quality.MEDIUM
-
-
-func _consider_upgrade() -> void:
-	if _current_method() == "mobile" and _is_strong_device() \
-			and not _config.get_value("renderer", "vulkan_broken", false):
-		_start_trial("forward_plus")
 
 
 func _current_method() -> String:
