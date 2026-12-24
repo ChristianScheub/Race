@@ -35,11 +35,11 @@ def settings(path, text):
             f.write(text)
 
 
-DAY = {"energy_multiplier = 0.26": "energy_multiplier = 0.9",
+DAY = {"energy_multiplier = 0.17": "energy_multiplier = 0.9",
        "ambient_light_source = 2": "ambient_light_source = 3", "ambient_light_energy = 0.9": "ambient_light_energy = 0.9",
-       "tonemap_exposure = 1.45": "tonemap_exposure = 1.0", "glow_intensity = 0.6": "glow_intensity = 0.25",
+       "tonemap_exposure = 1.35": "tonemap_exposure = 1.0", "glow_intensity = 0.6": "glow_intensity = 0.25",
        "fog_light_color = Color(0.07, 0.09, 0.14, 1)": "fog_light_color = Color(0.62, 0.72, 0.85, 1)",
-       "fog_density = 0.0018": "fog_density = 0.00038", "adjustment_saturation = 1.08": "adjustment_saturation = 1.12",
+       "fog_density = 0.0018": "fog_density = 0.00038", "adjustment_saturation = 1.22": "adjustment_saturation = 1.12",
        "Color(0.6, 0.72, 1, 1)": "Color(1, 0.94, 0.84, 1)", "light_energy = 0.45": "light_energy = 1.5",
        "directional_shadow_max_distance = 80.0": "directional_shadow_max_distance = 110.0"}
 
@@ -51,15 +51,19 @@ def day(tscn):
     return tscn
 
 
-SUNSET = {"energy_multiplier = 0.26": "energy_multiplier = 0.36",
-          "ambient_light_source = 2": "ambient_light_source = 3", "ambient_light_energy = 0.9": "ambient_light_energy = 0.8",
-          "tonemap_exposure = 1.45": "tonemap_exposure = 0.95", "glow_intensity = 0.6": "glow_intensity = 0.4",
-          "fog_light_color = Color(0.07, 0.09, 0.14, 1)": "fog_light_color = Color(0.75, 0.52, 0.42, 1)",
-          "fog_density = 0.0018": "fog_density = 0.00045", "Color(0.6, 0.72, 1, 1)": "Color(1, 0.68, 0.42, 1)",
-          "light_energy = 0.45": "light_energy = 2.0",
+SUNSET = {"energy_multiplier = 0.17": "energy_multiplier = 0.4",
+          "ambient_light_source = 2": "ambient_light_source = 2", "ambient_light_energy = 0.9": "ambient_light_energy = 1.5",
+          "ambient_light_color = Color(0.22, 0.34, 0.66, 1)": "ambient_light_color = Color(0.6, 0.52, 0.68, 1)",
+          "background_mode = 2": "background_mode = 2\nsky_rotation = Vector3(0, 5.69, 0)",
+          "tonemap_exposure = 1.35": "tonemap_exposure = 1.0", "glow_intensity = 0.6": "glow_intensity = 0.45",
+          "fog_light_color = Color(0.07, 0.09, 0.14, 1)": "fog_light_color = Color(0.78, 0.5, 0.36, 1)",
+          "fog_density = 0.0018": "fog_density = 0.0005", "Color(0.6, 0.72, 1, 1)": "Color(1, 0.62, 0.32, 1)",
+          "light_energy = 0.45": "light_energy = 2.6",
           "Transform3D(0.57358, -0.50508, -0.64503, 0, 0.7874, -0.61646, 0.81915, 0.35359, 0.45156, 0, 60, 0)":
-          "Transform3D(0.78622, -0.19025, -0.58795, 0, 0.95142, -0.30787, 0.61795, 0.24205, 0.74806, 0, 60, 0)",
-          "directional_shadow_max_distance = 80.0": "directional_shadow_max_distance = 110.0"}
+          "Transform3D(0.30700, 0.20903, -0.92847, -0.00000, 0.97558, 0.21964, 0.95171, -0.06743, 0.29951, 0, 60, 0)",
+          "adjustment_saturation = 1.22": "adjustment_saturation = 1.02",
+          "adjustment_saturation = 1.22": "adjustment_saturation = 1.02",
+          "directional_shadow_max_distance = 80.0": "directional_shadow_max_distance = 150.0"}
 
 
 def recolour(tscn, table):
@@ -103,7 +107,7 @@ distance_fade_length = 20.0
 
 [sub_resource type="PanoramaSkyMaterial" id="sky_material"]
 panorama = ExtResource("2")
-energy_multiplier = 0.26
+energy_multiplier = 0.17
 
 [sub_resource type="Sky" id="sky"]
 sky_material = SubResource("sky_material")
@@ -113,11 +117,11 @@ radiance_size = 2
 background_mode = 2
 sky = SubResource("sky")
 ambient_light_source = 2
-ambient_light_color = Color(0.3, 0.4, 0.62, 1)
+ambient_light_color = Color(0.22, 0.34, 0.66, 1)
 ambient_light_energy = 0.9
 reflected_light_source = 2
 tonemap_mode = 3
-tonemap_exposure = 1.45
+tonemap_exposure = 1.35
 glow_enabled = true
 glow_intensity = 0.6
 glow_bloom = 0.04
@@ -126,8 +130,8 @@ fog_light_color = Color(0.07, 0.09, 0.14, 1)
 fog_density = 0.0018
 fog_sky_affect = 0.0
 adjustment_enabled = true
-adjustment_contrast = 1.06
-adjustment_saturation = 1.08
+adjustment_contrast = 1.12
+adjustment_saturation = 1.22
 
 [node name="TrackEnvironment" type="Node3D"]
 script = ExtResource("1")

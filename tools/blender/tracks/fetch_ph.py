@@ -9,7 +9,7 @@ SETS = {
     "harbor_night": {"hdri": ("kloppenheim_07_puresky", "2k"),
                      "textures": ["asphalt_pit_lane", "concrete_floor_worn_001", "rusty_metal_02"],
                      "models": ["concrete_road_barrier", "Barrel_01", "barrel_03", "wooden_crate_02", "old_tyre"]},
-    "desert_loop": {"hdri": ("belfast_sunset_puresky", "2k"),
+    "desert_loop": {"hdri": ("qwantani_sunset_puresky", "2k"),
                     "textures": ["asphalt_pit_lane", "concrete_floor_worn_001", "rusty_metal_02", "red_sand", "cliff_side"],
                     "models": ["quiver_tree_02", "shrub_04", "namaqualand_boulder_02", "namaqualand_boulder_05",
                                "concrete_road_barrier", "old_tyre"]},

@@ -152,7 +152,8 @@ jobs:
   release:
     name: Publish pre-release "latest"
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: [test, android, ios]
+    # Never publish an app that did not pass the start test in the emulator.
+    needs: [test, android, emulator, ios]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

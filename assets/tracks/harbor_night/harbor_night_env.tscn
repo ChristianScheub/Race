@@ -5,7 +5,7 @@
 
 [sub_resource type="PanoramaSkyMaterial" id="sky_material"]
 panorama = ExtResource("2")
-energy_multiplier = 0.26
+energy_multiplier = 0.17
 
 [sub_resource type="Sky" id="sky"]
 sky_material = SubResource("sky_material")
@@ -15,11 +15,11 @@ radiance_size = 2
 background_mode = 2
 sky = SubResource("sky")
 ambient_light_source = 2
-ambient_light_color = Color(0.3, 0.4, 0.62, 1)
+ambient_light_color = Color(0.22, 0.34, 0.66, 1)
 ambient_light_energy = 0.9
 reflected_light_source = 2
 tonemap_mode = 3
-tonemap_exposure = 1.45
+tonemap_exposure = 1.35
 glow_enabled = true
 glow_intensity = 0.6
 glow_bloom = 0.04
@@ -28,8 +28,8 @@ fog_light_color = Color(0.07, 0.09, 0.14, 1)
 fog_density = 0.0018
 fog_sky_affect = 0.0
 adjustment_enabled = true
-adjustment_contrast = 1.06
-adjustment_saturation = 1.08
+adjustment_contrast = 1.12
+adjustment_saturation = 1.22
 
 [node name="TrackEnvironment" type="Node3D"]
 script = ExtResource("1")
