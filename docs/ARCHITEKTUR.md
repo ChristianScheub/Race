@@ -121,7 +121,7 @@ KI-Fahrer steuern ihre Fahrzeuge ausschließlich über `set_input`.
 ## Grafikstufen: Autoload `Graphics` (`src/core/graphics.gd`)
 
 - `quality` (0 Niedrig … 3 Ultra, Namen in `QUALITY_NAMES`), `set_quality()`; `motion_blur`, `particles` mit Settern; Signal `quality_changed`.
-- `renderer_choice` und `set_renderer_choice("auto" | "forward_plus" | "mobile" | "gl_compatibility")`; wirkt beim nächsten Start (`restart_required`).
+- `renderer_choice` und `set_renderer_choice("auto" | "forward_plus" | "gl_compatibility")`; wirkt beim nächsten Start (`restart_required`).
 - `show_fps`, `set_show_fps()`: Bildraten-Anzeige mit aktueller 3D-Auflösung (Schalter in den Einstellungen: „Rennen und Menüs“).
 - Ab „Mittel“ native Auflösung, MSAA 4x; nur bei dauerhaft über 35 ms je Bild sinkt sie schrittweise bis 80 %.
 - Eigene Shader bitte mit `filter_linear_mipmap_anisotropic` sampeln (Standardmaterialien stellt `Graphics.apply` um).

@@ -6,7 +6,8 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
-from kit import Kit
+import showcase
+from kit import Kit, Surface
 
 
 def mirrored(points):
@@ -14,7 +15,16 @@ def mirrored(points):
 
 
 def vent(kit, outline, slats, side, surround="carbon"):
-    """Dark opening with raised frame and slats."""
+    """Dark opening with raised frame and slats, or a real recess."""
+    if kit.showcase:
+        hits = [[kit.surface.end(x, z, side)[0] for x, z in (line[0], line[-1])] for line in slats]
+        showcase.recess(kit.body, list(outline), side, 0.055, kit.mats["black"])
+        kit.bead(outline, side, kit.mats[surround], 0.014, 0.006, offset=0.0, closed=True)
+        for line, ends in zip(slats, hits):
+            if all(ends):
+                a, b = (h + Vector((0.0, -side * 0.024, 0.0)) for h in ends)
+                kit.sweep([a.lerp(b, k / 8) for k in range(9)], kit.mats["carbon"], 0.006)
+        return
     half = len(outline) // 2
     bottom, top = outline[:half], outline[half:][::-1]
     kit.panel(bottom, top, side, kit.mats["black"], offset=0.004)
@@ -77,9 +87,21 @@ def rear(kit, style):
 
     # two exhaust tips per side with real depth
     r, squash = style["exhaust_r"], style["squash"]
+    if kit.showcase:    # the tips sit in openings instead of sticking on
+        for sign in (1, -1):
+            outline = [(sign * x, z) for x, z in ((0.29, 0.262), (0.33, 0.238), (0.55, 0.238),
+                                                  (0.59, 0.262), (0.57, 0.362), (0.31, 0.362))]
+            if sign < 0:
+                outline.reverse()
+            showcase.recess(kit.body, outline, -1, 0.07, kit.mats["black"])
+            kit.bead(outline, -1, kit.mats["carbon"], 0.016, 0.006, closed=True)
+            kit.surface = Surface(kit.body)
+        for x in (-0.66, 0.66):    # side walls close the diffuser
+            kit.prism([(tail - 0.04, 0.10), (tail + 0.42, 0.175), (tail + 0.42, 0.25),
+                       (tail + 0.02, 0.27)], 0.024, "x", x, m["carbon"], bevel=0.008)
     for x in style["exhaust"]:
-        hit, _ = kit.surface.end(x, 0.305, -1)
-        base = Vector((x, hit.y, 0.305))
+        hit, _ = kit.surface.end(x, 0.375 if kit.showcase else 0.305, -1)
+        base = Vector((x, hit.y - (0.055 if kit.showcase else 0.0), 0.305))
         kit.lathe(base, (0, -1, 0), [(-0.06, r), (0.042, r + 0.006), (0.052, r + 0.002),
                                      (0.052, r - 0.006), (0.040, r - 0.009)], m["chrome"],
                   squash=squash)
@@ -162,8 +184,17 @@ def lamp_insides(kit, lamp_name, housing, light, side):
 
 def apply(body, style=None):
     kit = Kit(body)
+    kit.showcase = bool(style and style.get("showcase"))
     lamp_insides(kit, "light_front", "lens", "light_front", 1)
     lamp_insides(kit, "light_rear", "lens_red", "light_rear", -1)
+    if kit.showcase:
+        kit.surface = Surface(body)
     front(kit)
     rear(kit, {**STYLE, **(style or {})})
+    if kit.showcase:
+        showcase.lamp_glass(kit, "trim_lamp", showcase.glass_material(
+            "trim_lens", (0.55, 0.62, 0.70), 0.16))
+        showcase.lamp_glass(kit, "trim_lamp_red", showcase.glass_material(
+            "trim_lens_red", (0.35, 0.01, 0.01), 0.22))
+        showcase.driver(kit)
     kit.finish()

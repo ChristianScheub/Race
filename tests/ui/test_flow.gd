@@ -35,11 +35,39 @@ func _press(name: String) -> void:
 
 
 func test_every_screen_opens_and_goes_back() -> void:
-	for name: String in ["campaign", "career", "garage", "settings", "credits", "quick_race"]:
+	for name: String in ["campaign", "career", "settings", "credits", "quick_race"]:
 		await _press(name)
 		assert_eq(_app.screen_name, name)
 		await _press("BackButton")
 		assert_eq(_app.screen_name, "main")
+
+
+func test_garage_goes_through_the_car_pictures() -> void:
+	await _press("garage")
+	assert_eq(_app.screen_name, "cars")
+	for car: Dictionary in Catalog.cars():
+		var card: PictureCard = _app.screen.find_child(car["id"], true, false)
+		assert_true(card != null and card.picture != null, "picture of " + str(car["id"]))
+	await _press("axon")
+	assert_eq(_app.screen_name, "garage")
+	assert_false(_profile.owns("axon"))
+	await _press("BackButton")
+	assert_eq(_app.screen_name, "cars")
+
+
+func test_quick_race_card_shows_the_selected_car() -> void:
+	for car: Dictionary in Catalog.cars():
+		assert_true(ResourceLoader.exists(PictureCard.ART % ("hero_quick_" + str(car["id"]))), str(car["id"]))
+	var quick: PictureCard = _app.screen.find_child("quick_race", true, false)
+	assert_true(quick.picture.resource_path.ends_with("hero_quick_lumo.jpg"))
+
+
+## The emulator start test taps fixed points of a 2400x1080 screen.
+func test_quick_race_stays_where_the_start_test_taps() -> void:
+	var quick: Control = _app.screen.find_child("quick_race", true, false)
+	var view: Vector2 = _app.screen.size
+	var tap: Vector2 = Vector2(2088, 936) / Vector2(2400, 1080) * view
+	assert_true(quick.get_global_rect().has_point(tap), str(quick.get_global_rect()) + " " + str(tap))
 
 
 func test_start_to_race_takes_two_taps() -> void:
@@ -82,6 +110,7 @@ func test_career_race_pays_and_garage_spends() -> void:
 	assert_eq(_app.screen_name, "career")
 	await _press("BackButton")
 	await _press("garage")
+	await _press("lumo")
 	_profile.add_money(100000)
 	var money: int = _profile.money
 	await _press("engine")
@@ -151,6 +180,7 @@ func test_story_prologue_runs_with_its_cards() -> void:
 
 func test_garage_tuning_changes_the_car_that_is_raced() -> void:
 	await _press("garage")
+	await _press("lumo")
 	await _press("Chip_looks")
 	await _press("glow")
 	await _press("paint")
@@ -164,6 +194,7 @@ func test_garage_tuning_changes_the_car_that_is_raced() -> void:
 	var after: Dictionary = _profile.tuned(Catalog.car("lumo"))
 	assert_true(after["top_speed_kmh"] > before["top_speed_kmh"])
 	assert_true(after["accel_0_100_s"] > before["accel_0_100_s"])
+	await _press("BackButton")
 	await _press("BackButton")
 	await _press("quick_race")
 	await _press("start")
