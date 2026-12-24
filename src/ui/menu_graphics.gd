@@ -1,6 +1,7 @@
-class_name Graphics
+class_name MenuGraphics
 extends RefCounted
-## The quality levels of the settings screen.
+## The quality levels of the settings screen. The work is done by the "Graphics"
+## autoload of the driving package; the values here apply until it exists.
 
 const LEVELS: PackedStringArray = ["low", "medium", "high", "ultra"]
 const NAMES: Dictionary = {"low": "Niedrig", "medium": "Mittel", "high": "Hoch", "ultra": "Ultra"}
@@ -13,6 +14,16 @@ const VALUES: Dictionary = {
 
 
 static func apply(node: Node, level: String) -> void:
+	var service: Node = node.get_node_or_null("/root/Graphics")
+	if service != null:
+		var index: int = LEVELS.find(level)
+		if index >= 0 and int(service.get("quality")) != index:
+			service.call("set_quality", index)
+		service.call("apply", node)
+		var wanted: bool = node.get_node("/root/Profile").setting("motion_blur")
+		if service.get("motion_blur") != wanted:
+			service.call("set_motion_blur", wanted)
+		return
 	var values: Dictionary = VALUES.get(level, VALUES["high"])
 	var viewport: Viewport = node.get_viewport()
 	viewport.scaling_3d_scale = values["scale"]

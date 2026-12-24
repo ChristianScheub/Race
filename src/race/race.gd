@@ -59,7 +59,7 @@ func _ready() -> void:
 	add_child(hud)
 	hud.connect("restart_pressed", func() -> void: restart_requested.emit())
 	hud.connect("quit_pressed", func() -> void: quit_requested.emit())
-	Graphics.apply(self, str(Profile.setting("quality")))
+	MenuGraphics.apply(self, str(Profile.setting("quality")))
 
 
 func _spawn_field() -> void:
@@ -119,10 +119,17 @@ func _spawn_player_parts() -> void:
 	_input = Parts.player_input()
 	_input.set("vehicle", player.vehicle)
 	for key: String in ["scheme", "auto_throttle", "steering_assist", "tilt_sensitivity",
-			"controls_scale", "controls_opacity", "controls_mirrored", "vibration"]:
+			"controls_scale", "controls_opacity", "controls_mirrored"]:
 		Parts.put(_input, key, Profile.setting(key))
+	# Names used by the input scene of the driving package.
+	Parts.put(_input, "button_scale", Profile.setting("controls_scale"))
+	Parts.put(_input, "button_opacity", Profile.setting("controls_opacity"))
+	Parts.put(_input, "tilt_range_deg", 28.0 / float(Profile.setting("tilt_sensitivity")))
 	add_child(_input)
 	_input.call("set_track", path.points)
+	# Takes the way the phone is held at the start as straight ahead.
+	if Profile.setting("scheme") == "tilt" and _input.has_method("calibrate_tilt"):
+		_input.call("calibrate_tilt")
 
 
 func _setup_time_trial() -> void:

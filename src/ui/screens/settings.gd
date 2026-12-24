@@ -28,10 +28,11 @@ func _build() -> void:
 	_slider("tilt_sensitivity", "Neigen: Empfindlichkeit", 0.5, 2.0)
 	_slider("controls_scale", "Größe der Knöpfe", 0.8, 1.2)
 	_slider("controls_opacity", "Deckkraft der Knöpfe", 0.3, 1.0)
-	_choice("controls_mirrored", "Seiten", [false, true], ["Normal", "Gespiegelt"])
+	if not ResourceLoader.exists(Parts.INPUT):
+		_choice("controls_mirrored", "Seiten", [false, true], ["Normal", "Gespiegelt"])
 	_heading("GRAFIK")
-	_choice("quality", "Qualität", Array(Graphics.LEVELS),
-			Array(Graphics.LEVELS).map(func(level: String) -> String: return Graphics.NAMES[level]))
+	_choice("quality", "Qualität", Array(MenuGraphics.LEVELS),
+			Array(MenuGraphics.LEVELS).map(func(level: String) -> String: return MenuGraphics.NAMES[level]))
 	_choice("camera_shake", "Kamerawackeln", [true, false], ["An", "Aus"])
 	_choice("motion_blur", "Bewegungsunschärfe", [true, false], ["An", "Aus"])
 	_heading("TON")

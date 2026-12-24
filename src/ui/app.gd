@@ -55,7 +55,7 @@ func _open_showroom() -> void:
 	add_child(showroom)
 	var car: Dictionary = Catalog.car(Profile.selected_car)
 	showroom.show_car(car, Profile.color_of(car))
-	Graphics.apply(showroom, str(Profile.setting("quality")))
+	MenuGraphics.apply(showroom, str(Profile.setting("quality")))
 
 
 ## Opens a screen and remembers the current one for "back".
@@ -103,7 +103,7 @@ func _close_screen() -> void:
 
 func apply_settings() -> void:
 	Sound.apply_volumes(Profile)
-	Graphics.apply(self, str(Profile.setting("quality")))
+	MenuGraphics.apply(self, str(Profile.setting("quality")))
 
 
 func start_race(config: Dictionary, event_id: String) -> void:
