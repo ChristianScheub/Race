@@ -50,3 +50,12 @@ Arcade-Fahrphysik (Raycast-Räder), Touch-, Neige- und Tastatursteuerung, Verfol
 Rennablauf für alle 5 Modi, KI-Gegner auf der Ideallinie, HUD, Hauptmenü, Garage, Karriere, Upgrades, Speichern, Einstellungen.
 
 **Fertig, wenn:** ein kompletter Durchlauf (Menü → Rennen → Belohnung → Garage) automatisiert durchläuft und die KI jede Strecke beendet.
+
+## Runde 2 (neue Vorgaben des Auftraggebers)
+
+- **Kampagne** „Nachtschicht“ nach `docs/STORY.md`, mit Dialogkarten und freischaltbaren Autos. (Rennen und Menüs)
+- **KI mit Charakter:** die Werte aus der Story statt eines einzigen Könnenswerts; Unterschiede müssen in Tests messbar sein. (Rennen und Menüs)
+- **Steuerung:** große Tasten links/rechts und Gas/Bremse, Gas standardmäßig von Hand; gestufter Lenkeinschlag, tempoabhängig, Gegenlenkhilfe; Größe, Deckkraft, Position und Empfindlichkeit einstellbar; Vibration. (Fahren; Einstellungen: Rennen und Menüs)
+- **Tuning, Leistung:** Motor, Turbo, Getriebe, Reifen, Fahrwerk, Bremsen, Gewicht, Nitro in Stufen, dazu Regler Endtempo↔Beschleunigung, Grip↔Drift, Bremsbalance. (Rennen und Menüs; Wirkung im Fahrverhalten: Fahren)
+- **Tuning, Optik:** Lackfarbe und Lackart (Metallic, Matt, Perlmutt, Chrom), Felgen, Spoiler, Unterbodenlicht, Scheibentönung, Zierstreifen. (Teile: Autos, unter `assets/cars/parts/`; Shader: Fahren; Oberfläche: Rennen und Menüs)
+- **Grafik-Endrunde:** nach den Funktionen alles deutlich realistischer. Die UX-Session führt dafür eine priorisierte Liste `docs/ux/BOMBE.md` mit Vergleich zu den Vorbildern. (alle)
