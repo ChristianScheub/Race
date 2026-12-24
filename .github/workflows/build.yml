@@ -33,7 +33,7 @@ jobs:
           tools/ci/screenshot.sh res://src/core/boot.tscn build/screenshot.png 45
       - name: TEMP print screenshot
         if: always()
-        run: convert build/screenshot.png -resize 640x jpg:- | base64 -w 200 | sed 's/^/SHOT /' || true
+        run: base64 -w 200 build/screenshot.png | sed 's/^/SHOT /' || true
       - uses: actions/upload-artifact@v7
         with:
           name: screenshot
@@ -124,7 +124,7 @@ jobs:
         run: tools/ci/emulator_smoke.sh build/race-emulator.apk build/emulator
       - name: TEMP print screenshot
         if: always()
-        run: convert build/emulator/emulator.png -resize 640x jpg:- | base64 -w 200 | sed 's/^/SHOT /' || true
+        run: base64 -w 200 build/emulator/emulator.png | sed 's/^/SHOT /' || true
       - uses: actions/upload-artifact@v7
         if: always()
         with:
