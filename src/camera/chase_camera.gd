@@ -151,7 +151,9 @@ func _process(delta: float) -> void:
 			_probe.global_position = spot
 	_impact = move_toward(_impact, 0.0, delta * 2.5)
 	look_at_from_position(at, look, Vector3.UP)
-	_blur.amount = speed_factor if motion_blur_enabled else 0.0
+	# Barely any blur in normal driving, so the track stays crisp; it is the
+	# nitro that smears the edges.
+	_blur.amount = speed_factor * 0.2 + _boost * 0.8 if motion_blur_enabled else 0.0
 	_blur.boost = _boost
 	_keep_car_sharp(car)
 	_snap = false
