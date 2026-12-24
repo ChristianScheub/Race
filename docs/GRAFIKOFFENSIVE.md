@@ -49,18 +49,20 @@ Auftraggeber: Ziel ist beinahe Real Racing 3, davon sind wir weit weg.
 
 Die Arbeit war bisher über drei Strecken und sechs Autos verteilt. Jetzt gilt: **ein Bild** muss überzeugen, erst dann wird übertragen.
 
-**Das Schaubild:** Alpenpass bei Tageslicht, Start/Ziel und die erste Kurve, ein Auto (Axon One) in der Verfolgerkamera, Stufe Hoch, Forward+, 2400×1080. Die UX-Prüfung legt es direkt neben ein Bild aus Real Racing 3 und urteilt je Punkt.
+**Das Schaubild:** Alpenpass am späten Nachmittag (noch Tageslicht), Start/Ziel und die erste Kurve, ein Auto (Axon One) in der Verfolgerkamera, Stufe Hoch, Forward+, 2400×1080. Die UX-Prüfung legt es direkt neben ein Bild aus Real Racing 3 und urteilt je Punkt.
 
 | Punkt | Maßstab | Paket |
 |---|---|---|
-| Himmel und Umgebungslicht | echtes Foto-HDRI (Poly Haven), Sonne passend dazu | Strecken |
+| Himmel und Umgebungslicht | Foto-HDRI mit Wolken und tiefer Sonne (Poly Haven), lange Schatten | Strecken |
 | Lack | Himmel und Umgebung spiegeln scharf, Klarlack, Flocken; kein mattes oder schwarzes Auto | Fahren, Autos |
 | Schatten | weicher, dichter Kontaktschatten, Schattenwurf von Bäumen und Häusern | Fahren, Strecken |
 | Licht gebacken | mit Blender Cycles: indirektes Licht und Verdeckung auf Gelände, Bauten, Leitplanken | Strecken |
 | Fahrbahn und Rand | Gummispuren, Flicken, Randsteine, Kies, dichtes Gras als Karten | Strecken |
 | Bäume, Felsen, Bauten | gescannte Modelle und Fotomaterial, keine selbstgebauten Grundformen im Blickfeld | Strecken |
-| Leben | Tribüne, Zuschauer, Fahnen, Werbebanden | Strecken |
+| Streckenrand | dichte Baumwände beiderseits, Fangzaun, wenige matte Banden; **keine Zuschauer** | Strecken |
 | Karosserie | keine Dellen, saubere Fugen, Leuchten mit Tiefe | Autos |
-| Farbe | Tonemapping und Farbkorrektur wie ein Foto, weder flau noch überstrahlt | Fahren |
+| Farbe | ein gedeckter Farbklang wie bei einem Foto, dunkles Grün, keine Bonbonfarben | Fahren, Strecken |
 
 Reihenfolge: Zuerst der Deadlock (Autos, Fahren), das Schaubild läuft parallel (Strecken). Nachtstrecken folgen danach; bei Tageslicht ist Fotorealismus am besten erreichbar.
+
+Stand nach dem Vergleich mit fünf Real-Racing-3-Bildern (`docs/ux/BOMBE.md`): Die Wirkung kommt aus Himmel, Licht, Farbklang, Baumwänden und spiegelndem Lack, nicht aus mehr Geometrie. Keine weiteren Objekte und Bauten.
