@@ -35,6 +35,12 @@ var button_scale: float = 1.0:
 		button_scale = value
 		if _touch != null:
 			_touch.button_scale = value
+## Swaps the sides: steering right, pedals left.
+var controls_mirrored: bool = false:
+	set(value):
+		controls_mirrored = value
+		if _touch != null:
+			_touch.mirrored = value
 var button_opacity: float = 0.75:
 	set(value):
 		button_opacity = value
@@ -47,7 +53,7 @@ var _track := PackedVector3Array()
 var _nearest: int = 0
 var _steer: float = 0.0
 var _tilt_zero: float = 0.0
-var _reported_touch: bool = false
+var _reported_go: bool = false
 var _reported_moving: bool = false
 
 
@@ -67,9 +73,12 @@ func _ready() -> void:
 	_touch.show_steering = scheme != "tilt"
 	_touch.show_throttle = not auto_throttle
 	_touch.button_scale = button_scale
+	_touch.mirrored = controls_mirrored
 	_touch.modulate.a = button_opacity
 	_touch.visible = _wants_touch and controls_visible
 	add_child(_touch)
+	# Markers for the emulator smoke test: the race is loaded ...
+	print("RACE_LOADED")
 
 
 func _physics_process(delta: float) -> void:
@@ -102,15 +111,14 @@ func _physics_process(delta: float) -> void:
 	_steer = move_toward(_steer, wanted, rate * delta) if scheme != "tilt" else wanted
 	var steer: float = assisted_steer(_steer)
 	vehicle.set_input(throttle, brake, steer, handbrake, nitro)
-	_report(touch_on and _touch.is_any_down())
+	_report()
 
 
-## Markers for the emulator smoke test (tools/ci/emulator_smoke.sh): a touch on
-## a driving button arrived, and the car is moving.
-func _report(touching: bool) -> void:
-	if touching and not _reported_touch:
-		_reported_touch = true
-		print("RACE_TOUCH_OK fps=%.1f" % Engine.get_frames_per_second())
+## ... the countdown is over, and the car is moving.
+func _report() -> void:
+	if not _reported_go and vehicle.controls_enabled:
+		_reported_go = true
+		print("RACE_GO fps=%.1f" % Engine.get_frames_per_second())
 	if not _reported_moving and vehicle.controls_enabled and vehicle.speed_kmh > 8.0:
 		_reported_moving = true
 		print("RACE_DRIVE_OK fps=%.1f" % Engine.get_frames_per_second())

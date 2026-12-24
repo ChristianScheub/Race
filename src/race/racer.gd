@@ -4,6 +4,8 @@ extends RefCounted
 
 var name: String = ""
 var car_id: String = ""
+## Id in data/events/drivers.json, empty for nameless opponents.
+var driver_id: String = ""
 var is_player: bool = false
 var vehicle: Node3D
 var driver: AiDriver
