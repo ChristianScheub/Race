@@ -116,11 +116,6 @@ def grass(t):
         if any((q[0] - a) ** 2 + (q[2] - b) ** 2 < min(r, 9.0) ** 2 for a, b, r in t.taken):
             continue
         t.scaled("Meadow", (q[0], t.height(q[0], q[2]) - 0.05, q[2]), t.rng.uniform(0, 6.3), t.rng.uniform(0.28, 0.55))
-    # short blades creeping into the gravel in front of the rail
-    for s in np.arange(2.0, GRASS_END, 0.55):
-        for side in (-1, 1):
-            q = t.at(s + t.rng.uniform(-0.3, 0.3), side * (WALL - 0.3 - 0.9 * t.rng.random() ** 2), -0.02)
-            t.scaled("Meadow", q, t.rng.uniform(0, 6.3), t.rng.uniform(0.07, 0.17))
 
 
 def dress(t):
