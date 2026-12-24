@@ -8,7 +8,10 @@ const FLAME_SHADER := preload("res://src/fx/nitro_flipbook.gdshader")
 ## Rendered with tools/blender/fx/render_flipbooks.py.
 const FLAME_FRAMES := preload("res://src/fx/textures/nitro_flame.png")
 const SMOKE_FRAMES := preload("res://src/fx/textures/smoke.png")
-const FLAME_LENGTH: float = 1.3
+const FLAME_LENGTH: float = 1.6
+## The flames dip a little, so the chase camera sees their length and not only
+## their round end.
+const FLAME_DIP_DEG: float = 11.0
 
 var _vehicle: Vehicle
 var _smoke: Array[GPUParticles3D] = []
@@ -201,11 +204,16 @@ func _smoke_emitter() -> GPUParticles3D:
 	process.gravity = Vector3(0, 0.5, 0)
 	process.angle_min = -180.0
 	process.angle_max = 180.0
-	process.damping_min = 0.5
-	process.damping_max = 1.0
+	process.damping_min = 6.0
+	process.damping_max = 11.0
 	process.scale_min = 0.8
 	process.scale_max = 1.3
-	process.scale_curve = _growth(0.7, 2.1)
+	process.scale_curve = _growth(0.9, 2.2)
+	# The cloud is dragged along for a moment; left fully behind, it would be
+	# out of the picture at speed.
+	process.inherit_velocity_ratio = 0.55
+	process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	process.emission_sphere_radius = 0.35
 	# Thin enough that the next corner stays visible (UX bar T9).
 	process.color_ramp = _ramp(PackedColorArray([Color(0.66, 0.66, 0.7, 0.0),
 			Color(0.66, 0.65, 0.69, 0.85), Color(0.5, 0.5, 0.54, 0.0)]), PackedFloat32Array([0.0, 0.12, 1.0]))
@@ -220,7 +228,7 @@ func _smoke_emitter() -> GPUParticles3D:
 	# One run through the frames over each particle's life.
 	process.anim_speed_min = 1.0
 	process.anim_speed_max = 1.0
-	return _emitter(60, 1.5, quad, process, false)
+	return _emitter(110, 1.2, quad, process, false)
 
 
 ## Two crossed planes starting at the pipe and reaching backwards (+Z).
@@ -241,6 +249,23 @@ func _flame(seed_value: float) -> Node3D:
 		plane.position.z = FLAME_LENGTH * 0.5
 		plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(plane)
+	root.rotation_degrees.x = FLAME_DIP_DEG
+	# Glow at the pipe, always facing the camera.
+	var glow := QuadMesh.new()
+	glow.size = Vector2(0.42, 0.42)
+	var glow_material := StandardMaterial3D.new()
+	glow_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glow_material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	glow_material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	glow_material.albedo_texture = _puff
+	glow_material.albedo_color = Color(0.35, 0.65, 1.6, 0.85)
+	glow.material = glow_material
+	var halo := MeshInstance3D.new()
+	halo.mesh = glow
+	halo.position.z = 0.1
+	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(halo)
 	root.visible = false
 	return root
 

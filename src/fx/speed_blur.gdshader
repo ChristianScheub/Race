@@ -12,9 +12,9 @@ uniform vec2 car_radius = vec2(0.2, 0.2);
 
 void fragment() {
 	vec2 from_center = SCREEN_UV - vec2(0.5, 0.45);
-	float edge = smoothstep(0.22, 0.62, length(from_center));
+	float edge = smoothstep(0.36, 0.72, length(from_center));
 	float car = smoothstep(1.0, 1.45, length((SCREEN_UV - car_center) / max(car_radius, vec2(0.01))));
-	vec2 stride = from_center * amount * edge * car * 0.016;
+	vec2 stride = from_center * amount * edge * car * 0.008;
 	vec3 sum = vec3(0.0);
 	for (int i = 0; i < 10; i++) {
 		sum += texture(screen, SCREEN_UV - stride * float(i)).rgb;
