@@ -87,7 +87,7 @@ func _spawn_field() -> void:
 		var color: Color
 		if is_player:
 			racer.name = "Du"
-			data = Upgrades.apply(own, Profile.upgrades_of(own["id"]))
+			data = Profile.tuned(own)
 			color = Color(str(config["color"]))
 			player = racer
 		else:
@@ -114,6 +114,8 @@ func _spawn_field() -> void:
 		vehicle.transform = pose
 		add_child(vehicle)
 		vehicle.call("reset_to", pose)
+		if is_player:
+			CarLook.apply(vehicle, Profile.look_of(own["id"]), color)
 		vehicle.set("controls_enabled", false)
 		racer.vehicle = vehicle
 		if not is_player:
@@ -151,7 +153,7 @@ func _spawn_player_parts() -> void:
 
 func _setup_time_trial() -> void:
 	var key: String = "%s:time_trial:%d" % [config["track_id"], config["laps"]]
-	var car: Dictionary = Upgrades.apply(Catalog.car(str(config["car_id"])), Profile.upgrades_of(str(config["car_id"])))
+	var car: Dictionary = Profile.tuned(Catalog.car(str(config["car_id"])))
 	# Medal times follow from the distance and what the car can do.
 	var pace: float = float(car["top_speed_kmh"]) / 3.6 * 0.6
 	var base: float = rules.finish_distance / pace + 3.0
