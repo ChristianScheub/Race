@@ -1,0 +1,204 @@
+{
+	"series": [
+		{
+			"id": "rookie",
+			"name": "Einsteiger-Cup",
+			"class": "C",
+			"events": [
+				{
+					"id": "rookie_1",
+					"name": "Erste Runden",
+					"track_id": "harbor_night",
+					"mode": "circuit",
+					"laps": 2,
+					"opponents": 3,
+					"difficulty": "easy",
+					"reward": 4000
+				},
+				{
+					"id": "rookie_2",
+					"name": "Passfahrt",
+					"track_id": "alpine_pass",
+					"mode": "sprint",
+					"laps": 1,
+					"opponents": 4,
+					"difficulty": "easy",
+					"reward": 4500
+				},
+				{
+					"id": "rookie_3",
+					"name": "Wüstenstaub",
+					"track_id": "desert_loop",
+					"mode": "circuit",
+					"laps": 2,
+					"opponents": 5,
+					"difficulty": "easy",
+					"reward": 5000
+				},
+				{
+					"id": "rookie_4",
+					"name": "Gegen die Uhr",
+					"track_id": "harbor_night",
+					"mode": "time_trial",
+					"laps": 1,
+					"opponents": 0,
+					"difficulty": "medium",
+					"reward": 4500
+				}
+			]
+		},
+		{
+			"id": "street",
+			"name": "Nachtliga",
+			"class": "C",
+			"requires": {
+				"series": "rookie",
+				"medals": 6
+			},
+			"events": [
+				{
+					"id": "street_1",
+					"name": "Ausscheiden am Kai",
+					"track_id": "harbor_night",
+					"mode": "elimination",
+					"laps": 0,
+					"opponents": 5,
+					"difficulty": "medium",
+					"reward": 7000
+				},
+				{
+					"id": "street_2",
+					"name": "Querfahrer",
+					"track_id": "desert_loop",
+					"mode": "drift",
+					"laps": 1,
+					"opponents": 0,
+					"difficulty": "medium",
+					"reward": 7000
+				},
+				{
+					"id": "street_3",
+					"name": "Gipfelsturm",
+					"track_id": "alpine_pass",
+					"mode": "sprint",
+					"laps": 1,
+					"opponents": 5,
+					"difficulty": "medium",
+					"reward": 8000
+				},
+				{
+					"id": "street_4",
+					"name": "Hafenfinale",
+					"track_id": "harbor_night",
+					"mode": "circuit",
+					"laps": 3,
+					"opponents": 5,
+					"difficulty": "medium",
+					"reward": 9000
+				}
+			]
+		},
+		{
+			"id": "sport",
+			"name": "Sport-Serie",
+			"class": "B",
+			"requires": {
+				"series": "street",
+				"medals": 6
+			},
+			"events": [
+				{
+					"id": "sport_1",
+					"name": "Heißer Asphalt",
+					"track_id": "desert_loop",
+					"mode": "circuit",
+					"laps": 3,
+					"opponents": 5,
+					"difficulty": "medium",
+					"reward": 12000
+				},
+				{
+					"id": "sport_2",
+					"name": "Höhenrausch",
+					"track_id": "alpine_pass",
+					"mode": "sprint",
+					"laps": 1,
+					"opponents": 5,
+					"difficulty": "medium",
+					"reward": 12000
+				},
+				{
+					"id": "sport_3",
+					"name": "Quer durch den Hafen",
+					"track_id": "harbor_night",
+					"mode": "drift",
+					"laps": 2,
+					"opponents": 0,
+					"difficulty": "medium",
+					"reward": 13000
+				},
+				{
+					"id": "sport_4",
+					"name": "Der Letzte fliegt",
+					"track_id": "desert_loop",
+					"mode": "elimination",
+					"laps": 0,
+					"opponents": 5,
+					"difficulty": "hard",
+					"reward": 16000
+				}
+			]
+		},
+		{
+			"id": "elite",
+			"name": "Meisterklasse",
+			"class": "A",
+			"requires": {
+				"series": "sport",
+				"medals": 7
+			},
+			"events": [
+				{
+					"id": "elite_1",
+					"name": "Nachtrekord",
+					"track_id": "harbor_night",
+					"mode": "time_trial",
+					"laps": 2,
+					"opponents": 0,
+					"difficulty": "hard",
+					"reward": 22000
+				},
+				{
+					"id": "elite_2",
+					"name": "Alpenkönig",
+					"track_id": "alpine_pass",
+					"mode": "sprint",
+					"laps": 1,
+					"opponents": 5,
+					"difficulty": "hard",
+					"reward": 24000
+				},
+				{
+					"id": "elite_3",
+					"name": "Sonnenuntergang",
+					"track_id": "desert_loop",
+					"mode": "circuit",
+					"laps": 4,
+					"opponents": 5,
+					"difficulty": "hard",
+					"reward": 28000
+				},
+				{
+					"id": "elite_4",
+					"name": "Großes Finale",
+					"track_id": "harbor_night",
+					"mode": "circuit",
+					"laps": 5,
+					"opponents": 5,
+					"difficulty": "hard",
+					"reward": 36000
+				}
+			]
+		}
+	]
+}

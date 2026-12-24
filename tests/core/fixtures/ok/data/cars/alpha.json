@@ -1,0 +1,17 @@
+{
+  "id": "alpha",
+  "name": "Alpha",
+  "class": "C",
+  "model": "res://assets/cars/alpha/alpha.glb",
+  "mass_kg": 1200,
+  "top_speed_kmh": 220,
+  "accel_0_100_s": 6.8,
+  "handling": 0.6,
+  "braking": 0.6,
+  "nitro": 0.4,
+  "wheelbase_m": 2.55,
+  "track_width_m": 1.55,
+  "wheel_radius_m": 0.32,
+  "price": 0,
+  "default_color": "#c8102e"
+}
