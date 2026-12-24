@@ -1,6 +1,6 @@
 # Was bis „Bombe“ noch fehlt
 
-Stand: 24.12.2026, 18:15 UTC. Neu priorisiert nach dem Urteil „Auflösung und Effekte noch ultra unrealistisch“ (`docs/GRAFIKOFFENSIVE.md`). Gepflegt von der UX-Session.
+Stand: 24.12.2026, 18:45 UTC. Neu priorisiert nach dem Urteil „Auflösung und Effekte noch ultra unrealistisch“ (`docs/GRAFIKOFFENSIVE.md`). Gepflegt von der UX-Session.
 
 ## Wie belastbar das ist
 
@@ -34,14 +34,14 @@ Stand: 24.12.2026, 18:15 UTC. Neu priorisiert nach dem Urteil „Auflösung und 
 | 8 | **Kulisse:** Hochhäuser, Schiff, Brücke, ferne Berge, Felswände als Scan bzw. Panorama. | Strecken | Grundkörper |
 | 9 | **Nahe Flächen** mit 2048 px und Detail-Normalmap, ASTC. | Strecken | |
 | 10 | **Sechs Autos unterscheidbar:** gleiche Front, gleiche Leuchten, vier fast gleiche Umrisse. | Autos | |
-| 11 | **Garage und Menü:** Kontaktschatten, echte Halle statt schwarzer Felder. | Menüs | |
+| 11 | **Garage und Menü:** freigegeben (PR #34). Rest: Axon-Heck unter der Tafel bei 1280, Untertitel-Kontrast, Gelb wirkt wie Chrom. | Menüs | klein |
 | 12 | **Leben am Rand:** Masten, Fahnen, Bögen, Dampf, Zuschauer. | Strecken | |
 | 13 | **Touch-Knöpfe** im Spielstil statt großer dünner Kreise. | Fahren | |
 | 14 | **Rennmomente:** Ereignisanzeigen, Überholen, Zieleinlauf. | Menüs | |
 
 ## Schon gut
 
-- Acht Bildschirme freigegeben (Schnelles Rennen, Karriere, Pause, Credits, Ergebnis, Kampagne, Einstellungen, Renn-HUD).
+- Alle bisher gezeigten Bildschirme freigegeben, inklusive Hauptmenü, Garage und Dialogkarten.
 - Alle sechs Autos, alle drei Strecken sind geliefert.
 - Kamera, HUD-Anordnung, echte Asphalttextur, Blender-Bilder der Autos.
 

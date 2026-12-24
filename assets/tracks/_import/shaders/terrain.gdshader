@@ -7,6 +7,8 @@ uniform sampler2D rock_map : source_color, filter_linear_mipmap_anisotropic, rep
 uniform sampler2D snow_map : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D noise_map : filter_linear_mipmap, repeat_enable;
 uniform float snow_line = 235.0;
+uniform sampler2D rock_normal : filter_linear_mipmap, repeat_enable;
+uniform float desert = 0.0;
 uniform float all_rock = 0.0;
 uniform vec3 ground_a : source_color = vec3(0.77, 0.94, 0.72);
 uniform vec3 ground_b : source_color = vec3(1.06, 1.04, 0.86);
@@ -26,15 +28,23 @@ void fragment() {
 	// two scales of the same photo hide the tiling
 	vec3 grass = texture(grass_map, world.xz / 7.0).rgb * 0.55 + texture(grass_map, world.zx / 53.0).rgb * 0.45;
 	grass *= mix(ground_a, ground_b, variation.r);
-	vec3 weights = abs(n);
+	vec3 weights = pow(abs(n), vec3(4.0));
 	weights /= weights.x + weights.y + weights.z;
-	vec3 rock = texture(rock_map, world.zy / 14.0).rgb * weights.x + texture(rock_map, world.xz / 14.0).rgb * weights.y
-			+ texture(rock_map, world.xy / 14.0).rgb * weights.z;
+	// shift the rock photo about so that neither rows nor a grid show on large faces
+	vec3 warp = (texture(noise_map, (world.xz + world.y) / 43.0).rgb - 0.5) * 9.0;
+	vec3 wp = world + warp;
+	vec3 rock = texture(rock_map, wp.zy / 9.0).rgb * weights.x + texture(rock_map, wp.xz / 9.0).rgb * weights.y
+			+ texture(rock_map, wp.xy / 9.0).rgb * weights.z;
+	vec3 coarse = texture(rock_map, wp.yz / 31.0).rgb * weights.x + texture(rock_map, wp.zx / 37.0).rgb * weights.y
+			+ texture(rock_map, wp.yx / 31.0).rgb * weights.z;
+	rock = mix(rock, coarse, 0.45) * mix(0.75, 1.2, texture(noise_map, vec2(world.x + world.z, world.y * 2.5) / 29.0).g);
 	rock *= rock_tint * (0.8 + 0.5 * variation.g);
 	// far away the photos are stretched much larger, so they do not repeat as a pattern
 	float far = smoothstep(120.0, 650.0, length(CAMERA_POSITION_WORLD - world));
-	vec3 broad = texture(rock_map, world.zy / 170.0).rgb * weights.x + texture(rock_map, world.xz / 210.0).rgb * weights.y
-			+ texture(rock_map, world.xy / 170.0).rgb * weights.z;
+	vec3 turned = world + warp * 14.0;
+	vec3 broad = texture(rock_map, turned.zy / 170.0).rgb * weights.x + texture(rock_map, turned.xz / 210.0).rgb * weights.y
+			+ texture(rock_map, turned.xy / 170.0).rgb * weights.z;
+	broad = mix(broad, texture(rock_map, vec2(turned.x + turned.z, turned.y) / 97.0).rgb, 0.4);
 	rock = mix(rock, broad * rock_tint * (0.75 + 0.6 * variation.b), far);
 	grass = mix(grass, texture(grass_map, world.xz / 190.0).rgb * mix(ground_a, ground_b, variation.g), far);
 	// bare earth and stones break up the meadow
@@ -49,8 +59,22 @@ void fragment() {
 	colour = mix(colour, texture(snow_map, world.xz / 11.0).rgb, snow);
 	// thin blue haze with distance
 	colour = mix(colour, vec3(0.2, 0.27, 0.38), smoothstep(350.0, 1700.0, length(CAMERA_POSITION_WORLD - world)) * 0.55 * (1.0 - all_rock));
+	// desert floor: gravel fields, pale sand drifts and wind ripples
+	float stony = smoothstep(0.52, 0.66, texture(noise_map, world.xz / 23.0).r) * desert * (1.0 - steep) * (1.0 - all_rock);
+	colour = mix(colour, texture(rock_map, world.xz / 2.7).rgb * vec3(0.95, 0.72, 0.55), stony * 0.75);
+	float drift = smoothstep(0.5, 0.68, texture(noise_map, world.zx / 71.0).g) * desert * (1.0 - steep) * (1.0 - all_rock);
+	colour = mix(colour, colour * vec3(1.35, 1.28, 1.12), drift);
 	ALBEDO = colour;
 	ROUGHNESS = mix(0.95, 0.6, snow);
-	NORMAL_MAP = mix(texture(grass_normal, world.xz / 7.0).rgb, vec3(0.5, 0.5, 1.0), all_rock);
-	NORMAL_MAP_DEPTH = 0.8;
+	// relief from the photo normal maps, applied in world space (cliffs carry no UVs)
+	vec3 bx = texture(rock_normal, wp.zy / 9.0).rgb * 2.0 - 1.0;
+	vec3 by = texture(rock_normal, wp.xz / 9.0).rgb * 2.0 - 1.0;
+	vec3 bz = texture(rock_normal, wp.xy / 9.0).rgb * 2.0 - 1.0;
+	vec3 bumps = vec3(0.0, bx.y, bx.x) * weights.x + vec3(by.x, 0.0, by.y) * weights.y + vec3(bz.x, bz.y, 0.0) * weights.z;
+	vec3 soft = texture(grass_normal, world.xz / 7.0).rgb * 2.0 - 1.0;
+	bumps = mix(vec3(soft.x, 0.0, soft.y) * 0.8, bumps * 0.8, max(steep, stony)) * (1.0 - far * 0.7);
+	// ripples in the sand
+	bumps.xz += vec2(0.8, 0.6) * cos(dot(world.xz, vec2(0.8, 0.6)) * 9.0 + warp.x * 2.0) * 0.09 * desert * (1.0 - steep) * (1.0 - stony) * (1.0 - far);
+	bumps *= 1.0 + all_rock * 1.3;  // sheer faces need the grain to read as stone
+	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(n + bumps), 0.0)).xyz);
 }

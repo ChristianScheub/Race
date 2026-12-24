@@ -44,7 +44,7 @@ Alles von Poly Haven, CC0. Die Fotos und Scans werden beim Bauen geladen (`tools
 | https://polyhaven.com/a/shrub_04 | Rico Cilliers | CC0 | Büsche, als Karten gerendert (Wüstenring) |
 | https://polyhaven.com/a/namaqualand_boulder_02 | Greg Zaal, Rico Cilliers | CC0 | Felsen (Wüstenring) |
 | https://polyhaven.com/a/namaqualand_boulder_05 | Jenelle van Heerden, Dario Barresi | CC0 | Steine (Wüstenring) |
-| https://polyhaven.com/a/belfast_sunset_puresky | Greg Zaal, Dimitrios Savva, Jarod Guest | CC0 | Abendhimmel (Wüstenring) |
+| https://polyhaven.com/a/qwantani_sunset_puresky | Greg Zaal, Jarod Guest | CC0 | Abendhimmel (Wüstenring) |
 
 ## Autos
 

@@ -48,6 +48,7 @@ static func build(folder: String) -> Dictionary:
 		"containers": lit.call("containers_albedo.jpg", "", {"roughness": 0.6, "metallic": 0.2, "tint": Color(0.74, 0.74, 0.76)}),
 		"signs": lit.call("signs_albedo.jpg", "", {"roughness": 0.35, "emission_map": tex.call("signs_albedo.jpg"),
 				"emission_strength": 1.3}),
+		"tarp": lit.call("signs_albedo.jpg", "", {"roughness": 0.75, "tint": Color(0.7, 0.7, 0.7)}),
 		"facade": lit.call("facade_albedo.jpg", "", {"roughness": 0.3, "emission_map": tex.call("facade_emit.jpg"),
 				"emission_strength": 2.6, "light_amount": 0.0}),
 		"fence": lit.call("chainlink.png", "", {"roughness": 0.6, "metallic": 0.3, "cutout": 0.35,
@@ -68,10 +69,11 @@ static func _mountains(tex: Callable, make: Callable, lit: Callable) -> Dictiona
 				"centre_paint": Color(0.75, 0.55, 0.05)}),
 		"terrain": make.call("terrain", {"grass_map": tex.call("grass_albedo.jpg"),
 				"grass_normal": tex.call("grass_normal.jpg"), "rock_map": tex.call("rock_albedo.jpg"),
-				"snow_map": tex.call("snow_albedo.jpg"), "noise_map": tex.call("noise.jpg")}),
+				"snow_map": tex.call("snow_albedo.jpg"), "noise_map": tex.call("noise.jpg"), "rock_normal": tex.call("rock_normal.jpg")}),
 		"cliff": make.call("terrain", {"grass_map": tex.call("grass_albedo.jpg"),
 				"grass_normal": tex.call("grass_normal.jpg"), "rock_map": tex.call("rock_albedo.jpg"),
-				"snow_map": tex.call("snow_albedo.jpg"), "noise_map": tex.call("noise.jpg"), "all_rock": 1.0}),
+				"snow_map": tex.call("snow_albedo.jpg"), "noise_map": tex.call("noise.jpg"), "rock_normal": tex.call("rock_normal.jpg"), "all_rock": 1.0,
+				"rock_tint": Color(0.78, 0.77, 0.76)}),
 		"concrete": lit.call("concrete_albedo.jpg", "concrete_normal.jpg", {"roughness": 0.85}),
 		"wood": lit.call("concrete_albedo.jpg", "concrete_normal.jpg", {"roughness": 0.8, "tint": Color(0.45, 0.27, 0.15)}),
 		"steel": lit.call("metal_albedo.jpg", "metal_normal.jpg", {"roughness": 0.38, "metallic": 0.75}),
@@ -81,7 +83,8 @@ static func _mountains(tex: Callable, make: Callable, lit: Callable) -> Dictiona
 	var folder: String = (result["road"] as ShaderMaterial).get_shader_parameter("albedo_map").resource_path.get_base_dir()
 	for card: String in ["fir_a", "fir_b", "quiver", "shrub", "tuft"]:
 		if ResourceLoader.exists("%s/%s.png" % [folder, card]):
-			result[card] = lit.call(card + ".png", "", {"roughness": 1.0, "cutout": 0.45, "foliage": 1.0})
+			result[card] = lit.call(card + ".png", "", {"roughness": 1.0, "cutout": 0.45, "foliage": 1.0,
+					"tint": Color(0.55, 0.62, 0.42) if card == "tuft" else Color(0.9, 0.92, 0.85)})
 	for model: String in ["rock_moss_set_01", "boulder_01", "namaqualand_boulder_02", "namaqualand_boulder_05",
 			"concrete_road_barrier", "old_tyre"]:
 		if ResourceLoader.exists("%s/%s_albedo.jpg" % [folder, model]):
@@ -95,7 +98,8 @@ static func _mountains(tex: Callable, make: Callable, lit: Callable) -> Dictiona
 			var ground := result[key] as ShaderMaterial
 			ground.set_shader_parameter("ground_a", Color(0.82, 0.66, 0.55))
 			ground.set_shader_parameter("ground_b", Color(1.05, 0.9, 0.72))
-			ground.set_shader_parameter("rock_tint", Color(1.1, 0.78, 0.6))
+			ground.set_shader_parameter("rock_tint", Color(0.9, 0.76, 0.68))
 			ground.set_shader_parameter("snow_line", 9000.0)
+			ground.set_shader_parameter("desert", 1.0)
 		(result["road"] as ShaderMaterial).set_shader_parameter("centre_paint", Color(0.8, 0.45, 0.05))
 	return result
