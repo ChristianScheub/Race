@@ -51,8 +51,11 @@ func test_garage_goes_through_the_car_pictures() -> void:
 	await _press("axon")
 	assert_eq(_app.screen_name, "garage")
 	assert_false(_profile.owns("axon"))
+	# The car on the stage is the one the card promised, not the own one.
+	assert_eq(_app.showroom.car_id(), "axon")
 	await _press("BackButton")
 	assert_eq(_app.screen_name, "cars")
+	assert_eq(_app.showroom.car_id(), _profile.selected_car)
 
 
 func test_quick_race_card_shows_the_selected_car() -> void:

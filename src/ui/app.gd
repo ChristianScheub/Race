@@ -98,6 +98,11 @@ func _show(name: String, params: Dictionary) -> void:
 	screen.app = self
 	screen.params = params
 	screen.name = name
+	# The own car first: a screen that shows another one (garage, dialogue)
+	# does so while it is built, and that must stay.
+	if showroom != null:
+		var car: Dictionary = Catalog.car(Profile.selected_car)
+		showroom.show_car(car, Profile.color_of(car), Profile.look_of(car["id"]))
 	_ui.add_child(screen)
 	if showroom != null:
 		showroom.framing = clampf(screen.car_framing, -0.5, 0.5)
@@ -107,9 +112,6 @@ func _show(name: String, params: Dictionary) -> void:
 		# A dialogue shows the speaker's car, above its text panel.
 		showroom.lift = 0.14 if name == "dialog" else 0.0
 		showroom.set_place(screen.backdrop)
-		if name != "dialog":
-			var car: Dictionary = Catalog.car(Profile.selected_car)
-			showroom.show_car(car, Profile.color_of(car), Profile.look_of(car["id"]))
 
 
 func _close_screen() -> void:
