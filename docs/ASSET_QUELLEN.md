@@ -9,7 +9,7 @@ Alle fremden Assets mit Quelle, Autor und Lizenz. CC-BY-Einträge müssen auch i
 | `studio/photo/garage.jpg` (HDRI, 4k, HDR-kodiert als JPG) | https://polyhaven.com/a/empty_warehouse_01 | Sergej Majboroda | CC0 |
 | `studio/photo/alpine_pass.jpg` (ebenso) | https://polyhaven.com/a/tief_etz | Adrian Kubasa | CC0 |
 | `studio/photo/desert_loop.jpg` (ebenso) | https://polyhaven.com/a/goegap_road | Greg Zaal, James Ray Cock | CC0 |
-| `studio/photo/harbor_night.jpg` (ebenso) | https://polyhaven.com/a/modern_buildings_night | Greg Zaal | CC0 |
+| `studio/photo/harbor_night.jpg` | selbst modelliert und gerendert (`tools/blender/menu/render_harbor_photo.py`), erfundener Kai; Bodentextur „Asphalt 02“ (Rob Tuytel, CC0, https://polyhaven.com/a/asphalt_02) | – | – |
 | `studio/shadow/*.png` | selbst gebacken (`tools/blender/menu/bake_shadows.py`) | – | – |
 | `fonts/Barlow*.ttf` | https://github.com/google/fonts/tree/main/ofl/barlow und `barlowcondensed` | The Barlow Project Authors | SIL OFL 1.1 (`fonts/OFL.txt`) |
 

@@ -12,7 +12,7 @@ const PLACES: Dictionary = {
 	"garage": {"yaw": 0.913, "height": 1.6, "radius": 14.0, "exposure": 0.6, "light": 1.9, "mirror": 0.6},
 	"alpine_pass": {"yaw": 0.86, "height": 1.6, "radius": 30.0, "exposure": 1.0, "light": 1.3, "mirror": 0.0},
 	"desert_loop": {"yaw": 0.5, "height": 1.6, "radius": 60.0, "exposure": 0.9, "light": 1.2, "mirror": 0.0},
-	"harbor_night": {"yaw": 0.08, "height": 1.6, "radius": 18.0, "exposure": 0.28, "light": 2.6, "mirror": 0.5},
+	"harbor_night": {"yaw": 0.61, "height": 1.6, "radius": 23.0, "exposure": 1.5, "light": 4.5, "mirror": 0.25},
 }
 ## Render layer of floor and contact shadow: the reflection camera skips it.
 const FLOOR_LAYER: int = 2

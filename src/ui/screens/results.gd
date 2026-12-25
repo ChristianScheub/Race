@@ -72,6 +72,8 @@ func _build() -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	right.add_child(scroll)
 	var panel := PanelContainer.new()
+	# Solid: the car behind must not shine through the standings.
+	panel.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.PANEL_SOLID, Color(1, 1, 1, 0.18), 0.0, 8, 4.0))
 	panel.size_flags_horizontal = SIZE_EXPAND_FILL
 	scroll.add_child(panel)
 	var table: VBoxContainer = Ui.column(8)
@@ -79,10 +81,10 @@ func _build() -> void:
 	if result["racers"].size() > 1:
 		for i in result["racers"].size():
 			var racer: Dictionary = result["racers"][i]
-			var row: HBoxContainer = Ui.row(16)
+			var row: HBoxContainer = Ui.row(8)
 			var tint: String = "Accent" if racer["is_player"] else "Heading"
 			var place_label: Label = Ui.label("%d." % (i + 1), tint)
-			place_label.custom_minimum_size.x = 56
+			place_label.custom_minimum_size.x = 44
 			row.add_child(place_label)
 			var who: Label = Ui.label("%s%s" % ["▶ " if racer["is_player"] else "", racer["name"]], tint)
 			who.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -90,7 +92,7 @@ func _build() -> void:
 			row.add_child(Ui.label(str(Catalog.car(racer["car_id"])["name"]), "Muted"))
 			var time: Label = Ui.label("raus" if racer["eliminated"] else
 					("—" if mode == "elimination" else Hud.format_time(racer["time"])), tint, HORIZONTAL_ALIGNMENT_RIGHT)
-			time.custom_minimum_size.x = 160
+			time.custom_minimum_size.x = 132
 			row.add_child(time)
 			if racer["is_player"]:
 				# The own line stands out by size and a plate, not by colour alone.
@@ -119,13 +121,13 @@ func _build() -> void:
 	buttons.alignment = BoxContainer.ALIGNMENT_END
 	var table_button: Button = Ui.button("TABELLE" if result["racers"].size() > 1 else "ZIELE", func() -> void:
 		scroll.visible = not scroll.visible
-		above.visible = not scroll.visible, "", Vector2(170, 120))
+		above.visible = not scroll.visible, "", Vector2(160, 120))
 	table_button.name = "table"
 	buttons.add_child(table_button)
-	var again: Button = Ui.button("NOCHMAL", func() -> void: app.call("restart_race"), "", Vector2(220, 120))
+	var again: Button = Ui.button("NOCHMAL", func() -> void: app.call("restart_race"), "", Vector2(200, 120))
 	again.name = "again"
 	buttons.add_child(again)
-	var next: Button = Ui.button("WEITER  ›", func() -> void: app.call("leave_results"), "Primary", Vector2(300, 120))
+	var next: Button = Ui.button("WEITER  ›", func() -> void: app.call("leave_results"), "Primary", Vector2(280, 120))
 	next.name = "continue"
 	buttons.add_child(next)
 	right.add_child(buttons)

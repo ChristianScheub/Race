@@ -1,6 +1,6 @@
 """The photo backgrounds of the game: an HDRI packed into a small JPG.
 
-    python3 tools/blender/menu/pack_photos.py <hdri dir>
+    python3 tools/blender/menu/pack_photos.py <hdri dir> [names]
 
 Needs `pip install bpy pillow` and the 4k .hdr files (CC0, Poly Haven, see
 docs/ASSET_QUELLEN.md). Light above 1 survives as v = (L / (1 + L)) ^ (1/2.2);
@@ -20,7 +20,7 @@ PHOTOS = {
     "garage": "empty_warehouse_01",
     "alpine_pass": "tief_etz",
     "desert_loop": "goegap_road",
-    "harbor_night": "modern_buildings_night",
+    "harbor_night": "harbor_quay",  # our own, see render_harbor_photo.py
 }
 BRIGHTEST = 16.0
 
@@ -40,4 +40,5 @@ def pack(name, photo, hdri_dir):
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     for name, photo in PHOTOS.items():
-        pack(name, photo, sys.argv[1])
+        if len(sys.argv) == 2 or name in sys.argv[2:]:
+            pack(name, photo, sys.argv[1])
