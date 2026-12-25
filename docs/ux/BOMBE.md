@@ -25,6 +25,26 @@ Das Video lag der UX-Session nicht vor.
 
 **Prüfbedingungen ab Merge von PR #83** (Godot 4.8, Koordination): Handys nutzen den Renderer `mobile` in Stufe „Mittel“, höchstens 1080 Zeilen. Dann werden Bilder unter genau diesen Bedingungen bewertet, nicht in Forward+ „Hoch“.
 
+## Strengerer Maßstab (Auftraggeber, 25.12.2026)
+
+Autos müssen wie echte Serienwagen wirken (Niveau Daimler/BMW, ohne Nachbau); Strecke ohne Löcher auf allen Stufen; Auflösung fotorealistisch.
+
+**Die Freigaben der sechs Automodelle (PR #58, #65, #73) ziehe ich zurück.** Sie galten gegen „kein Spielzeug“, nicht gegen Serienwagen. Vergleich mit Serienwagen aus den Real-Racing-3-Bildern (Spiel-Renderings, keine Fotos) und Fachwissen.
+
+| Autos: die drei größten Mängel | Prüfung |
+|---|---|
+| 1. Alle sechs sind derselbe flache Konzept-Sportwagen | verschiedene Bauformen (Kompakt, Limousine, Coupé, Sportwagen) mit Säulen, Fensterlinie, Bodenfreiheit; Umrisse klar verschieden |
+| 2. Serienmerkmale fehlen | Fugen von Türen, Hauben, Tankklappe; Türgriffe; Fensterrahmen; Blinker; Kennzeichenmulde; eigenes erfundenes Emblem |
+| 3. Leuchten sind dünne Striche bzw. flache Flächen | Gehäuse mit Glas, Projektoren, Reflektor; Rücklicht mit Volumen |
+
+| Strecke: die drei größten Mängel | Prüfung |
+|---|---|
+| 1. Löcher in der Welt, durchscheinendes Foto, Straßenende (Gerätetest) | Bilder alle 10 % auf jeder Grafikstufe ohne Loch |
+| 2. Bildrate 16–23 fps; alles, was sie mit Auflösung erkauft, macht unscharf | ≥ 30 fps bei voller Auflösung auf dem Testgerät |
+| 3. Wiederholung (Baum, Rissmuster) | auf 200 m kein erkennbares Muster |
+
+Für die ganze Strecke und alle Stufen lagen noch keine Bilder vor.
+
 ## Korrektur: Spielbilder statt Vorschauskript
 
 „Auto fast schwarz“ und „nur 17 % breit“ stammten aus `tools/blender/tracks/preview.gd` (eigene Kamera, eigener Lack). In den Spielbildern (`claude/driving`, `alpenpass_spiel_*`) ist der Lack rot mit Glanz und das Auto rund 29 % breit: beide Punkte sind dort erfüllt. **Kamera und Lack werden nur noch an Spielbildern bewertet.**
@@ -65,7 +85,7 @@ Motiv: später Nachmittag, keine Zuschauer (Koordination). Empfehlung: flache, b
 
 ## 2. Auto
 
-**Alle sechs Modelle freigegeben** (PR #58, #65, #73). Offen für den Satz: eigene Front/Leuchtensignatur je Auto, Reifenaufschrift, Lackierungen.
+Modellfreigaben zurückgezogen, siehe „Strengerer Maßstab“.
 
 | Rang | Was | Prüfung | Paket |
 |---|---|---|---|
