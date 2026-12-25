@@ -24,8 +24,6 @@ if __name__ == "__main__":
         subprocess.run([sys.executable, "-I", os.path.join(HERE, "fetch_ph.py"), work, track_id], check=True)
         tex = os.path.join(harbor.ROOT, "assets", "tracks", track_id, "tex")
         subprocess.run([sys.executable, os.path.join(HERE, "textures.py"), work, tex, track_id], check=True)
-        if track_id == "alpine_pass":
-            subprocess.run([sys.executable, os.path.join(HERE, "showcase_cards.py"), work, tex], check=True)
         builder(work).build()
         if track_id == "alpine_pass":
             subprocess.run([sys.executable, os.path.join(HERE, "backdrop.py"), work, os.path.dirname(tex)], check=True)

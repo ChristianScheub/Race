@@ -75,11 +75,14 @@ def fences(t):
 def tree_walls(t):
     """Three staggered ranks of firs on both sides: a broken skyline instead of bare slopes."""
     from alpine import WALL
-    ranks = ((4.5, 11.0, 6.0, 11.0, 2.6), (11.0, 22.0, 10.0, 16.0, 3.0), (22.0, 48.0, 13.0, 20.0, 2.4))
+    ranks = ((4.5, 11.0, 5.0, 11.0, 4.0), (11.0, 22.0, 9.0, 17.0, 4.5), (22.0, 45.0, 12.0, 21.0, 4.0))
     for near, far, low, high, step in ranks:
         for s in np.arange(0.0, GRASS_END + 40, step):
             for side in (-1, 1):
-                q = t.at(s + t.rng.uniform(-1.4, 1.4), side * (WALL + t.rng.uniform(near, far)))
+                # clumps with gaps between them, so the photo's forest and sky show through
+                if np.sin(s / 17.0 + side * 2.0 + near) + 0.5 * np.sin(s / 7.3 + near * 3.0) < -0.35:
+                    continue
+                q = t.at(s + t.rng.uniform(-2.0, 2.0), side * (WALL + t.rng.uniform(near, far)))
                 if t.track.nearest([(q[0], q[2])])[0][0] < WALL + near - 0.5:
                     continue
                 if any((q[0] - a) ** 2 + (q[2] - b) ** 2 < min(r, 8.0) ** 2 for a, b, r in t.taken):
@@ -93,7 +96,7 @@ def grass(t):
     tree_walls(t)
     t.cards["meadow"] = (1.4, 0.6)
     t.card("Meadow", "meadow")
-    for _ in range(19000):
+    for _ in range(6000):
         s = t.rng.uniform(0.0, GRASS_END)
         side = 1 if t.rng.random() < 0.5 else -1
         # thickest just behind the rail
@@ -103,7 +106,7 @@ def grass(t):
             continue
         if any((q[0] - a) ** 2 + (q[2] - b) ** 2 < min(r, 9.0) ** 2 for a, b, r in t.taken):
             continue
-        t.scaled("Meadow", (q[0], t.height(q[0], q[2]) - 0.05, q[2]), t.rng.uniform(0, 6.3), t.rng.uniform(0.28, 0.55))
+        t.scaled("Meadow", (q[0], t.height(q[0], q[2]) - 0.05, q[2]), t.rng.uniform(0, 6.3), t.rng.uniform(0.34, 0.66))
 
 
 def dress(t):

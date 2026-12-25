@@ -13,7 +13,7 @@ SETS = {
                     "textures": ["asphalt_pit_lane", "concrete_floor_worn_001", "rusty_metal_02", "red_sand", "cliff_side"],
                     "models": ["quiver_tree_02", "shrub_04", "namaqualand_boulder_02", "namaqualand_boulder_05",
                                "concrete_road_barrier", "old_tyre"]},
-    "alpine_pass": {"hdri": ("table_mountain_1_puresky", "2k"), "backdrop": "alps_field",
+    "alpine_pass": {"hdri": ("lilienstein", "2k"), "backdrop": "lilienstein",
                     "textures": ["asphalt_pit_lane", "concrete_floor_worn_001", "rusty_metal_02",
                                  "aerial_grass_rock", "rock_face_03", "snow_02",
                                  "brown_planks_05", "painted_plaster_wall", "grey_roof_tiles", "old_stone_wall"],
@@ -48,7 +48,7 @@ if __name__ == "__main__":
     save(files(name)["hdri"][size]["hdr"], f"{out}/sky_{sys.argv[2]}.hdr")
     if "backdrop" in chosen:
         for size in ("8k",):
-            save(files(chosen["backdrop"])["hdri"][size]["hdr"], f"{out}/alps_{size}.hdr")
+            save(files(chosen["backdrop"])["hdri"][size]["hdr"], f"{out}/backdrop_{size}.hdr")
     for name in chosen["textures"]:
         info = files(name)
         for key, short in (("Diffuse", "diff"), ("nor_gl", "normal"), ("Rough", "rough")):
