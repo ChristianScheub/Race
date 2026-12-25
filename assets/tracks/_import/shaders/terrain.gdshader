@@ -78,7 +78,7 @@ void fragment() {
 	// patches of low shrubs and young trees darken the meadow away from the road
 	float scrub = smoothstep(0.5, 0.6, texture(noise_map, world.xz / 29.0).g * 0.6 + texture(noise_map, world.xz / 8.0).r * 0.4)
 			* smoothstep(25.0, 70.0, distance(CAMERA_POSITION_WORLD, world)) * meadow_land;
-	grass = mix(grass, grass * vec3(0.42, 0.55, 0.36), scrub);
+	grass = mix(grass, grass * vec3(0.66, 0.78, 0.56), scrub);
 	float snow = smoothstep(-12.0, 25.0, world.y - snow_line + (variation.b - 0.5) * 90.0) * smoothstep(0.45, 0.2, 1.0 - n.y);
 	steep = max(steep, all_rock);
 	snow *= 1.0 - all_rock;

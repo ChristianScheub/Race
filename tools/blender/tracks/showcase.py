@@ -125,7 +125,7 @@ def bake_occlusion(t, folder, size=2048):
     scene.collection.objects.link(receiver)
     hidden = []
     for ob in scene.collection.objects:
-        flat_or_leaf = ob.name.startswith(("Ground", "Terrain", "Road", "TreeA", "TreeB", "TreeC", "TreeD", "Fern", "BushA", "BushB", "Shrub", "Tuft", "Meadow", "Barrier", "Kerb", "Fence"))
+        flat_or_leaf = ob.name.startswith(("Ground", "Terrain", "Road", "TreeA", "TreeB", "TreeC", "TreeD", "Fern", "BushA", "BushB", "Shrub", "Tuft", "Meadow", "Barrier", "Kerb", "Fence", "Woods"))
         if ob is not receiver and flat_or_leaf and not ob.hide_render:
             ob.hide_render = True
             hidden.append(ob)

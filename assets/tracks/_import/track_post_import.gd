@@ -6,6 +6,8 @@ extends EditorScenePostImport
 ##  * far things get view distances, the road collision mesh is hidden.
 
 const CELL := 150.0
+## Kinds that are cheap per copy and seen from afar: fewer, larger batches that cast no shadow.
+const WIDE_CELL: Dictionary = {"Woods": 700.0}
 ## Metres up to which instanced props are drawn; kinds not listed are always drawn.
 const PROP_DISTANCE: Dictionary = {"Jersey": 170.0, "Barrel": 130.0, "Drum": 130.0, "Crate": 130.0, "Tyre": 130.0, "Tuft": 90.0, "Meadow": 70.0, "TreeA": 230.0, "TreeB": 230.0, "TreeC": 230.0, "TreeD": 230.0, "Fern": 60.0, "BushA": 120.0, "BushB": 120.0, "Stones": 140.0, "Boulder": 320.0, "Shrub": 200.0, "Mast": 600.0, "Flag0": 300.0, "Flag1": 300.0}
 const BOX_SWITCH := 190.0
@@ -42,7 +44,8 @@ func _post_import(scene: Node) -> Object:
 		if instance.get_parent() != scene or instance.get_child_count() > 0:
 			continue
 		var at := instance.transform.origin
-		var key := "%s_%d_%d" % [parts[0], floori(at.x / CELL), floori(at.z / CELL)]
+		var cell: float = WIDE_CELL.get(parts[0], CELL)
+		var key := "%s_%d_%d" % [parts[0], floori(at.x / cell), floori(at.z / cell)]
 		if not groups.has(key):
 			groups[key] = []
 		groups[key].append(instance)
@@ -75,6 +78,8 @@ func _post_import(scene: Node) -> Object:
 		batch.name = "Batch_" + key
 		batch.multimesh = multi
 		var kind := key.get_slice("_", 0)
+		if WIDE_CELL.has(kind):
+			batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if PROP_DISTANCE.has(kind):
 			# measured to the centre of the batch, so allow for half a cell on top
 			batch.visibility_range_end = float(PROP_DISTANCE[kind]) + CELL * 0.5
