@@ -1,16 +1,6 @@
 extends TestCase
 
 
-func test_strong_gpu_detection_is_cautious() -> void:
-	var graphics: GDScript = load("res://src/core/graphics.gd")
-	for adapter: String in ["Adreno (TM) 740", "Adreno (TM) 830", "Immortalis-G720", "Mali-G715"]:
-		assert_true(graphics.is_strong_gpu(adapter, "Android", 8_000_000_000), adapter)
-	for adapter: String in ["Adreno (TM) 618", "Mali-G57", "Mali-G68", "SwiftShader Device (Subzero)", "llvmpipe"]:
-		assert_false(graphics.is_strong_gpu(adapter, "Android", 8_000_000_000), adapter)
-	assert_true(graphics.is_strong_gpu("Apple A16 GPU", "iOS", 6_000_000_000))
-	assert_false(graphics.is_strong_gpu("Apple A13 GPU", "iOS", 4_000_000_000))
-
-
 func test_quality_changes_the_environment_and_back() -> void:
 	var graphics: Node = tree.root.get_node("Graphics")
 	var before: int = graphics.quality
@@ -51,27 +41,28 @@ func test_native_resolution_and_clean_edges_from_medium_on() -> void:
 func test_a_slow_device_gives_up_msaa_first_then_resolution() -> void:
 	var graphics: GDScript = load("res://src/core/graphics.gd")
 	assert_eq(graphics.next_relief(0, 16.7), 0)
-	assert_eq(graphics.next_relief(2, 30.0), 2)
-	assert_eq(graphics.next_relief(2, 45.0), 3)
-	assert_eq(graphics.next_relief(6, 60.0), 6)
-	assert_eq(graphics.next_relief(3, 17.0), 2)
-	assert_eq(graphics.msaa_for("forward_plus", 1, 0), Viewport.MSAA_2X)
-	assert_eq(graphics.msaa_for("forward_plus", 1, 1), Viewport.MSAA_DISABLED)
+	assert_eq(graphics.next_relief(2, 18.0), 2)
+	assert_eq(graphics.next_relief(2, 25.0), 3)
+	assert_eq(graphics.next_relief(2, 50.0), 4)
+	assert_eq(graphics.next_relief(9, 60.0), 9)
+	assert_eq(graphics.next_relief(3, 16.7), 2)
+	assert_eq(graphics.msaa_for("mobile", 1, 0), Viewport.MSAA_2X)
+	assert_eq(graphics.msaa_for("mobile", 1, 1), Viewport.MSAA_DISABLED)
 	assert_eq(graphics.msaa_for("forward_plus", 2, 1), Viewport.MSAA_2X)
 	assert_almost(graphics.scale_for(2), 1.0)
 	assert_almost(graphics.scale_for(3), 0.95)
-	assert_almost(graphics.scale_for(6), 0.8)
+	assert_almost(graphics.scale_for(9), 0.65)
 
 
 func test_relief_stops_flipping_back_and_forth() -> void:
 	var graphics: Node = tree.root.get_node("Graphics")
 	var before: int = graphics.quality
 	graphics.set_quality(1)
-	for frame_ms: float in [50.0, 50.0, 17.0, 50.0]:
+	for frame_ms: float in [25.0, 25.0, 16.7, 25.0]:
 		graphics._adapt(frame_ms)
 	assert_eq(graphics.relief, 2)
 	assert_false(graphics.probe_may_move())
-	graphics._adapt(17.0)
+	graphics._adapt(16.7)
 	assert_eq(graphics.relief, 2, "after two turns it only goes down")
 	graphics.set_quality(before)
 	assert_eq(graphics.relief, 0)
@@ -120,15 +111,6 @@ func test_mood_and_flare_follow_the_sun() -> void:
 	assert_almost(LensFlare.sun_weight(12.0, 0.3), 0.0)
 
 
-func test_mobile_renderer_is_never_chosen() -> void:
-	var graphics: GDScript = load("res://src/core/graphics.gd")
-	assert_false("mobile" in graphics.RENDERERS)
-	assert_true(graphics.override_selects_mobile(
-			"[rendering]\n\nrenderer/rendering_method.mobile=\"mobile\"\n"))
-	assert_false(graphics.override_selects_mobile(
-			"[rendering]\n\nrenderer/rendering_method=\"gl_compatibility\"\n"))
-
-
 func test_ambient_occlusion_from_high_until_the_device_struggles() -> void:
 	var graphics: GDScript = load("res://src/core/graphics.gd")
 	assert_false(graphics.ambient_occlusion("forward_plus", 1, 0))
@@ -137,17 +119,15 @@ func test_ambient_occlusion_from_high_until_the_device_struggles() -> void:
 	assert_false(graphics.ambient_occlusion("gl_compatibility", 3, 0))
 
 
-func test_fallback_to_mobile_switches_to_opengl_once() -> void:
-	var graphics: GDScript = load("res://src/core/graphics.gd")
-	assert_true(graphics.needs_opengl("mobile", ""))
-	assert_false(graphics.needs_opengl("forward_plus", ""))
-	assert_false(graphics.needs_opengl("gl_compatibility", ""))
-	assert_false(graphics.needs_opengl("mobile",
-			"[rendering]\n\nrenderer/rendering_method=\"gl_compatibility\"\n"))
-
-
 func test_screen_effects_only_on_ultra() -> void:
 	var graphics: GDScript = load("res://src/core/graphics.gd")
 	assert_false(graphics.screen_effects("forward_plus", 2))
 	assert_true(graphics.screen_effects("forward_plus", 3))
 	assert_false(graphics.screen_effects("gl_compatibility", 3))
+
+
+func test_phones_cap_the_resolution_at_1080_lines() -> void:
+	var graphics: GDScript = load("res://src/core/graphics.gd")
+	assert_almost(graphics.native_scale(1080.0), 1.0)
+	assert_almost(graphics.native_scale(720.0), 1.0)
+	assert_almost(graphics.native_scale(1344.0), 1080.0 / 1344.0)

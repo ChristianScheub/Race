@@ -5,20 +5,20 @@
 # Puts the binary path into $GITHUB_ENV as GODOT (or prints it).
 set -euo pipefail
 
-version="4.7.2"
+version="4.8"
 base="https://github.com/godotengine/godot-builds/releases/download/${version}-stable"
-templates_sha512="ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079"
+templates_sha512="1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307"
 
 case "$(uname -s)" in
 Linux)
 	archive="Godot_v${version}-stable_linux.x86_64.zip"
-	sha512="9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65"
+	sha512="3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b"
 	binary="Godot_v${version}-stable_linux.x86_64"
 	template_dir="$HOME/.local/share/godot/export_templates/${version}.stable"
 	;;
 Darwin)
-	archive="Godot_v${version}-stable_macos.universal.zip"
-	sha512="38aa16e5bba2083941fc5b3e54be0089bd4cc35e32415f5b9fd9a8a6a7b9818255d44532ea8ef94b5aef56c4b407c2d634fa4f657e4ebe681ebbf59b7bac69ca"
+	archive="Godot_v${version}-stable_macos.arm64.zip"
+	sha512="3df1db4f3b3ecfaf9d759166e3129881a3cf88e3c2ad9190cbd6d7831c42826aa13aa468e71d83c27368c6fabd0f5689b6902ce3ce350e60a04ac081ae8991b5"
 	binary="Godot.app/Contents/MacOS/Godot"
 	template_dir="$HOME/Library/Application Support/Godot/export_templates/${version}.stable"
 	;;

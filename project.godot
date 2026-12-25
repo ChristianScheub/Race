@@ -13,7 +13,7 @@ config_version=5
 config/name="Race"
 config/version="0.1.0"
 run/main_scene="res://scenes/ui/main.tscn"
-config/features=PackedStringArray("4.7", "Mobile")
+config/features=PackedStringArray("4.8", "Mobile")
 config/icon="res://src/core/icon.svg"
 config/project_settings_override="user://override.cfg"
 
@@ -106,10 +106,10 @@ glb_car_models=true
 
 [rendering]
 
-; Forward+ everywhere: the Mobile renderer of Godot 4.7.2 can deadlock on the
-; first start with the car models (godot#123060, fixed in 4.8). Devices without
-; Vulkan fall back to OpenGL as before.
+; Phones use the Mobile renderer (the deadlock of godot#123060 is fixed in 4.8),
+; computers use Forward+.
+
 renderer/rendering_method="forward_plus"
-renderer/rendering_method.mobile="forward_plus"
+renderer/rendering_method.mobile="mobile"
 textures/vram_compression/import_etc2_astc=true
 anti_aliasing/quality/msaa_3d=1
