@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dmvxksmo854oh"
-path.s3tc="res://.godot/imported/asphalt_rough.jpg-1776849e0cb209d0ef08093372f61bf5.s3tc.ctex"
-path.etc2="res://.godot/imported/asphalt_rough.jpg-1776849e0cb209d0ef08093372f61bf5.etc2.ctex"
+path.bptc="res://.godot/imported/asphalt_rough.jpg-1776849e0cb209d0ef08093372f61bf5.bptc.ctex"
+path.astc="res://.godot/imported/asphalt_rough.jpg-1776849e0cb209d0ef08093372f61bf5.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tracks/harbor_night/tex/asphalt_rough.jpg"
-dest_files=["res://.godot/imported/asphalt_rough.jpg-1776849e0cb209d0ef08093372f61bf5.s3tc.ctex", "res://.godot/imported/asphalt_rough.jpg-1776849e0cb209d0ef08093372f61bf5.etc2.ctex"]
+dest_files=["res://.godot/imported/asphalt_rough.jpg-1776849e0cb209d0ef08093372f61bf5.bptc.ctex", "res://.godot/imported/asphalt_rough.jpg-1776849e0cb209d0ef08093372f61bf5.astc.ctex"]
 
 [params]
 
