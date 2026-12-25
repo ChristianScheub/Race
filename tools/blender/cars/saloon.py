@@ -11,6 +11,7 @@ import os
 import sys
 
 import bpy
+import bmesh  # noqa: I001 - only importable after bpy
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
@@ -32,13 +33,13 @@ ROLES = {   # source object -> material
     "Object_70": "paint", "Object_74": "trim_gloss", "Object_80": "glass",
     "Object_90": "trim_gloss", "Object_92": "trim_mechanical", "Object_76": "trim_mechanical",
     "Object_72": "trim_mechanical", "Object_68": "trim_mechanical",
-    "Object_62": "trim_gloss", "Object_94": "trim_void", "Object_86": "trim_void",
+    "Object_94": "trim_void", "Object_86": "trim_void",
     "Object_78": "trim_gloss", "Object_84": "light_front", "Object_88": "light_rear",
     "Object_82": "trim_gloss", "Object_98": "trim_plate_blank",
 }
 # share of triangles kept: flat trim can lose far more than the painted skin
 KEEP = {"Object_70": 0.62, "Object_92": 0.2, "Object_72": 0.2, "Object_74": 0.3,
-        "Object_76": 0.3, "Object_78": 0.3, "Object_94": 0.4, "Object_62": 0.35,
+        "Object_76": 0.3, "Object_78": 0.3, "Object_94": 0.4,
         "Object_90": 0.4, "Object_66": 0.3, "Object_68": 0.3, "Object_82": 0.2, "Object_80": 0.6}
 WHEEL_OBJECTS = {f"Object_{i}" for i in range(5, 47)}
 
@@ -159,30 +160,53 @@ def taillamps(kit, m):
             kit.sweep(blade, light, 0.009, 8)
 
 
+def open_rear_window(body):
+    """The source closes the rear window with a dark panel right under the glass."""
+    dark = [s.material.name for s in body.material_slots].index("trim_gloss")
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    covering = []
+    for f in bm.faces:
+        c = f.calc_center_median()
+        if f.material_index == dark and c.y < -0.9 and c.z > 1.0 and abs(c.x) < 0.62:
+            covering.append(f)
+    bmesh.ops.delete(bm, geom=covering, context="FACES_ONLY")
+    bm.to_mesh(body.data)
+    bm.free()
+
+
 def finishing(kit, m):
     """Exhaust surrounds, sills up to the wheel arches, rear window seal and rear headrests."""
     body = kit.body
+    open_rear_window(body)
     surface = Surface(body)
     for sign in (1, -1):
-        near = [v.co.y for v in body.data.vertices
-                if abs(v.co.x - sign * 0.51) < 0.09 and abs(v.co.z - 0.264) < 0.05]
-        if near:    # the pipes sit in a surround that runs up into the apron
-            kit.box((sign * 0.507, min(near) + 0.095, 0.285), (0.29, 0.16, 0.14), m["black"],
-                    bevel=0.035)
         hit = surface.hit((sign * 3.0, 0.0, 0.25), (-sign, 0, 0))[0]
-        if hit is not None:
-            kit.box((hit.x - sign * 0.04, 0.0, 0.215), (0.10, 2.34, 0.11), m["black"], bevel=0.035)
-        roof = surface.hit((sign * 0.36, -1.22, 3.0), (0, 0, -1))[0]
+        if hit is not None:     # a rounded sill that turns under, from arch to arch
+            profile = ((-0.075, 0.275), (-0.028, 0.272), (-0.006, 0.255), (0.004, 0.225),
+                       (-0.004, 0.190), (-0.026, 0.168), (-0.060, 0.160), (-0.090, 0.165))
+            ys = [-1.17 + 2.34 * k / 24 for k in range(25)]
+            n = len(profile)
+            verts = [Vector((hit.x + sign * dx, y, z)) for y in ys for dx, z in profile]
+            faces = [(j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i)
+                     for j in range(len(ys) - 1) for i in range(n - 1)]
+            sill = kit.add(verts, faces, m["black"], smooth=True)
+            if sum(p.normal.x * sign for p in sill.data.polygons) < 0:
+                sill.data.flip_normals()
+        roof = surface.hit((sign * 0.34, -1.58, 3.0), (0, 0, -1))[0]
         everything = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
-        glass = everything.ray_cast(Vector((sign * 0.36, -1.22, 3.0)), Vector((0, 0, -1)))[0]
-        top = (glass or roof).z - 0.05
-        kit.box((sign * 0.36, -1.22, top - 0.09), (0.24, 0.10, 0.18),
+        glass = everything.ray_cast(Vector((sign * 0.34, -1.58, 3.0)), Vector((0, 0, -1)))[0]
+        top = (glass or roof).z - 0.035
+        kit.box((sign * 0.34, -1.58, top - 0.09), (0.24, 0.10, 0.18),
                 bpy.data.materials["trim_leather_tan"], bevel=0.045)
 
     beside = surface.end(0.24, 0.583, 1)[0]
     if beside is not None:      # a flush cover over the source's empty slot in the nose band
         kit.box((0.0, beside.y - 0.004, 0.583), (0.40, 0.024, 0.072),
                 bpy.data.materials["trim_gloss"], bevel=0.008)
+
+    kit.box((0.0, -1.74, 0.985), (1.16, 0.40, 0.03), bpy.data.materials["trim_leather_tan"],
+            bevel=0.01)     # parcel shelf
 
     index = [s.material.name for s in body.material_slots].index("glass")
     rear = [p for p in body.data.polygons if p.material_index == index
@@ -283,7 +307,7 @@ def build():
         bsdf.inputs["Emission Color"].default_value = (*colour, 1.0)
         bsdf.inputs["Emission Strength"].default_value = strength
     tint = bpy.data.materials["glass"].node_tree.nodes["Principled BSDF"]
-    for name, value in (("Base Color", (0.03, 0.05, 0.065, 1.0)), ("Alpha", 0.22),
+    for name, value in (("Base Color", (0.03, 0.05, 0.065, 1.0)), ("Alpha", 0.13),
                         ("Roughness", 0.02)):
         for link in list(tint.inputs[name].links):
             bpy.data.materials["glass"].node_tree.links.remove(link)
@@ -336,18 +360,18 @@ def build():
     sedan.interior(kit, m)
     for ob in kit.objects[before:]:      # this cabin sits further back and lower
         ob.data.transform(Matrix.Translation((0.0, -0.15, -0.08)))
-    for sign in (1, -1):    # the source only has open square stubs: give them real tail pipes
+    apron = Surface(body)
+    for sign in (1, -1):    # two tail pipes a side, set into the black apron
+        face = apron.end(sign * 0.50, 0.32, -1)[0]
+        if face is None:
+            continue
+        kit.box((sign * 0.507, face.y + 0.045, 0.32), (0.27, 0.11, 0.125), m["void"], bevel=0.028)
         for x in (0.448, 0.565):
-            # the stubs are hollow, so take their rearmost point rather than a ray hit
-            near = [v.co.y for v in body.data.vertices
-                    if abs(v.co.x - sign * x) < 0.06 and abs(v.co.z - 0.264) < 0.045]
-            if not near:
-                continue
-            c = Vector((sign * x, min(near) - 0.004, 0.264))
-            kit.lathe(c, (0, -1, 0), [(-0.05, 0.052), (0.020, 0.056), (0.026, 0.050),
-                                      (0.022, 0.044)], m["chrome"], 28, squash=0.72)
-            kit.lathe(c, (0, -1, 0), [(0.022, 0.044), (0.004, 0.040), (0.003, 0.0)], m["void"], 28,
-                      squash=0.72)
+            c = Vector((sign * x, face.y - 0.004, 0.32))
+            kit.lathe(c, (0, -1, 0), [(-0.05, 0.048), (0.012, 0.052), (0.018, 0.046),
+                                      (0.014, 0.040)], m["chrome"], 28, squash=0.72)
+            kit.lathe(c, (0, -1, 0), [(0.014, 0.040), (-0.006, 0.036), (-0.007, 0.0)], m["void"],
+                      28, squash=0.72)
     front_grille(kit, m, grille)
     finishing(kit, m)
     lo = [min(v[i] for v in plate) for i in range(3)]
