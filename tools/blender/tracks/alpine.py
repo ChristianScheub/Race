@@ -51,6 +51,9 @@ class Alpine(Harbor):
         self.cards = {"fir_a": impostor.render(sources, "fir_sapling_medium", os.path.join(tex, "fir_a.png"), 0),
                       "fir_b": impostor.render(sources, "fir_sapling_medium", os.path.join(tex, "fir_b.png"), 1),
                       "tuft": impostor.render(sources, "grass_medium_02", os.path.join(tex, "tuft.png"), 0, (512, 256))}
+        if type(self) is Alpine:
+            self.cards["leaf_a"] = impostor.render(sources, "tree_small_02", os.path.join(tex, "leaf_a.png"), 0, (1024, 1024))
+            self.cards["pine_a"] = impostor.render(sources, "pine_sapling_small", os.path.join(tex, "pine_a.png"), 0)
         reset()
         self.sources = sources
         self.rng = np.random.default_rng(202)

@@ -38,6 +38,8 @@ Alles von Poly Haven, CC0. Die Fotos und Scans werden beim Bauen geladen (`tools
 | https://polyhaven.com/a/old_stone_wall | Charlotte Baglioni | CC0 | Sockel, Stützmauer, Galerie (Alpenpass) |
 | https://polyhaven.com/a/grass_medium_02 | Rico Cilliers | CC0 | Grasbüschel, als Karten gerendert (Alpenpass) |
 | https://polyhaven.com/a/lilienstein | Andreas Mischok | CC0 | Himmel, Horizont und Ferne (Alpenpass) |
+| https://polyhaven.com/a/tree_small_02 | Rico Cilliers | CC0 | Laubbaum, als Karte gerendert (Alpenpass) |
+| https://polyhaven.com/a/pine_sapling_small | Rico Cilliers, Rob Tuytel | CC0 | Kiefer, als Karte gerendert (Alpenpass) |
 | https://polyhaven.com/a/red_sand | Rohit Seervi | CC0 | Sand (Wüstenring) |
 | https://polyhaven.com/a/cliff_side | James Ray Cock, Jenelle van Heerden, Dario Barresi | CC0 | Sandstein (Wüstenring) |
 | https://polyhaven.com/a/quiver_tree_02 | Dario Barresi, Rico Cilliers | CC0 | Köcherbäume, als Karten gerendert (Wüstenring) |
