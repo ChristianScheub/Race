@@ -75,6 +75,23 @@ func test_no_text_tiles_in_the_race_menus() -> void:
 		await wait_frames(2)
 
 
+func test_tuning_parts_are_picture_cards_with_values_in_units() -> void:
+	await _press("garage")
+	await _press("lumo")
+	for part: String in Upgrades.PARTS:
+		var card: PictureCard = _app.screen.find_child(part, true, false)
+		assert_true(card != null and card.picture != null, "picture of " + part)
+		assert_eq(card.detail, "0 von 3")
+	var speed: Label = _app.screen.find_child("speed_value", true, false)
+	assert_true(speed.text.ends_with(" km/h"), speed.text)
+	var before: String = speed.text
+	await _press("engine")
+	speed = _app.screen.find_child("speed_value", true, false)
+	assert_true(speed.text != before, "the next level is previewed")
+	var braking: Label = _app.screen.find_child("braking_value", true, false)
+	assert_true(braking.text.ends_with(" m"), braking.text)
+
+
 ## The emulator start test taps fixed points of a 2400x1080 screen.
 func test_quick_race_stays_where_the_start_test_taps() -> void:
 	var quick: Control = _app.screen.find_child("quick_race", true, false)
