@@ -10,6 +10,7 @@ const NITRO_KICK: float = 7.0
 const BASE_DISTANCE: float = 7.4
 const HEIGHT: float = 2.15
 const LOOK_AHEAD: float = 6.0
+const MIN_DISTANCE: float = 4.5
 
 ## The node to follow, normally a Vehicle.
 var target: Node3D:
@@ -73,6 +74,8 @@ func _add_car_lights() -> void:
 		light.light_energy = float(setup[2]) * strength
 		light.light_color = setup[3]
 		light.shadow_enabled = false
+		# Fill only: highlights from these lamps burn out on glass and paint.
+		light.light_specular = 0.0
 		light.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 		light.rotation_degrees = Vector3(setup[0], setup[1], 0.0)
 		add_child(light)
@@ -142,12 +145,10 @@ func _process(delta: float) -> void:
 	var at: Vector3 = car.origin - heading * distance + Vector3.UP * HEIGHT
 	var look: Vector3 = car.origin + heading * LOOK_AHEAD + Vector3.UP * 0.75
 	if is_inside_tree():
-		var query := PhysicsRayQueryParameters3D.create(car.origin + Vector3.UP * 1.2, at)
-		if target is CollisionObject3D:
-			query.exclude = [(target as CollisionObject3D).get_rid()]
-		var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+		var from: Vector3 = car.origin + Vector3.UP * 1.2
+		var hit: Dictionary = _scenery_between(from, at)
 		if not hit.is_empty():
-			at = (hit["position"] as Vector3).lerp(car.origin + Vector3.UP * 1.2, 0.08)
+			at = keep_outside((hit["position"] as Vector3).lerp(from, 0.08), car.origin)
 
 	_time += delta
 	if shake_enabled:
@@ -168,6 +169,32 @@ func _process(delta: float) -> void:
 	_keep_car_sharp(car)
 	_flare.update(self, _sun if is_instance_valid(_sun) else null, delta)
 	_snap = false
+
+
+## The first wall or other scenery on the way. Cars do not count: a rival close
+## behind must not pull the camera into the own car.
+func _scenery_between(from: Vector3, to: Vector3) -> Dictionary:
+	var query := PhysicsRayQueryParameters3D.create(from, to)
+	var skip: Array[RID] = []
+	if target is CollisionObject3D:
+		skip.append((target as CollisionObject3D).get_rid())
+	for i in 8:
+		query.exclude = skip
+		var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+		if hit.is_empty() or not hit["collider"] is RigidBody3D:
+			return hit
+		skip.append(hit["rid"])
+	return {}
+
+
+## A camera pushed close to the car by a wall rises above it instead of ending
+## up inside: it always stays MIN_DISTANCE from the car.
+static func keep_outside(at: Vector3, car: Vector3) -> Vector3:
+	var flat: float = Vector2(at.x - car.x, at.z - car.z).length()
+	if flat >= MIN_DISTANCE:
+		return at
+	at.y = maxf(at.y, car.y + sqrt(MIN_DISTANCE * MIN_DISTANCE - flat * flat))
+	return at
 
 
 ## Strength of the side blur at this speed, 0..1.

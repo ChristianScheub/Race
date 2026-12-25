@@ -1,17 +1,11 @@
 shader_type spatial;
 render_mode blend_mix, unshaded, depth_draw_never, shadows_disabled;
-// Soft darkening under the car and tight dark spots where the tyres stand.
+// The soft shadow of the car on the floor, baked per car in Blender
+// (tools/blender/menu/bake_shadows.py): white is open floor.
 
-// Half track width and half wheelbase in metres.
-uniform vec2 wheel = vec2(0.8, 1.3);
+uniform sampler2D baked : filter_linear, repeat_disable;
 
 void fragment() {
-	vec2 p = (UV - 0.5) * vec2(4.0, 7.0);
-	vec2 q = abs(p) - vec2(wheel.x - 0.15, wheel.y + 0.45);
-	float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
-	float body = 0.66 * (1.0 - smoothstep(-0.35, 0.7, d));
-	vec2 from_wheel = (abs(p) - wheel) / vec2(0.34, 0.55);
-	float tyre = 0.96 * (1.0 - smoothstep(0.25, 1.0, length(from_wheel)));
 	ALBEDO = vec3(0.0);
-	ALPHA = max(body, tyre);
+	ALPHA = (1.0 - texture(baked, UV).r) * 0.96;
 }
