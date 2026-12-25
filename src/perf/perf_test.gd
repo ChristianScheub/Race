@@ -28,7 +28,9 @@ var _cpu_ms: float = 0.0
 var _gpu_ms: float = 0.0
 var _script_ms: float = 0.0
 var _physics_ms: float = 0.0
-var _relief_most: int = 0
+## Steps of the automatic relief seen during the test; negative is sharper.
+var _relief_least: int = Graphics.MAX_RELIEF
+var _relief_most: int = -Graphics.SHARP_STEPS
 var _running: bool = false
 ## The race being measured, once it has been loaded.
 var _race_id: int = 0
@@ -85,7 +87,7 @@ func _start() -> void:
 	_running = true
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if not _running:
 		return
 	var race: Node = app.get("race")
@@ -114,7 +116,8 @@ func _process(delta: float) -> void:
 		return
 	var frame_ms: float = (now - _last_us) / 1000.0
 	_last_us = now
-	_since_go += delta
+	# By the clock: a slow phone must not stretch the test.
+	_since_go += frame_ms / 1000.0
 	if _since_go < WARMUP_S:
 		return
 	_frame_ms.append(frame_ms)
@@ -131,6 +134,7 @@ func _process(delta: float) -> void:
 	_gpu_ms += RenderingServer.viewport_get_measured_render_time_gpu(viewport)
 	_script_ms += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
 	_physics_ms += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+	_relief_least = mini(_relief_least, Graphics.relief)
 	_relief_most = maxi(_relief_most, Graphics.relief)
 	_status.text = "LEISTUNGSTEST  %d s" % ceili(WARMUP_S + MEASURE_S - _since_go)
 	if _since_go >= WARMUP_S + MEASURE_S:
@@ -147,8 +151,9 @@ func _report() -> PackedStringArray:
 		"%.0f fps im Mittel   ·   schlechtestes 1 %%: %.0f fps" % [result["fps"], result["low"]],
 		"3D %d×%d (%d %% von %d×%d)" % [roundi(window.x * scale), roundi(window.y * scale),
 				roundi(scale * 100.0), roundi(window.x), roundi(window.y)],
-		"%s · Stufe %s · Entlastung %d von %d" % [RenderingServer.get_current_rendering_method(),
-				Graphics.QUALITY_NAMES[Graphics.quality], _relief_most, Graphics.MAX_RELIEF],
+		"%s · Stufe %s · Entlastung %d bis %d (unter 0 = schärfer)" % [
+				RenderingServer.get_current_rendering_method(),
+				Graphics.QUALITY_NAMES[Graphics.quality], _relief_least, _relief_most],
 		"Zeichenaufrufe laut Godot %d (höchstens %d)" % [roundi(float(_draws) / frames), _draws_most],
 		"Dreiecke %d Tsd. (höchstens %d Tsd.)" % [roundi(_triangles / 1000.0 / frames),
 				roundi(_triangles_most / 1000.0)],
