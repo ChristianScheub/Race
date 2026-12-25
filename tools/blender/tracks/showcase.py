@@ -1,5 +1,5 @@
-"""The start area and first corner of the alpine pass, dressed for close inspection: grandstands
-with spectators, kerbs, banners, flags, dense meadow grass and baked ambient occlusion."""
+"""The start area and first corner of the alpine pass, dressed for close inspection: walls of firs
+behind catch fences, kerbs, a few banners, dense meadow grass and baked ambient occlusion."""
 import json
 import os
 
@@ -10,56 +10,6 @@ from scene import B, Mesh, add
 
 GRASS_END = 430.0          # distance along the track that gets the dense grass
 KERBS = ((232.0, 350.0),)  # the first corner
-STANDS = ((44.0, 1), (86.0, 1), (40.0, -1))  # distance, side of the road
-
-
-def stand(t, key, s, side):
-    """Eight rows of concrete steps, seats, spectators and a roof on steel columns."""
-    from alpine import WALL
-    p, fwd, right, yaw = t.frame(s)
-    m = t.mesh(f"Stand_{key}")
-    out = right * side
-    base = p + out * (WALL + 4.0)
-
-    def at(x, h, z):
-        return base + out * x + fwd * z + [0, h, 0]
-
-    steel = (0.62, 0.64, 0.68)
-    for row in range(8):
-        h = 0.55 + row * 0.42
-        m.box("concrete", at(row * 0.85, h / 2 - 0.4, 0), (0.86, h + 0.8, 26), yaw=yaw)
-        # the people of this row, shifted so that no two rows repeat
-        shift = float(t.rng.random())
-        x = row * 0.85 - 0.12
-        m.face([at(x, h, -12.9), at(x, h, 12.9), at(x, h + 1.3, 12.9), at(x, h + 1.3, -12.9)], "crowd",
-               [(shift, 0), (shift + 3.9, 0), (shift + 3.9, 1), (shift, 1)])
-    for z in np.arange(-12.9, 13.0, 6.45):
-        m.tube("steel", at(7.1, -0.4, z), at(7.1, 8.0, z), 0.13, sides=10, colour=steel)
-        t.lattice(m, at(7.1, 7.8, z), at(-0.7, 6.6, z), 0.3, steel, seg=0.9, chord=0.03, brace=0.016)
-    q = [at(-1.1, 6.75, -13.3), at(7.4, 8.2, -13.3), at(7.4, 8.2, 13.3), at(-1.1, 6.75, 13.3)]
-    m.face(q, "steel", colour=(0.82, 0.84, 0.88))
-    m.face([v + [0, 0.1, 0] for v in q][::-1], "steel", colour=(0.82, 0.84, 0.88))
-    t.board(m, 1 + key % 6, at(-1.12, 6.25, side * 8), at(-1.12, 6.25, -side * 8), 0.62)
-    m.box("concrete", at(7.3, 2.0, 0), (0.22, 4.8, 26), yaw=yaw)
-    for z in np.arange(-12.8, 13.0, 0.8):   # ribs of the sheet cladding at the back
-        m.box("steel", at(7.45, 2.1, z), (0.08, 4.4, 0.12), yaw=yaw, colour=(0.3, 0.34, 0.4))
-    for end in (-13.06, 13.06):
-        # both ends closed by cladding that follows the steps
-        for row in range(8):
-            h = 0.55 + row * 0.42
-            x = row * 0.85
-            tone = (0.5, 0.6, 0.78) if row % 2 else (0.6, 0.72, 0.92)
-            m.face([at(x - 0.43, -0.5, end), at(x + 0.43, -0.5, end), at(x + 0.43, h, end), at(x - 0.43, h, end)], "steel", colour=tone)
-            m.tube("steel", at(x - 0.43, h + 0.06, end), at(x + 0.43, h + 0.06, end), 0.04, sides=6, colour=(0.7, 0.72, 0.75))
-    for z in np.arange(-13.0, 13.1, 2.0):
-        m.tube("steel", at(-0.75, -0.3, z), at(-0.75, 1.1, z), 0.03, sides=6, colour=steel)
-    for h in (0.6, 1.1):
-        m.tube("steel", at(-0.75, h, -13), at(-0.75, h, 13), 0.025, sides=6, colour=steel)
-    for dz in (-9.0, 0.0, 9.0):
-        c = at(3.5, 0, dz)
-        t.taken.append((c[0], c[2], 9.0))
-
-
 def kerbs(t):
     from alpine import HALF
     red, white = (0.62, 0.025, 0.02), (0.9, 0.9, 0.86)
@@ -79,9 +29,9 @@ def banners(t):
     """Advertising along the guardrails of the start straight and around the first corner."""
     from alpine import WALL
     last = 0
-    for k, s in enumerate(np.arange(8.0, 360.0, 6.2)):
+    for k, s in enumerate(np.arange(214.0, 344.0, 6.2)):
         for side in (-1, 1):
-            if (k // 3 + (side > 0)) % 2 and s > 110:
+            if (k // 3 + (side > 0)) % 2:
                 continue
             row = 1 + (k // 3 + side) % 6
             a = t.at(s, side * (WALL - 0.16), 0.08)
@@ -102,27 +52,45 @@ def banners(t):
             last = row
 
 
-def flags(t):
+def fences(t):
+    """Catch fences: posts with a bent top and wire mesh, just behind the guardrail."""
     from alpine import WALL
-    tones = ((0.8, 0.07, 0.05), (0.95, 0.62, 0.03), (0.03, 0.2, 0.65), (0.9, 0.9, 0.88))
-    for k, s in enumerate(np.arange(18.0, 130.0, 9.0)):
+    step, steel = 3.0, (0.55, 0.57, 0.6)
+    for s in np.arange(0.0, GRASS_END, step):
         for side in (-1, 1):
-            m = t.chunk("Flags", t.at(s))
-            foot = t.at(s, side * (WALL + 2.2), -0.6)
-            m.tube("steel", foot, foot + [0, 6.4, 0], 0.05, sides=8, colour=(0.85, 0.86, 0.88))
-            fwd = t.frame(s)[1]
-            tone = tones[(k + (side > 0)) % 4]
-            for j in range(6):
-                a0, a1 = j * 0.24, (j + 1) * 0.24
-                w0, w1 = 0.12 * np.sin(j * 1.4 + k), 0.12 * np.sin((j + 1) * 1.4 + k)
-                right = t.frame(s)[2]
-                q = [foot + fwd * a0 + right * w0 + [0, 4.9 - j * 0.05, 0], foot + fwd * a1 + right * w1 + [0, 4.85 - j * 0.05, 0],
-                     foot + fwd * a1 + right * w1 + [0, 6.25 - j * 0.09, 0], foot + fwd * a0 + right * w0 + [0, 6.3 - j * 0.09, 0]]
-                m.face(q, "flag", colour=tone)
+            m = t.chunk("Fence", t.at(s))
+            off = side * (WALL + 0.9)
+            a, b = t.at(s, off, -0.2), t.at(s + step, off, -0.2)
+            top_a, top_b = t.at(s, off - side * 0.55, 3.45), t.at(s + step, off - side * 0.55, 3.45)
+            up = np.array([0, 2.9, 0])
+            m.tube("steel", a, a + up, 0.045, sides=6, colour=steel)
+            m.tube("steel", a + up, top_a, 0.035, sides=5, colour=steel)
+            for v0, v1 in ((a + up, b + up), (top_a, top_b)):
+                m.tube("steel", v0, v1, 0.012, sides=3, colour=steel)
+            u = step / 2.0
+            m.face([a, b, b + up, a + up], "fence", [(0, 0), (u, 0), (u, 1.5), (0, 1.5)])
+            m.face([a + up, b + up, top_b, top_a], "fence", [(0, 0), (u, 0), (u, 0.4), (0, 0.4)])
+
+
+def tree_walls(t):
+    """Three staggered ranks of firs on both sides: a broken skyline instead of bare slopes."""
+    from alpine import WALL
+    ranks = ((4.5, 11.0, 6.0, 11.0, 2.6), (11.0, 22.0, 10.0, 16.0, 3.0), (22.0, 48.0, 13.0, 20.0, 2.4))
+    for near, far, low, high, step in ranks:
+        for s in np.arange(0.0, GRASS_END + 40, step):
+            for side in (-1, 1):
+                q = t.at(s + t.rng.uniform(-1.4, 1.4), side * (WALL + t.rng.uniform(near, far)))
+                if t.track.nearest([(q[0], q[2])])[0][0] < WALL + near - 0.5:
+                    continue
+                if any((q[0] - a) ** 2 + (q[2] - b) ** 2 < min(r, 8.0) ** 2 for a, b, r in t.taken):
+                    continue
+                name = "TreeA" if t.rng.random() < 0.55 else "TreeB"
+                t.scaled(name, (q[0], t.height(q[0], q[2]) - 0.4, q[2]), t.rng.uniform(0, 6.3), t.rng.uniform(low, high))
 
 
 def grass(t):
     from alpine import WALL
+    tree_walls(t)
     t.cards["meadow"] = (1.4, 0.6)
     t.card("Meadow", "meadow")
     for _ in range(19000):
@@ -139,11 +107,9 @@ def grass(t):
 
 
 def dress(t):
-    for key, (s, side) in enumerate(STANDS):
-        stand(t, key, s, side)
     kerbs(t)
     banners(t)
-    flags(t)
+    fences(t)
 
 
 def bake_occlusion(t, folder, size=2048):
@@ -180,7 +146,7 @@ def bake_occlusion(t, folder, size=2048):
     scene.collection.objects.link(receiver)
     hidden = []
     for ob in scene.collection.objects:
-        flat_or_leaf = ob.name.startswith(("Ground", "Terrain", "Road", "TreeA", "TreeB", "Shrub", "Tuft", "Meadow", "Barrier", "Kerb", "Flags"))
+        flat_or_leaf = ob.name.startswith(("Ground", "Terrain", "Road", "TreeA", "TreeB", "Shrub", "Tuft", "Meadow", "Barrier", "Kerb", "Fence"))
         if ob is not receiver and flat_or_leaf and not ob.hide_render:
             ob.hide_render = True
             hidden.append(ob)

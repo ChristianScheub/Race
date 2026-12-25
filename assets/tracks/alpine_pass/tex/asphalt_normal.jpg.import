@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ds2vpqq1tlepq"
-path.s3tc="res://.godot/imported/asphalt_normal.jpg-e9fa404d82f4b79c00127912e036d529.s3tc.ctex"
-path.etc2="res://.godot/imported/asphalt_normal.jpg-e9fa404d82f4b79c00127912e036d529.etc2.ctex"
+path.bptc="res://.godot/imported/asphalt_normal.jpg-e9fa404d82f4b79c00127912e036d529.bptc.ctex"
+path.astc="res://.godot/imported/asphalt_normal.jpg-e9fa404d82f4b79c00127912e036d529.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tracks/alpine_pass/tex/asphalt_normal.jpg"
-dest_files=["res://.godot/imported/asphalt_normal.jpg-e9fa404d82f4b79c00127912e036d529.s3tc.ctex", "res://.godot/imported/asphalt_normal.jpg-e9fa404d82f4b79c00127912e036d529.etc2.ctex"]
+dest_files=["res://.godot/imported/asphalt_normal.jpg-e9fa404d82f4b79c00127912e036d529.bptc.ctex", "res://.godot/imported/asphalt_normal.jpg-e9fa404d82f4b79c00127912e036d529.astc.ctex"]
 
 [params]
 

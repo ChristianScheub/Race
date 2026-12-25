@@ -124,16 +124,6 @@ if TRACK == "harbor_night":
     atlas = Image.fromarray((np.clip(np.concatenate(rows), 0, 1) * 255).astype(np.uint8))
     atlas.resize((2048, 2048), Image.LANCZOS).save(os.path.join(OUT, "containers_albedo.jpg"), quality=86)
 
-    # ---- chain link fence
-    S = 512
-    y, x = np.mgrid[0:S, 0:S].astype(np.float32)
-    cell = S / 8
-    wire = np.clip(3.6 - np.minimum(np.abs(((x + y) % cell) - cell / 2), np.abs(((x - y) % cell) - cell / 2)), 0, 1)
-    rgba = np.zeros((S, S, 4), np.uint8)
-    rgba[..., :3] = 140
-    rgba[..., 3] = (wire * 255).astype(np.uint8)
-    Image.fromarray(rgba).save(os.path.join(OUT, "chainlink.png"))
-
     # ---- lit windows
     rng = np.random.default_rng(7)
     alb, emi = Image.new("RGB", (1024, 1024), (30, 33, 40)), Image.new("RGB", (1024, 1024), (0, 0, 0))
@@ -152,6 +142,17 @@ if TRACK == "harbor_night":
                     de.line((mx, y0, mx, y0 + 40), fill=(20, 18, 16), width=3)
     alb.save(os.path.join(OUT, "facade_albedo.jpg"), quality=88)
     emi.save(os.path.join(OUT, "facade_emit.jpg"), quality=88)
+
+# ---- wire mesh for fences
+if TRACK != "desert_loop":
+    S = 512
+    y, x = np.mgrid[0:S, 0:S].astype(np.float32)
+    cell = S / 8
+    wire = np.clip(3.6 - np.minimum(np.abs(((x + y) % cell) - cell / 2), np.abs(((x - y) % cell) - cell / 2)), 0, 1)
+    rgba = np.zeros((S, S, 4), np.uint8)
+    rgba[..., :3] = 140
+    rgba[..., 3] = (wire * 255).astype(np.uint8)
+    Image.fromarray(rgba).save(os.path.join(OUT, "chainlink.png"))
 
 # ---- sign atlas: eight boards of 1024 x 128
 TITLE = {"harbor_night": "HARBOR NIGHT", "alpine_pass": "ALPENPASS", "desert_loop": "DESERT LOOP"}[TRACK]

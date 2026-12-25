@@ -92,8 +92,25 @@ class Alpine(Harbor):
         lateral = (off * self.track.right[near][:, [0, 2]]).sum(1) * side
         along = self.track.s[near]
         fade = smooth((along - s0 + 40) / 60) * smooth((s1 + 40 - along) / 60)
+        # the start straight lies on flat ground, so that trees and sky fill the view
         h -= 34.0 * fade * smooth((lateral - self.wall - 1.0) / 16.0) * smooth((95.0 - dist) / 40.0) * smooth((dist - self.half - 2.0) / 9.0)
+        h = self.open_start(pts, h, dist, flat)
         return gx, gz, h.reshape(gx.shape), dist.reshape(gx.shape)
+
+    def open_start(self, pts, h, dist, flat):
+        """Keeps the land around the start straight low, so trees and sky fill the view there, not
+        walls of rock. Measured from that straight only: higher parts of the road lie nearby."""
+        first = self.track.s < 420.0
+        c, cy = self.track.p[first][:, [0, 2]], self.track.p[first][:, 1]
+        away, road = np.empty(len(pts)), np.empty(len(pts))
+        for a in range(0, len(pts), 3000):
+            d = np.sqrt(((pts[a:a + 3000, None, :] - c[None]) ** 2).sum(-1))
+            nearest = d.argmin(1)
+            away[a:a + 3000], road[a:a + 3000] = d.min(1), cy[nearest]
+        ceiling = road - 0.5 + np.maximum(away - 50.0, 0.0) * 0.1
+        # other parts of the road keep their own ground
+        keep = smooth((420.0 - away) / 150.0) * smooth((dist - flat) / 25.0)
+        return h - np.maximum(h - ceiling, 0.0) * keep
 
     def drop_stretch(self):
         """Stretch whose downhill side opens onto the valley: (from, to, side)."""
@@ -173,6 +190,8 @@ class Alpine(Harbor):
         k = smooth(out / 160)
         fh = (h[iz, ix] - 2.0) * (1 - k) + fh * k
         inside = (fx[:-1, :-1] > lo[0] + 40) & (fx[1:, 1:] < hi[0] - 40) & (fz[:-1, :-1] > lo[1] + 40) & (fz[1:, 1:] < hi[1] - 40)
+        around = np.stack([fx.ravel(), fz.ravel()], 1)
+        fh = self.open_start(around, fh.ravel(), self.track.nearest(around)[0], 30.0).reshape(fx.shape)
         self.grid_object("Terrain_far", fx, fz, fh, ~inside)
 
     def height(self, x, z):
