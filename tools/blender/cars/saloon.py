@@ -36,6 +36,10 @@ ROLES = {   # source object -> material
     "Object_82": "trim_plate_blank", "Object_96": "trim_plate_blank",
     "Object_98": "trim_plate_blank",
 }
+# share of triangles kept: flat trim can lose far more than the painted skin
+KEEP = {"Object_70": 0.62, "Object_92": 0.2, "Object_72": 0.2, "Object_74": 0.3,
+        "Object_76": 0.3, "Object_78": 0.3, "Object_94": 0.4, "Object_62": 0.35,
+        "Object_90": 0.4, "Object_66": 0.3, "Object_68": 0.3, "Object_82": 0.2, "Object_80": 0.6}
 WHEEL_OBJECTS = {f"Object_{i}" for i in range(5, 47)}
 
 
@@ -184,6 +188,11 @@ def build():
         for p in o.data.polygons:
             p.material_index = 0
         body_parts.append(o)
+        if name in KEEP:
+            mod = o.modifiers.new("thin", "DECIMATE")
+            mod.ratio = KEEP[name]
+            bpy.context.view_layer.objects.active = o
+            bpy.ops.object.modifier_apply(modifier=mod.name)
     for o in list(parts.values()):
         if o not in body_parts:
             bpy.data.objects.remove(o)
@@ -208,6 +217,18 @@ def build():
     sedan.interior(kit, m)
     for ob in kit.objects[before:]:      # this cabin sits further back and lower
         ob.data.transform(Matrix.Translation((0.0, -0.15, -0.08)))
+    for sign in (1, -1):    # the source only has open square stubs: give them real tail pipes
+        for x in (0.448, 0.565):
+            # the stubs are hollow, so take their rearmost point rather than a ray hit
+            near = [v.co.y for v in body.data.vertices
+                    if abs(v.co.x - sign * x) < 0.06 and abs(v.co.z - 0.264) < 0.045]
+            if not near:
+                continue
+            c = Vector((sign * x, min(near) - 0.004, 0.264))
+            kit.lathe(c, (0, -1, 0), [(-0.05, 0.052), (0.020, 0.056), (0.026, 0.050),
+                                      (0.022, 0.044)], m["chrome"], 28, squash=0.72)
+            kit.lathe(c, (0, -1, 0), [(0.022, 0.044), (0.004, 0.040), (0.003, 0.0)], m["void"], 28,
+                      squash=0.72)
     for side, centre in marks.items():
         sedan.emblem(kit, centre + Vector((0, side * 0.006, 0)), (0, side, 0), m["chrome"],
                      m["black"])

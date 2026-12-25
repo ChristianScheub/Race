@@ -13,7 +13,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 NODES = ["Body", "Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"]
 MATERIALS = ["paint", "glass", "trim", "tire", "rim", "light_front", "light_rear"]
-MAX_TRIANGLES = 250_000
+MAX_TRIANGLES = 150_000
+MAX_BODY_MATERIALS, MAX_WHEEL_MATERIALS = 15, 3
+FAR_TRIANGLES = 10_000
+FAR_MATERIALS = {"paint", "glass", "trim", "rim", "light_front", "light_rear"}
 MAX_BYTES = 25_000_000
 MAX_TEXTURE = 2048
 
@@ -22,6 +25,28 @@ def read_glb(path):
     data = path.read_bytes()
     length = struct.unpack("<I", data[12:16])[0]
     return json.loads(data[20:20 + length]), data[28 + length:]
+
+
+def check_far(path, main_nodes, expect):
+    if not path.exists():
+        expect(False, "far model missing")
+        return
+    gltf, _ = read_glb(path)
+    names = [m["name"] for m in gltf["materials"]]
+    expect(set(names) <= FAR_MATERIALS, "far model materials %s" % sorted(set(names) - FAR_MATERIALS))
+    for mat in gltf["materials"]:
+        expect(mat.get("alphaMode", "OPAQUE") == "OPAQUE" or mat["name"] == "glass",
+               "far %s must be opaque" % mat["name"])
+    nodes = {n.get("name"): n for n in gltf["nodes"]}
+    expect(sorted(nodes) == sorted(NODES), "far nodes are %s" % sorted(nodes))
+    count = 0
+    for name, node in nodes.items():
+        for prim in gltf["meshes"][node["mesh"]]["primitives"]:
+            count += gltf["accessors"][prim["indices"]]["count"] // 3
+        moved = node.get("translation", [0, 0, 0])
+        ref = main_nodes.get(name, {}).get("translation", [0, 0, 0])
+        expect(all(abs(a - b) < 0.001 for a, b in zip(moved, ref)), "far %s is misplaced" % name)
+    expect(count <= FAR_TRIANGLES, "far model has %d triangles" % count)
 
 
 def check(car_id):
@@ -76,6 +101,9 @@ def check(car_id):
             continue
         expect(not ({"rotation", "scale", "matrix"} & set(node)), "%s is transformed" % node_name)
         lows, highs = [], []
+        used = len(gltf["meshes"][node["mesh"]]["primitives"])
+        limit = MAX_WHEEL_MATERIALS if node_name.startswith("Wheel_") else MAX_BODY_MATERIALS
+        expect(used <= limit, "%s draws %d materials" % (node_name, used))
         for prim in gltf["meshes"][node["mesh"]]["primitives"]:
             triangles += gltf["accessors"][prim["indices"]]["count"] // 3
             box = gltf["accessors"][prim["attributes"]["POSITION"]]
@@ -98,6 +126,7 @@ def check(car_id):
         else:
             expect(low[1] > 0.0, "body reaches below the ground")
     expect(triangles <= MAX_TRIANGLES, "%d triangles" % triangles)
+    check_far(path.with_name(car_id + "_far.glb"), nodes, expect)
     expect(light_z.get("light_front", 0) < 0, "headlamps must be at -Z")
     expect(light_z.get("light_rear", 0) > 0, "tail lamps must be at +Z")
     wheelbase = nodes["Wheel_RL"]["translation"][2] - nodes["Wheel_FL"]["translation"][2]
