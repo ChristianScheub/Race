@@ -1,6 +1,6 @@
 # Race (Arbeitstitel)
 
-Eigenes 3D-Rennspiel für Android und iOS, gebaut mit Godot 4.7. Im Aufbau.
+Eigenes 3D-Rennspiel für Android und iOS, gebaut mit Godot 4.8. Im Aufbau.
 
 - [Konzept](docs/KONZEPT.md)
 - [Architektur und Schnittstellen](docs/ARCHITEKTUR.md)
@@ -47,7 +47,7 @@ Kurz antippen korrigiert nur leicht, Halten lenkt weiter ein; beim Rutschen hilf
 
 ## Entwickeln
 
-Godot 4.7.2, keine Add-ons.
+Godot 4.8, keine Add-ons.
 
 ```bash
 godot --headless --path . --import                          # einmal nach dem Klonen und bei neuen Dateien

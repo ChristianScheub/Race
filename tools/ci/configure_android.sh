@@ -5,7 +5,7 @@ set -euo pipefail
 : "${ANDROID_HOME:?}" "${JAVA_HOME:?}"
 config="${XDG_CONFIG_HOME:-$HOME/.config}/godot"
 mkdir -p "$config"
-cat >"$config/editor_settings-4.7.tres" <<SETTINGS
+cat >"$config/editor_settings-4.8.tres" <<SETTINGS
 [gd_resource type="EditorSettings" format=3]
 
 [resource]
