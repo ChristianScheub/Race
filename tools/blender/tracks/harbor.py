@@ -3,6 +3,7 @@
 Usage: build.py <work dir with downloaded sources>
 """
 import json
+import math
 import os
 
 import bmesh
@@ -489,7 +490,7 @@ class Harbor:
                 break
 
     # ------------------------------------------------------------ scans
-    def scan(self, model, triangles, name):
+    def scan(self, model, triangles, name, sharp=None):
         before = set(bpy.data.objects)
         bpy.ops.import_scene.gltf(filepath=os.path.join(self.sources, "models", model, model + ".gltf"))
         new = [o for o in bpy.data.objects if o not in before]
@@ -513,6 +514,10 @@ class Harbor:
             mod.ratio = triangles / count
             bpy.ops.object.modifier_apply(modifier=mod.name)
         data = ob.data
+        if sharp is not None:  # rock: keep its edges instead of one smooth lump
+            if data.has_custom_normals:
+                bpy.ops.mesh.customdata_custom_splitnormals_clear()
+            data.set_sharp_from_angle(angle=math.radians(sharp))
         data.materials.clear()
         data.materials.append(material("scan_" + model))
         for p in data.polygons:
