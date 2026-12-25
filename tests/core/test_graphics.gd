@@ -129,6 +129,41 @@ func test_mobile_renderer_is_never_chosen() -> void:
 			"[rendering]\n\nrenderer/rendering_method=\"gl_compatibility\"\n"))
 
 
+func test_ambient_occlusion_from_high_until_the_device_struggles() -> void:
+	var graphics: GDScript = load("res://src/core/graphics.gd")
+	assert_false(graphics.ambient_occlusion("forward_plus", 1, 0))
+	assert_true(graphics.ambient_occlusion("forward_plus", 2, 0))
+	assert_false(graphics.ambient_occlusion("forward_plus", 2, 1))
+	assert_false(graphics.ambient_occlusion("gl_compatibility", 3, 0))
+
+
+func test_fallback_to_mobile_switches_to_opengl_once() -> void:
+	var graphics: GDScript = load("res://src/core/graphics.gd")
+	assert_true(graphics.needs_opengl("mobile", ""))
+	assert_false(graphics.needs_opengl("forward_plus", ""))
+	assert_false(graphics.needs_opengl("gl_compatibility", ""))
+	assert_false(graphics.needs_opengl("mobile",
+			"[rendering]\n\nrenderer/rendering_method=\"gl_compatibility\"\n"))
+
+
+func test_brighter_day_sky_does_not_add_up() -> void:
+	var graphics: Node = tree.root.get_node("Graphics")
+	var material := ShaderMaterial.new()
+	material.shader = load("res://assets/tracks/_import/shaders/panorama_sky.gdshader")
+	material.set_shader_parameter("energy", 0.5)
+	var authored := Environment.new()
+	authored.sky = Sky.new()
+	authored.sky.sky_material = material
+	var world := WorldEnvironment.new()
+	world.environment = authored
+	add_node(world)
+	graphics.apply_environment(world)
+	graphics.apply_environment(world)
+	var shown := world.environment.sky.sky_material as ShaderMaterial
+	assert_almost(shown.get_shader_parameter("energy"), 0.7)
+	assert_almost(material.get_shader_parameter("energy"), 0.5)
+
+
 func test_screen_effects_only_on_ultra() -> void:
 	var graphics: GDScript = load("res://src/core/graphics.gd")
 	assert_false(graphics.screen_effects("forward_plus", 2))
