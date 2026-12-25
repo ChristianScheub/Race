@@ -129,6 +129,14 @@ func test_mobile_renderer_is_never_chosen() -> void:
 			"[rendering]\n\nrenderer/rendering_method=\"gl_compatibility\"\n"))
 
 
+func test_ambient_occlusion_from_high_until_the_device_struggles() -> void:
+	var graphics: GDScript = load("res://src/core/graphics.gd")
+	assert_false(graphics.ambient_occlusion("forward_plus", 1, 0))
+	assert_true(graphics.ambient_occlusion("forward_plus", 2, 0))
+	assert_false(graphics.ambient_occlusion("forward_plus", 2, 1))
+	assert_false(graphics.ambient_occlusion("gl_compatibility", 3, 0))
+
+
 func test_screen_effects_only_on_ultra() -> void:
 	var graphics: GDScript = load("res://src/core/graphics.gd")
 	assert_false(graphics.screen_effects("forward_plus", 2))
