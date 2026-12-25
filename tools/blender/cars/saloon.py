@@ -121,8 +121,97 @@ def front_grille(kit, m, old):
     backing = kit.add(verts, faces, m["void"])
     if sum(p.normal.y for p in backing.data.polygons) < 0:
         backing.data.flip_normals()
+    frame = rows[0] + [row[-1] for row in rows[1:-1]] + rows[-1][::-1] \
+        + [row[0] for row in rows[-2:0:-1]] + rows[0][:1]
+    kit.sweep([v + Vector((0, 0.002, 0)) for v in frame], m["chrome"], 0.011, 8)
     for row in rows[1:5]:
         kit.sweep([v - Vector((0, 0.012, 0)) for v in row], m["chrome"], 0.0065, 8)
+
+
+def taillamps(kit, m):
+    """Dark red housing with two light blades snapped to the lamp surface."""
+    body = kit.body
+    slots = [s.material.name for s in body.material_slots]
+    lamp = slots.index("light_rear")
+    polys = [list(p.vertices) for p in body.data.polygons if p.material_index == lamp]
+    points = [body.data.vertices[i].co.copy() for p in polys for i in p]
+    surface = BVHTree.FromPolygons([v.co.copy() for v in body.data.vertices], polys)
+    light = bpy.data.materials["light_rear"]
+    body.data.materials.append(kit.mats["lens_red"])
+    housing = len(body.data.materials) - 1
+    for p in body.data.polygons:
+        if p.material_index == lamp:
+            p.material_index = housing
+    for sign in (1, -1):
+        own = [p for p in points if p.x * sign > 0]
+        lo, hi = min(p.x * sign for p in own), max(p.x * sign for p in own)
+        for share in (0.3, 0.68):
+            blade = []
+            for k in range(20):
+                x = lo + (hi - lo) * (0.1 + 0.76 * k / 19)
+                column = [p.z for p in own if abs(p.x * sign - x) < (hi - lo) / 8]
+                if not column:
+                    continue
+                z = min(column) + (max(column) - min(column)) * share
+                hit = surface.ray_cast(Vector((sign * x, -6.0, z)), Vector((0, 1, 0)))[0]
+                if hit is not None:
+                    blade.append(hit + Vector((0, -0.006, 0)))
+            kit.sweep(blade, light, 0.009, 8)
+
+
+def finishing(kit, m):
+    """Exhaust surrounds, sills up to the wheel arches, rear window seal and rear headrests."""
+    body = kit.body
+    surface = Surface(body)
+    for sign in (1, -1):
+        near = [v.co.y for v in body.data.vertices
+                if abs(v.co.x - sign * 0.51) < 0.09 and abs(v.co.z - 0.264) < 0.05]
+        if near:    # the pipes sit in a surround that runs up into the apron
+            kit.box((sign * 0.507, min(near) + 0.095, 0.285), (0.29, 0.16, 0.14), m["black"],
+                    bevel=0.035)
+        hit = surface.hit((sign * 3.0, 0.0, 0.25), (-sign, 0, 0))[0]
+        if hit is not None:
+            kit.box((hit.x - sign * 0.04, 0.0, 0.215), (0.10, 2.34, 0.11), m["black"], bevel=0.035)
+        roof = surface.hit((sign * 0.36, -1.22, 3.0), (0, 0, -1))[0]
+        everything = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
+        glass = everything.ray_cast(Vector((sign * 0.36, -1.22, 3.0)), Vector((0, 0, -1)))[0]
+        top = (glass or roof).z - 0.05
+        kit.box((sign * 0.36, -1.22, top - 0.09), (0.24, 0.10, 0.18),
+                bpy.data.materials["trim_leather_tan"], bevel=0.045)
+
+    beside = surface.end(0.24, 0.583, 1)[0]
+    if beside is not None:      # a flush cover over the source's empty slot in the nose band
+        kit.box((0.0, beside.y - 0.004, 0.583), (0.40, 0.024, 0.072),
+                bpy.data.materials["trim_gloss"], bevel=0.008)
+
+    index = [s.material.name for s in body.material_slots].index("glass")
+    rear = [p for p in body.data.polygons if p.material_index == index
+            and p.center.y < -0.9 and abs(p.center.x) < 0.66]
+    count = {}
+    for p in rear:
+        for key in p.edge_keys:
+            count[key] = count.get(key, 0) + 1
+    links = {}
+    for (a, b), n in count.items():
+        if n == 1:
+            links.setdefault(a, []).append(b)
+            links.setdefault(b, []).append(a)
+    seen = set()
+    for start in links:     # one rubber seal along every border of the rear window
+        if start in seen:
+            continue
+        loop, at = [start], start
+        seen.add(start)
+        while True:
+            step = next((n for n in links[at] if n not in seen), None)
+            if step is None:
+                break
+            seen.add(step)
+            loop.append(step)
+            at = step
+        if len(loop) > 8:
+            pts = [body.data.vertices[i].co.copy() for i in loop + loop[:1]]
+            kit.sweep(pts, m["black"], 0.014, 8)
 
 
 def plate_faces(body):
@@ -240,7 +329,7 @@ def build():
     kit = Kit(body)
     # lamps: dark reflector, light guides and projectors behind clear covers
     headlamps(kit, m)
-    details.lamp_insides(kit, "light_rear", "lens_red", "light_rear", -1)
+    taillamps(kit, m)
     depth.lamp_glass(kit, "trim_lamp", m["lens"], 0.016)
     depth.lamp_glass(kit, "trim_lamp_red", m["red"], 0.016)
     before = len(kit.objects)
@@ -260,6 +349,7 @@ def build():
             kit.lathe(c, (0, -1, 0), [(0.022, 0.044), (0.004, 0.040), (0.003, 0.0)], m["void"], 28,
                       squash=0.72)
     front_grille(kit, m, grille)
+    finishing(kit, m)
     lo = [min(v[i] for v in plate) for i in range(3)]
     hi = [max(v[i] for v in plate) for i in range(3)]
     kit.box(((lo[0] + hi[0]) / 2, hi[1] + 0.008, (lo[2] + hi[2]) / 2),
