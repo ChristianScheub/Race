@@ -10,6 +10,10 @@ const MAX_SPIN_RAD_S: float = 42.0
 const CAR_LAYER: int = 2
 ## Height of the contact shadow above the road.
 const SHADOW_LIFT: float = 0.025
+const SHADOW_DARKNESS: float = 0.8
+const SHADOW_CORNER: float = 0.3
+## How far the shadow fades out beyond the body, metres.
+const SHADOW_FADE: float = 0.45
 
 var paint: ShaderMaterial
 ## Local position of the rear end, for exhaust flames and lamps.
@@ -159,29 +163,34 @@ func _add_contact_shadow() -> void:
 	_shadow.name = "Shadow"
 	add_child(_shadow)
 	var specs: DriveSpecs = _vehicle.get_specs()
+	# The footprint of the body, a little generous.
+	var body := Vector2(specs.track_width + 0.45, specs.wheelbase + 1.75)
 	# The cars package bakes a shadow per car: 3.2 x 6.0 m, top edge at the front.
 	var baked: String = str(_vehicle.car_data.get("model", "")).get_basename() + "_shadow.png"
 	if CarVisual.uses_model(_vehicle.car_data) and ResourceLoader.exists(baked):
 		_add_shadow_quad(load(baked), Vector2(3.2, 6.0), SHADOW_LIFT)
-		# A darker core under the floor makes the car sit on the road.
-		_add_shadow_quad(_radial_shadow(0.75), Vector2(specs.track_width + 0.7, specs.wheelbase + 1.9),
-				SHADOW_LIFT + 0.008)
-		return
-	var texture: Texture2D = _radial_shadow(0.8)
-	_add_shadow_quad(texture, Vector2(specs.track_width + 1.0, specs.wheelbase + 2.6), SHADOW_LIFT)
+	# Dark right up to the silhouette and fading beyond it: what hides under the
+	# body is never seen, so the rim is what makes the car stand on the road.
+	_add_shadow_quad(_body_shadow(body), body + Vector2.ONE * SHADOW_FADE * 2.0,
+			SHADOW_LIFT + 0.008)
 
 
-func _radial_shadow(darkness: float) -> Texture2D:
-	var gradient := Gradient.new()
-	gradient.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
-	gradient.colors = PackedColorArray([Color(0, 0, 0, darkness), Color(0, 0, 0, darkness * 0.8),
-			Color(0, 0, 0, 0)])
-	var texture := GradientTexture2D.new()
-	texture.gradient = gradient
-	texture.fill = GradientTexture2D.FILL_RADIAL
-	texture.fill_from = Vector2(0.5, 0.5)
-	texture.fill_to = Vector2(1.0, 0.5)
-	return texture
+## How dark the shadow is `x`/`z` metres from the middle of a body of this size.
+static func shadow_alpha(body: Vector2, x: float, z: float) -> float:
+	var half: Vector2 = body * 0.5 - Vector2.ONE * SHADOW_CORNER
+	var outside := Vector2(maxf(absf(x) - half.x, 0.0), maxf(absf(z) - half.y, 0.0))
+	return SHADOW_DARKNESS * (1.0 - smoothstep(0.0, SHADOW_CORNER + SHADOW_FADE, outside.length()))
+
+
+static func _body_shadow(body: Vector2) -> Texture2D:
+	var image := Image.create_empty(48, 96, false, Image.FORMAT_RGBA8)
+	var size: Vector2 = body + Vector2.ONE * SHADOW_FADE * 2.0
+	for py in image.get_height():
+		for px in image.get_width():
+			var x: float = ((px + 0.5) / image.get_width() - 0.5) * size.x
+			var z: float = ((py + 0.5) / image.get_height() - 0.5) * size.y
+			image.set_pixel(px, py, Color(0, 0, 0, shadow_alpha(body, x, z)))
+	return ImageTexture.create_from_image(image)
 
 
 func _add_shadow_quad(texture: Texture2D, size: Vector2, height: float) -> void:
