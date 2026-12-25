@@ -33,9 +33,12 @@ func _ready() -> void:
 	holder.add_child(_view)
 	_pause_button = Ui.button("", pause, "", Vector2(96, 96))
 	_pause_button.name = "PauseButton"
+	for state: String in ["normal", "hover", "pressed", "focus"]:
+		_pause_button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	_pause_button.draw.connect(func() -> void:
-		for x: float in [34.0, 54.0]:
-			_pause_button.draw_rect(Rect2(x, 28, 9, 40), UiTheme.INK))
+		for x: float in [12.0, 27.0]:
+			_pause_button.draw_rect(Rect2(x + 2.0, 12.0, 8, 34), Color(0, 0, 0, 0.55))
+			_pause_button.draw_rect(Rect2(x, 10.0, 8, 34), UiTheme.INK))
 	holder.add_child(_pause_button)
 	_pause = _build_pause()
 	_pause.visible = false
@@ -134,14 +137,10 @@ class View extends Control:
 	func _text(at: Vector2, text: String, size_px: int, color: Color = UiTheme.INK,
 			align: int = HORIZONTAL_ALIGNMENT_LEFT, width: float = -1.0, font: Font = null) -> void:
 		var used: Font = _digits if font == null else font
-		draw_string_outline(used, at, text, align, width, size_px, maxi(6, size_px / 8), Color(0, 0, 0, 0.6))
+		draw_string_outline(used, at, text, align, width, size_px, maxi(8, size_px / 6), Color(0, 0, 0, 0.28))
+		draw_string_outline(used, at, text, align, width, size_px, maxi(3, size_px / 16), Color(0, 0, 0, 0.45))
+		draw_string(used, at + Vector2(1.5, 2.0), text, align, width, size_px, Color(0, 0, 0, 0.55))
 		draw_string(used, at, text, align, width, size_px, color)
-
-	func _plate(rect: Rect2) -> void:
-		var skew: float = 14.0
-		draw_colored_polygon(PackedVector2Array([rect.position + Vector2(skew, 0),
-				Vector2(rect.end.x + skew, rect.position.y), rect.end - Vector2(skew, 0),
-				Vector2(rect.position.x - skew, rect.end.y)]), Color(0.02, 0.03, 0.05, 0.62))
 
 	func _draw() -> void:
 		if race == null or race.get("player") == null:
@@ -163,22 +162,21 @@ class View extends Control:
 			_text(Vector2(mid - 300.0, size.y * 0.42), text, 176, UiTheme.INK if countdown > 0.0 else UiTheme.ACCENT,
 					HORIZONTAL_ALIGNMENT_CENTER, 600.0)
 		if message_left > 0.0:
-			_text(Vector2(mid - 400.0, area.position.y + 188.0), message, 56, UiTheme.GOLD,
+			_text(Vector2(mid - 400.0, area.position.y + 128.0), message, 44, UiTheme.GOLD,
 					HORIZONTAL_ALIGNMENT_CENTER, 800.0)
 		if race.get("wrong_way") and fmod(clock, 0.8) < 0.55:
-			_text(Vector2(mid - 400.0, area.position.y + 252.0), "⟲ FALSCHE RICHTUNG", 56, UiTheme.ACCENT,
+			_text(Vector2(mid - 400.0, area.position.y + 184.0), "⟲ FALSCHE RICHTUNG", 44, UiTheme.ACCENT,
 					HORIZONTAL_ALIGNMENT_CENTER, 800.0)
 
 	func _draw_left(rules: RaceRules, player: Racer) -> void:
-		var x: float = area.position.x + 128.0
+		var x: float = area.position.x + 76.0
 		var y: float = area.position.y
 		if rules.racers.size() > 1:
-			_plate(Rect2(x, y, 136, 96))
 			var place: String = str(rules.place_of(player))
-			_text(Vector2(x + 18.0, y + 76.0), place, 80)
-			var w: float = _digits.get_string_size(place, HORIZONTAL_ALIGNMENT_LEFT, -1, 80).x
-			_text(Vector2(x + 22.0 + w, y + 76.0), "/%d" % rules.racers.size(), 40, UiTheme.MUTED)
-			x += 164.0
+			_text(Vector2(x, y + 46.0), place, 56)
+			var w: float = _digits.get_string_size(place, HORIZONTAL_ALIGNMENT_LEFT, -1, 56).x
+			_text(Vector2(x + w + 3.0, y + 46.0), "/%d" % rules.racers.size(), 28, UiTheme.INK)
+			x += 100.0
 		var title: String = "FORTSCHRITT"
 		var value: String
 		if rules.mode == "elimination":
@@ -189,29 +187,27 @@ class View extends Control:
 		else:
 			title = "RUNDE"
 			value = "%d/%d" % [mini(player.lap, rules.laps), rules.laps]
-		_plate(Rect2(x, y, 176, 96))
-		_text(Vector2(x + 18.0, y + 30.0), title, 24, UiTheme.MUTED, HORIZONTAL_ALIGNMENT_LEFT, -1.0, UiTheme.FONT_HEAD)
-		_text(Vector2(x + 18.0, y + 80.0), value, 52)
+		_text(Vector2(x, y + 16.0), title, 18, UiTheme.INK, HORIZONTAL_ALIGNMENT_LEFT, -1.0, UiTheme.FONT_HEAD)
+		_text(Vector2(x, y + 48.0), value, 34)
 
 	func _draw_right(rules: RaceRules, player: Racer) -> void:
 		var right: float = area.end.x
 		var y: float = area.position.y
-		_plate(Rect2(right - 250.0, y, 236, 168))
-		_text(Vector2(right - 250.0, y + 48.0), Hud.format_time(rules.time), 44, UiTheme.INK,
-				HORIZONTAL_ALIGNMENT_RIGHT, 226.0)
+		_text(Vector2(right - 250.0, y + 28.0), Hud.format_time(rules.time), 32, UiTheme.INK,
+				HORIZONTAL_ALIGNMENT_RIGHT, 250.0)
 		var speed: int = int(absf(float(player.vehicle.get("speed_kmh"))))
-		_text(Vector2(right - 250.0, y + 128.0), str(speed), 84, UiTheme.INK, HORIZONTAL_ALIGNMENT_RIGHT, 160.0)
-		_text(Vector2(right - 80.0, y + 128.0), "km/h", 28, UiTheme.MUTED, HORIZONTAL_ALIGNMENT_LEFT, -1.0, UiTheme.FONT_HEAD)
+		_text(Vector2(right - 250.0, y + 88.0), str(speed), 60, UiTheme.INK, HORIZONTAL_ALIGNMENT_RIGHT, 194.0)
+		_text(Vector2(right - 48.0, y + 88.0), "km/h", 20, UiTheme.INK, HORIZONTAL_ALIGNMENT_LEFT, -1.0, UiTheme.FONT_HEAD)
 		if player.best_lap > 0.0 and rules.path.closed:
-			_text(Vector2(right - 250.0, y + 160.0), "BESTE " + Hud.format_time(player.best_lap), 24, UiTheme.MUTED,
-					HORIZONTAL_ALIGNMENT_RIGHT, 226.0)
+			_text(Vector2(right - 250.0, y + 116.0), "BESTE " + Hud.format_time(player.best_lap), 18, UiTheme.INK,
+					HORIZONTAL_ALIGNMENT_RIGHT, 250.0)
 
+	## A narrow strip at the very top: the view ahead stays free. (The nitro
+	## button carries the same charge as a ring.)
 	func _draw_nitro(player: Racer, mid: float) -> void:
 		var charge: float = clampf(float(player.vehicle.get("nitro_charge")), 0.0, 1.0)
-		var width: float = minf(size.x * 0.27, 420.0)
-		var rect := Rect2(mid - width * 0.5, area.position.y + 8.0, width, 28.0)
-		# One plate behind bar and caption, readable over bright scenery.
-		_plate(Rect2(rect.position.x - 6.0, rect.position.y - 6.0, rect.size.x + 12.0, 74.0))
+		var width: float = minf(size.x * 0.18, 240.0)
+		var rect := Rect2(mid - width * 0.5, area.position.y - 10.0, width, 10.0)
 		var ready: bool = charge >= 0.99
 		var color: Color = Color("#35d3ff")
 		if ready:
@@ -221,18 +217,19 @@ class View extends Control:
 		for i in 10:
 			var fill: float = clampf(charge * 10.0 - i, 0.0, 1.0)
 			var x: float = rect.position.x + cell * i
-			var outline := PackedVector2Array([Vector2(x + 8, rect.position.y), Vector2(x + cell + 4, rect.position.y),
-					Vector2(x + cell - 4, rect.end.y), Vector2(x, rect.end.y)])
-			draw_colored_polygon(outline, Color(1, 1, 1, 0.14))
+			var outline := PackedVector2Array([Vector2(x + 4, rect.position.y), Vector2(x + cell + 1, rect.position.y),
+					Vector2(x + cell - 3, rect.end.y), Vector2(x, rect.end.y)])
+			draw_colored_polygon(outline, Color(0, 0, 0, 0.3))
 			if fill > 0.05:
-				var w: float = (cell - 4.0) * fill
-				draw_colored_polygon(PackedVector2Array([Vector2(x + 8, rect.position.y), Vector2(x + 8 + w, rect.position.y),
-						Vector2(x + w, rect.end.y), Vector2(x, rect.end.y)]), color)
-		_text(Vector2(mid - 200.0, rect.end.y + 34.0), "◆ NITRO BEREIT ◆" if ready else "NITRO", 26,
-				color if ready else UiTheme.MUTED, HORIZONTAL_ALIGNMENT_CENTER, 400.0, UiTheme.FONT_HEAD)
+				var w: float = (cell - 3.0) * fill
+				draw_colored_polygon(PackedVector2Array([Vector2(x + 4, rect.position.y),
+						Vector2(x + 4 + w, rect.position.y), Vector2(x + w, rect.end.y), Vector2(x, rect.end.y)]), color)
+		if ready:
+			_text(Vector2(mid - 200.0, rect.end.y + 22.0), "NITRO BEREIT", 18, color, HORIZONTAL_ALIGNMENT_CENTER,
+					400.0, UiTheme.FONT_HEAD)
 
 	func _draw_extras(rules: RaceRules, player: Racer, mid: float) -> void:
-		var y: float = area.position.y + 132.0
+		var y: float = area.position.y + 72.0
 		var drift: DriftScorer = race.get("drift")
 		if drift != null:
 			_text(Vector2(mid - 300.0, y), "%d PUNKTE" % drift.total, 44, UiTheme.INK,
@@ -258,15 +255,15 @@ class View extends Control:
 							HORIZONTAL_ALIGNMENT_CENTER, 600.0)
 
 	func _draw_minimap(rules: RaceRules, player: Racer) -> void:
-		var box := Rect2(area.position.x, area.position.y + 120.0, 184.0, 168.0)
-		draw_rect(box, Color(0.02, 0.03, 0.05, 0.55))
+		var box := Rect2(area.position.x, area.position.y + 72.0, 148.0, 136.0)
 		if _outline.is_empty() or _outline_area != box:
-			_outline = TrackOutline.fit((race.get("track") as Dictionary)["centerline"], box.grow(-14.0))
+			_outline = TrackOutline.fit((race.get("track") as Dictionary)["centerline"], box.grow(-10.0))
 			_outline_area = box
 		var line: PackedVector2Array = _outline.duplicate()
 		if rules.path.closed:
 			line.append(line[0])
-		draw_polyline(line, Color(1, 1, 1, 0.8), 4.0, true)
+		draw_polyline(line, Color(0, 0, 0, 0.45), 7.0, true)
+		draw_polyline(line, Color(1, 1, 1, 0.75), 3.0, true)
 		var low: Vector2 = _outline[0]
 		for racer: Racer in rules.racers:
 			if racer.eliminated > 0:
@@ -305,7 +302,7 @@ class View extends Control:
 			if distance > 90.0 or camera.is_position_behind(at):
 				continue
 			var screen: Vector2 = camera.unproject_position(at) * size / get_viewport().get_visible_rect().size
-			if screen.y < area.position.y + 190.0 or not area.has_point(screen):
+			if screen.y < area.position.y + 110.0 or not area.has_point(screen):
 				continue
 			var text: String = "%d  %s" % [order.find(racer) + 1, racer.name]
 			var width: float = UiTheme.FONT_HEAD.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 24.0
@@ -313,6 +310,5 @@ class View extends Control:
 			if taken.any(func(other: Rect2) -> bool: return other.intersects(sign_rect.grow(14.0))):
 				continue
 			taken.append(sign_rect)
-			_plate(sign_rect)
 			_text(Vector2(screen.x - width * 0.5, screen.y - 9.0), text, 24, UiTheme.INK,
 					HORIZONTAL_ALIGNMENT_CENTER, width, UiTheme.FONT_HEAD)

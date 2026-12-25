@@ -92,6 +92,17 @@ func test_tuning_parts_are_picture_cards_with_values_in_units() -> void:
 	assert_true(braking.text.ends_with(" m"), braking.text)
 
 
+func test_every_track_and_car_has_its_photo_and_shadow() -> void:
+	var showroom: GDScript = load("res://src/ui/studio/showroom.gd")
+	var places: Dictionary = showroom.get_script_constant_map()["PLACES"]
+	for track: Dictionary in Catalog.tracks():
+		assert_true(places.has(track["id"]), str(track["id"]))
+	for place: String in places:
+		assert_true(ResourceLoader.exists("res://src/ui/studio/photo/%s.jpg" % place), place)
+	for car: Dictionary in Catalog.cars():
+		assert_true(ResourceLoader.exists("res://src/ui/studio/shadow/%s.png" % car["id"]), str(car["id"]))
+
+
 ## The emulator start test taps fixed points of a 2400x1080 screen.
 func test_quick_race_stays_where_the_start_test_taps() -> void:
 	var quick: Control = _app.screen.find_child("quick_race", true, false)
