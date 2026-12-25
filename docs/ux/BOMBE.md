@@ -23,6 +23,8 @@ Das Video lag der UX-Session nicht vor.
 
 **Ab jetzt:** Eine Streckenfreigabe braucht Bilder aus dem Spiel entlang der ganzen Strecke (mindestens alle 10 % und an jeder gemeldeten Stelle), mit Bildrate vom Gerät, soweit vorhanden. Bisherige Schaubild-Urteile galten nur für Start und erste Kurve.
 
+**Prüfbedingungen ab Merge von PR #83** (Godot 4.8, Koordination): Handys nutzen den Renderer `mobile` in Stufe „Mittel“, höchstens 1080 Zeilen. Dann werden Bilder unter genau diesen Bedingungen bewertet, nicht in Forward+ „Hoch“.
+
 ## Korrektur: Spielbilder statt Vorschauskript
 
 „Auto fast schwarz“ und „nur 17 % breit“ stammten aus `tools/blender/tracks/preview.gd` (eigene Kamera, eigener Lack). In den Spielbildern (`claude/driving`, `alpenpass_spiel_*`) ist der Lack rot mit Glanz und das Auto rund 29 % breit: beide Punkte sind dort erfüllt. **Kamera und Lack werden nur noch an Spielbildern bewertet.**
