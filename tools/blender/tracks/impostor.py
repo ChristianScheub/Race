@@ -59,21 +59,25 @@ def render(sources, model, out, variant=0, size=(512, 1024)):
     return frame * size[0] / size[1], frame
 
 
-def grove(trees, out, size=(1024, 512), seed=5):
-    """One card with a group of the rendered trees, for forest far from the road."""
+def grove(trees, out, size=(768, 768), seed=5):
+    """One card with a group of the rendered trees, for forest far from the road. As wide as it is
+    tall, every tree standing at its own height and without its bare trunk, so that the group has
+    a ragged foot and no straight edge."""
     cards = []
     for path in trees:
         img = Image.open(path).convert("RGBA")
-        cards.append(img.crop(img.getchannel("A").getbbox()))
+        img = img.crop(img.getchannel("A").getbbox())
+        cards.append(img.crop((0, 0, img.width, int(img.height * 0.9))))
     rng = np.random.default_rng(seed)
     canvas = Image.new("RGBA", size, (0, 0, 0, 0))
     w, h = size
-    # back row first: taller trees in the middle, lower ones towards the sides
-    for k, share in enumerate((0.5, 0.29, 0.71, 0.14, 0.86, 0.4, 0.61, 0.22, 0.78)):
+    edge = 12  # clear border, so the smaller mip levels have nothing to smear
+    for k, share in enumerate((0.5, 0.3, 0.7, 0.18, 0.82, 0.4, 0.62)):
         tree = cards[k % len(cards)]
-        tall = int(h * (1.0 - 0.7 * abs(share - 0.5)) * rng.uniform(0.8, 1.0))
-        wide = max(1, int(tree.width * tall / tree.height * 1.25))
+        foot = h - edge - int(h * rng.uniform(0.0, 0.16))
+        tall = int((foot - edge) * (1.0 - 0.55 * abs(share - 0.5)) * rng.uniform(0.82, 1.0))
+        wide = max(1, int(tree.width * tall / tree.height * 1.1))
         tree = tree.resize((wide, tall), Image.LANCZOS)
-        canvas.alpha_composite(tree, (int(np.clip(share * w - wide / 2, 0, w - wide)), h - tall))
+        canvas.alpha_composite(tree, (int(np.clip(share * w - wide / 2, edge, w - edge - wide)), foot - tall))
     canvas.save(out)
     return size

@@ -341,8 +341,13 @@ class Alpine(Harbor):
             y = self.height(x, z)
             if y > 215 or any((x - a) ** 2 + (z - b) ** 2 < (r + 12) ** 2 for a, b, r in self.taken):
                 continue
-            tall = self.rng.uniform(9, 17)
-            self.scaled("Woods", (x, self.foot(x, z, tall * 0.5) - 0.8, z), self.rng.uniform(0, 6.3), tall)
+            tall = self.rng.uniform(10, 19)
+            reach = tall * 0.4
+            # stood on the ground under its middle: sunk to the lowest point, a card on a steep
+            # slope showed only its tips. Where the ground drops too sharply no group stands.
+            if y - self.foot(x, z, reach) > 0.45 * tall:
+                continue
+            self.scaled("Woods", (x, y - 0.07 * tall, z), self.rng.uniform(0, 6.3), tall)
             placed += 1
             if placed >= 6500:
                 break
