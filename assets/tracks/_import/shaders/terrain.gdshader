@@ -67,15 +67,26 @@ void fragment() {
 	float band = smoothstep(0.6, 0.72, texture(noise_map, vec2((world.y + warp.x * 2.0) / 37.0, (world.x + world.z) / 260.0)).g
 			+ (detail - 0.5) * 0.35);
 	steep = max(steep, band * smoothstep(0.03, 0.14, 1.0 - n.y) * meadow_land * 0.9);
-	// patches of low shrubs and young trees darken the meadow away from the road
-	float scrub = smoothstep(0.5, 0.6, texture(noise_map, world.xz / 29.0).g * 0.6 + texture(noise_map, world.xz / 8.0).r * 0.4)
-			* smoothstep(25.0, 70.0, distance(CAMERA_POSITION_WORLD, world)) * meadow_land;
-	grass = mix(grass, grass * vec3(0.42, 0.55, 0.36), scrub);
+	// mountain forest painted on the slopes: stands of dark conifers with single crowns in them,
+	// thinning out towards the snow (costs no triangles; near the road real trees stand)
+	float away = distance(CAMERA_POSITION_WORLD, world);
+	float stand = texture(noise_map, world.xz / 173.0).r * 0.55 + texture(noise_map, world.zx / 41.0).g * 0.45
+			+ 0.34 * smoothstep(0.02, 0.2, 1.0 - n.y);
+	// two turned scales, so the crowns never line up as a grid; calmer in the distance
+	vec2 askew = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * world.xz;
+	float crowns = texture(noise_map, askew / 13.7).b * 0.55 + texture(noise_map, world.xz / 31.0).g * 0.45;
+	crowns = mix(clamp((crowns - 0.5) * 1.8 + 0.5, 0.0, 1.0), 0.5, smoothstep(180.0, 700.0, away) * 0.7);
+	float woods = smoothstep(0.58, 0.7, stand + (crowns - 0.5) * 0.4) * smoothstep(30.0, 140.0, away) * meadow_land
+			* (1.0 - smoothstep(snow_line - 90.0, snow_line - 20.0, world.y));
+	// the far meadows are lush, not straw
+	grass *= mix(vec3(1.0), vec3(0.72, 0.94, 0.62), smoothstep(80.0, 350.0, away) * meadow_land);
 	float snow = smoothstep(-12.0, 25.0, world.y - snow_line + (variation.b - 0.5) * 90.0) * smoothstep(0.45, 0.2, 1.0 - n.y);
 	steep = max(steep, all_rock);
 	snow *= 1.0 - all_rock;
 	vec3 colour = mix(grass * 1.3, rock * 1.15, steep);
 	colour = mix(colour, texture(snow_map, world.xz / 11.0).rgb, snow);
+	vec3 forest = vec3(0.022, 0.047, 0.022) * (0.35 + 2.4 * crowns * crowns) * (0.8 + 0.4 * variation.g);
+	colour = mix(colour, forest, woods * (1.0 - snow) * (1.0 - 0.55 * smoothstep(0.35, 0.6, 1.0 - n.y)));
 	// thin blue haze with distance
 	colour = mix(colour, vec3(0.2, 0.27, 0.38), smoothstep(350.0, 1700.0, length(CAMERA_POSITION_WORLD - world)) * mix(0.25, 0.55, desert) * (1.0 - all_rock));
 	// desert floor: gravel fields, pale sand drifts and wind ripples
