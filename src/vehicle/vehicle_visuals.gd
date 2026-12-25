@@ -8,6 +8,8 @@ const WHEEL_NAMES: PackedStringArray = ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Whe
 const MAX_SPIN_RAD_S: float = 42.0
 ## Render layer of the cars, so that reflection probes can leave them out.
 const CAR_LAYER: int = 2
+## Height of the contact shadow above the road.
+const SHADOW_LIFT: float = 0.025
 
 var paint: ShaderMaterial
 ## Local position of the rear end, for exhaust flames and lamps.
@@ -18,6 +20,7 @@ var _vehicle: Vehicle
 var _wheel_nodes: Array[Node3D] = []
 var _wheel_rest: Array[Vector3] = []
 var _tail_materials: Array[BaseMaterial3D] = []
+var _shadow := Node3D.new()
 var _tail_energy: Array[float] = []
 var _headlights: Array[SpotLight3D] = []
 var _braking: bool = false
@@ -85,6 +88,7 @@ func set_color(color: Color) -> void:
 func _physics_process(delta: float) -> void:
 	if _vehicle == null:
 		return
+	_lay_shadow_on_ground()
 	var sag: float = 9.81 / pow(TAU * Vehicle.SUSPENSION_HZ, 2.0)
 	var speed: float = _vehicle.forward_speed()
 	for i in _vehicle.wheels.size():
@@ -152,16 +156,19 @@ func _relative_transform(node: Node3D, root: Node3D) -> Transform3D:
 
 
 func _add_contact_shadow() -> void:
+	_shadow.name = "Shadow"
+	add_child(_shadow)
 	var specs: DriveSpecs = _vehicle.get_specs()
 	# The cars package bakes a shadow per car: 3.2 x 6.0 m, top edge at the front.
 	var baked: String = str(_vehicle.car_data.get("model", "")).get_basename() + "_shadow.png"
 	if CarVisual.uses_model(_vehicle.car_data) and ResourceLoader.exists(baked):
-		_add_shadow_quad(load(baked), Vector2(3.2, 6.0), 0.006)
+		_add_shadow_quad(load(baked), Vector2(3.2, 6.0), SHADOW_LIFT)
 		# A darker core under the floor makes the car sit on the road.
-		_add_shadow_quad(_radial_shadow(0.6), Vector2(specs.track_width + 0.5, specs.wheelbase + 1.6), 0.012)
+		_add_shadow_quad(_radial_shadow(0.75), Vector2(specs.track_width + 0.7, specs.wheelbase + 1.9),
+				SHADOW_LIFT + 0.008)
 		return
 	var texture: Texture2D = _radial_shadow(0.8)
-	_add_shadow_quad(texture, Vector2(specs.track_width + 1.0, specs.wheelbase + 2.6), 0.025)
+	_add_shadow_quad(texture, Vector2(specs.track_width + 1.0, specs.wheelbase + 2.6), SHADOW_LIFT)
 
 
 func _radial_shadow(darkness: float) -> Texture2D:
@@ -188,10 +195,41 @@ func _add_shadow_quad(texture: Texture2D, size: Vector2, height: float) -> void:
 	plane.material = material
 	var shadow := MeshInstance3D.new()
 	shadow.name = "ContactShadow"
+	shadow.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
 	shadow.mesh = plane
 	shadow.position.y = height
 	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(shadow)
+	_shadow.add_child(shadow)
+
+
+## The shadow belongs to the road, not to the body: a body that pitches by one
+## degree would sink half of it below the asphalt. It is laid on the plane under
+## the wheels and hidden in the air.
+func _lay_shadow_on_ground() -> void:
+	var normal := Vector3.ZERO
+	var point := Vector3.ZERO
+	var grounded: int = 0
+	for wheel: Vehicle.Wheel in _vehicle.wheels:
+		if wheel.grounded:
+			normal += wheel.contact_normal
+			point += wheel.contact_point
+			grounded += 1
+	_shadow.visible = grounded > 0
+	if grounded == 0:
+		return
+	var car: Transform3D = _vehicle.global_transform
+	_shadow.transform = car.affine_inverse() * ground_pose(car, point / grounded, normal.normalized())
+
+
+## A frame on the plane through `point`, below the car's origin and turned like
+## the car.
+static func ground_pose(car: Transform3D, point: Vector3, normal: Vector3) -> Transform3D:
+	var origin: Vector3 = car.origin - normal * normal.dot(car.origin - point)
+	var back: Vector3 = car.basis.z - normal * normal.dot(car.basis.z)
+	if back.length_squared() < 0.001:
+		back = car.basis.y - normal * normal.dot(car.basis.y)
+	back = back.normalized()
+	return Transform3D(Basis(normal.cross(back), normal, back), origin)
 
 
 ## Used only while a car model is missing; uses the same node and material names.
