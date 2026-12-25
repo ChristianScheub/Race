@@ -48,13 +48,33 @@ func test_native_resolution_and_clean_edges_from_medium_on() -> void:
 	graphics.quality = before
 
 
-func test_resolution_only_drops_when_frames_are_slow() -> void:
+func test_a_slow_device_gives_up_msaa_first_then_resolution() -> void:
 	var graphics: GDScript = load("res://src/core/graphics.gd")
-	assert_almost(graphics.next_scale(1.0, 16.7), 1.0)
-	assert_almost(graphics.next_scale(1.0, 33.4), 1.0)
-	assert_almost(graphics.next_scale(1.0, 45.0), 0.95)
-	assert_almost(graphics.next_scale(0.8, 60.0), 0.8)
-	assert_almost(graphics.next_scale(0.8, 17.0), 0.85)
+	assert_eq(graphics.next_relief(0, 16.7), 0)
+	assert_eq(graphics.next_relief(2, 30.0), 2)
+	assert_eq(graphics.next_relief(2, 45.0), 3)
+	assert_eq(graphics.next_relief(6, 60.0), 6)
+	assert_eq(graphics.next_relief(3, 17.0), 2)
+	assert_eq(graphics.msaa_for("forward_plus", 1, 0), Viewport.MSAA_2X)
+	assert_eq(graphics.msaa_for("forward_plus", 1, 1), Viewport.MSAA_DISABLED)
+	assert_eq(graphics.msaa_for("forward_plus", 2, 1), Viewport.MSAA_2X)
+	assert_almost(graphics.scale_for(2), 1.0)
+	assert_almost(graphics.scale_for(3), 0.95)
+	assert_almost(graphics.scale_for(6), 0.8)
+
+
+func test_relief_stops_flipping_back_and_forth() -> void:
+	var graphics: Node = tree.root.get_node("Graphics")
+	var before: int = graphics.quality
+	graphics.set_quality(1)
+	for frame_ms: float in [50.0, 50.0, 17.0, 50.0]:
+		graphics._adapt(frame_ms)
+	assert_eq(graphics.relief, 2)
+	assert_false(graphics.probe_may_move())
+	graphics._adapt(17.0)
+	assert_eq(graphics.relief, 2, "after two turns it only goes down")
+	graphics.set_quality(before)
+	assert_eq(graphics.relief, 0)
 
 
 func test_frame_counter_and_sharp_textures() -> void:
@@ -70,6 +90,34 @@ func test_frame_counter_and_sharp_textures() -> void:
 	graphics.apply(mesh)
 	assert_eq((box.material as BaseMaterial3D).texture_filter,
 			BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC)
+
+
+func test_colour_grade_mutes_and_keeps_the_scene_settings() -> void:
+	var authored := Environment.new()
+	authored.adjustment_enabled = true
+	authored.adjustment_saturation = 1.2
+	authored.adjustment_contrast = 1.12
+	var copy: Environment = authored.duplicate()
+	ColorGrade.apply(copy, authored, "day")
+	assert_almost(copy.adjustment_saturation, 1.2 * ColorGrade.SATURATION)
+	assert_almost(copy.adjustment_contrast, 1.12)
+	assert_true(copy.adjustment_color_correction != null)
+	assert_almost(authored.adjustment_saturation, 1.2)
+
+
+func test_mood_and_flare_follow_the_sun() -> void:
+	var sun := DirectionalLight3D.new()
+	sun.light_energy = 0.4
+	assert_eq(ColorGrade.mood_of(sun), "night")
+	sun.light_energy = 1.3
+	sun.light_color = Color(1.0, 0.95, 0.9)
+	assert_eq(ColorGrade.mood_of(sun), "day")
+	sun.light_color = Color(1.0, 0.7, 0.45)
+	assert_eq(ColorGrade.mood_of(sun), "sunset")
+	sun.free()
+	assert_almost(LensFlare.sun_weight(12.0, 1.2), 1.0)
+	assert_almost(LensFlare.sun_weight(60.0, 1.2), 0.0)
+	assert_almost(LensFlare.sun_weight(12.0, 0.3), 0.0)
 
 
 func test_mobile_renderer_is_never_chosen() -> void:

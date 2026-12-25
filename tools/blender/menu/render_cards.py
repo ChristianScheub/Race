@@ -43,6 +43,26 @@ for car, car_class in CAR_CLASS.items():
     # The quick race card shows the car that is selected.
     SCENES["hero_quick_" + car] = ("goegap", 200, 1.0, 0.04, CARD, (8.4, 1.1, 58, 0.0, 0.06),
         [(car, 0.0, 0.0, 225, None)])
+# Track cards: a car of the game in a place like the track.
+EVENT = (960, 720)
+EVENT_CAMERA = (9.0, 1.15, 55, 0.0, 0.07)
+SCENES["track_harbor_night"] = (*CLASS_SCENE["A"], EVENT, EVENT_CAMERA,
+    [("zephra", 0.0, 0.0, 215, (0.02, 0.12, 0.5))])
+SCENES["track_alpine_pass"] = ("leibstadt", 40, 1.1, 0.10, EVENT, EVENT_CAMERA,
+    [("strix", 0.0, 0.0, 140, (0.75, 0.77, 0.8))])
+SCENES["track_desert_loop"] = ("goegap", 20, 1.0, 0.04, EVENT, EVENT_CAMERA,
+    [("korvid", 0.0, 0.0, 135, (0.55, 0.05, 0.01))])
+# Chapters of the story: the car that stands for the opponent.
+CHAPTER = (720, 720)
+CHAPTER_CAMERA = (10.6, 1.2, 55, 0.0, 0.08)
+for chapter, scene, car_id, heading, color in [
+        ("prolog", CLASS_SCENE["C"], "lumo", 140, None),
+        ("kai7", CLASS_SCENE["C"], "tarva", 215, (0.8, 0.16, 0.0)),
+        ("night", CLASS_SCENE["A"], "tarva", 140, (0.12, 0.01, 0.45)),
+        ("pass", CLASS_SCENE["B"], "strix", 215, (0.75, 0.76, 0.78)),
+        ("ghost", ("goegap", 200, 0.55, 0.04), "korvid", 140, (0.03, 0.45, 0.75)),
+        ("voltara", CLASS_SCENE["A"], "zephra", 215, (0.008, 0.009, 0.012))]:
+    SCENES["chapter_" + chapter] = (*scene, CHAPTER, CHAPTER_CAMERA, [(car_id, 0.0, 0.0, heading, color)])
 SCENES["hero_campaign"] = (*BUND, HERO, (10.2, 1.1, 50, 0.0, 0.1),
     [("axon", 0.6, 0.0, 135, (0.45, 0.004, 0.006)), ("zephra", -1.9, 4.2, 152, (0.01, 0.05, 0.3))])
 SCENES["hero_series"] = ("leibstadt", 180, 1.0, 0.08, TALL, (9.4, 1.15, 55, 0.0, 0.07),

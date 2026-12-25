@@ -5,6 +5,8 @@ uniform sampler2D grass_map : source_color, filter_linear_mipmap_anisotropic, re
 uniform sampler2D grass_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D snow_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D occlusion_map : hint_default_white, filter_linear, repeat_disable;
+uniform vec4 occlusion_rect = vec4(0.0);
 uniform sampler2D noise_map : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float snow_line = 235.0;
 uniform sampler2D rock_normal : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -28,6 +30,10 @@ void fragment() {
 	// two scales of the same photo hide the tiling
 	vec3 grass = texture(grass_map, world.xz / 7.0).rgb * 0.55 + texture(grass_map, world.zx / 53.0).rgb * 0.45;
 	grass *= mix(ground_a, ground_b, variation.r);
+	// close to the eye a much finer copy of the photo adds blades, crumbs and stones
+	float close = 1.0 - smoothstep(12.0, 45.0, distance(CAMERA_POSITION_WORLD, world));
+	vec3 fine = texture(grass_map, world.xz / 1.7).rgb;
+	grass *= mix(1.0, clamp(dot(fine, vec3(0.3, 0.6, 0.1)) * 4.2, 0.55, 1.6), close * 0.8);
 	vec3 weights = pow(abs(n), vec3(4.0));
 	weights /= weights.x + weights.y + weights.z;
 	// shift the rock photo about so that neither rows nor a grid show on large faces
@@ -52,19 +58,30 @@ void fragment() {
 	grass = mix(grass, rock * vec3(1.05, 0.9, 0.7), bare * 0.6);
 	grass *= 0.8 + 0.45 * texture(noise_map, world.xz / 17.0).r;
 	float steep = smoothstep(0.09, 0.26, 1.0 - n.y + (detail - 0.5) * 0.2);
+	float meadow_land = (1.0 - desert) * (1.0 - all_rock);
+	// rock steps out of the slopes in broken bands that follow the contour
+	float band = smoothstep(0.6, 0.72, texture(noise_map, vec2((world.y + warp.x * 2.0) / 37.0, (world.x + world.z) / 260.0)).g
+			+ (detail - 0.5) * 0.35);
+	steep = max(steep, band * smoothstep(0.03, 0.14, 1.0 - n.y) * meadow_land * 0.9);
+	// patches of low shrubs and young trees darken the meadow away from the road
+	float scrub = smoothstep(0.5, 0.6, texture(noise_map, world.xz / 29.0).g * 0.6 + texture(noise_map, world.xz / 8.0).r * 0.4)
+			* smoothstep(25.0, 70.0, distance(CAMERA_POSITION_WORLD, world)) * meadow_land;
+	grass = mix(grass, grass * vec3(0.42, 0.55, 0.36), scrub);
 	float snow = smoothstep(-12.0, 25.0, world.y - snow_line + (variation.b - 0.5) * 90.0) * smoothstep(0.45, 0.2, 1.0 - n.y);
 	steep = max(steep, all_rock);
 	snow *= 1.0 - all_rock;
 	vec3 colour = mix(grass * 1.3, rock * 1.15, steep);
 	colour = mix(colour, texture(snow_map, world.xz / 11.0).rgb, snow);
 	// thin blue haze with distance
-	colour = mix(colour, vec3(0.2, 0.27, 0.38), smoothstep(350.0, 1700.0, length(CAMERA_POSITION_WORLD - world)) * 0.55 * (1.0 - all_rock));
+	colour = mix(colour, vec3(0.2, 0.27, 0.38), smoothstep(350.0, 1700.0, length(CAMERA_POSITION_WORLD - world)) * mix(0.25, 0.55, desert) * (1.0 - all_rock));
 	// desert floor: gravel fields, pale sand drifts and wind ripples
 	float stony = smoothstep(0.52, 0.66, texture(noise_map, world.xz / 23.0).r) * desert * (1.0 - steep) * (1.0 - all_rock);
 	colour = mix(colour, texture(rock_map, world.xz / 2.7).rgb * vec3(0.95, 0.72, 0.55), stony * 0.75);
 	float drift = smoothstep(0.5, 0.68, texture(noise_map, world.zx / 71.0).g) * desert * (1.0 - steep) * (1.0 - all_rock);
 	colour = mix(colour, colour * vec3(1.35, 1.28, 1.12), drift);
 	ALBEDO = colour;
+	// sheer faces turned from the sun still catch light from the valley around them
+	EMISSION = colour * 0.2 * all_rock;
 	ROUGHNESS = mix(0.95, 0.6, snow);
 	// relief from the photo normal maps, applied in world space (cliffs carry no UVs)
 	vec3 bx = texture(rock_normal, wp.zy / 9.0).rgb * 2.0 - 1.0;
@@ -77,4 +94,12 @@ void fragment() {
 	bumps.xz += vec2(0.8, 0.6) * cos(dot(world.xz, vec2(0.8, 0.6)) * 9.0 + warp.x * 2.0) * 0.09 * desert * (1.0 - steep) * (1.0 - stony) * (1.0 - far);
 	bumps *= 1.0 + all_rock * 1.3;  // sheer faces need the grain to read as stone
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(n + bumps), 0.0)).xyz);
+	// baked contact shade of rails, stands and houses
+	if (occlusion_rect.z > 0.0) {
+		vec2 spot = (world.xz - occlusion_rect.xy) / occlusion_rect.zw;
+		if (spot == clamp(spot, vec2(0.0), vec2(1.0))) {
+			float open_sky = texture(occlusion_map, vec2(spot.x, 1.0 - spot.y)).r;
+			ALBEDO *= mix(1.0, open_sky * open_sky, 0.9);
+		}
+	}
 }

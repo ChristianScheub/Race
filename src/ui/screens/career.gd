@@ -8,6 +8,10 @@ var _content: Control
 
 static var _last_series: int = 0
 
+## Each series is shown with a car of its class.
+const SERIES_ART: Dictionary = {"rookie": "car_lumo", "street": "car_tarva", "sport": "car_strix",
+	"elite": "car_axon"}
+
 
 func _init() -> void:
 	title = "SERIEN"
@@ -28,40 +32,36 @@ func _refresh() -> void:
 		child.queue_free()
 	var all: Array = Career.series()
 	var entry: Dictionary = all[_series_index]
-	var layout: HBoxContainer = Ui.row(24)
+	var layout: VBoxContainer = Ui.column(16)
 	layout.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_content.add_child(layout)
 
-	var tabs: VBoxContainer = Ui.column(16)
+	var tabs: HBoxContainer = Ui.row(16)
+	layout.add_child(tabs)
 	for i in all.size():
 		var other: Dictionary = all[i]
 		var locked: bool = not Career.lock_reason(other, Profile.medals).is_empty()
-		var tab: Button = Ui.button("%s\nKlasse %s · %d/%d" % [other["name"], other["class"],
-				Career.medal_count(other, Profile.medals), other["events"].size() * 3],
-				func() -> void:
+		var have: int = Career.medal_count(other, Profile.medals)
+		var possible: int = other["events"].size() * 3
+		var tab: PictureCard = PictureCard.make(str(SERIES_ART.get(other["id"], "car_lumo")), str(other["name"]),
+				"Klasse %s · %d/%d" % [other["class"], have, possible], func() -> void:
 					_series_index = i
 					_last_series = i
 					_event_id = ""
-					_refresh(), "Card", Vector2(300, 96))
+					_refresh(), Vector2(0, 176))
 		tab.name = str(other["id"])
-		if locked:
-			tab.icon = UiTheme.lock_icon()
+		tab.title_size = 32
+		tab.locked = locked
+		tab.progress = float(have) / possible
 		tab.toggle_mode = true
 		tab.button_pressed = i == _series_index
-		tab.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		tab.size_flags_horizontal = SIZE_EXPAND_FILL
 		tabs.add_child(tab)
-	layout.add_child(tabs)
 
-	var right: VBoxContainer = Ui.column(16)
-	right.size_flags_horizontal = SIZE_EXPAND_FILL
-	layout.add_child(right)
 	var reason: String = Career.lock_reason(entry, Profile.medals)
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.size_flags_vertical = SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation", 16)
-	grid.add_theme_constant_override("v_separation", 16)
-	right.add_child(grid)
+	var events: HBoxContainer = Ui.row(16)
+	events.size_flags_vertical = SIZE_EXPAND_FILL
+	layout.add_child(events)
 	if _event_id.is_empty() and reason.is_empty():
 		for event: Dictionary in entry["events"]:
 			if Profile.medal(event["id"]) == 0:
@@ -70,10 +70,10 @@ func _refresh() -> void:
 		if _event_id.is_empty():
 			_event_id = entry["events"][0]["id"]
 	for event: Dictionary in entry["events"]:
-		grid.add_child(_event_card(event, reason.is_empty()))
+		events.add_child(_event_card(event, reason.is_empty()))
 
 	var bottom: HBoxContainer = Ui.row(24)
-	right.add_child(bottom)
+	layout.add_child(bottom)
 	var car: Dictionary = car_for(entry["class"])
 	var info: Label = Ui.label("", "Muted")
 	info.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -95,37 +95,21 @@ func _refresh() -> void:
 	bottom.add_child(action)
 
 
-func _event_card(event: Dictionary, open: bool) -> Button:
-	var card: Button = Ui.button("", func() -> void:
-		_event_id = event["id"]
-		_refresh(), "Card", Vector2(0, 128))
+func _event_card(event: Dictionary, open: bool) -> PictureCard:
+	var track: Dictionary = Catalog.track(event["track_id"])
+	var card: PictureCard = PictureCard.make("track_" + str(track["id"]), str(event["name"]),
+			"%s\n%s" % [RaceSetup.MODE_NAMES[event["mode"]], track["name"]], func() -> void:
+				_event_id = event["id"]
+				_refresh(), Vector2(0, 200))
 	card.name = str(event["id"])
+	card.title_size = 32
+	card.badge = "bis " + Ui.money(int(event["reward"]))
+	card.medal = Profile.medal(event["id"])
+	card.locked = not open
 	card.disabled = not open
 	card.toggle_mode = true
 	card.button_pressed = event["id"] == _event_id
 	card.size_flags_horizontal = SIZE_EXPAND_FILL
-	card.size_flags_vertical = SIZE_EXPAND_FILL
-	var row: HBoxContainer = Ui.row(16)
-	row.mouse_filter = MOUSE_FILTER_IGNORE
-	row.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 16)
-	var text: VBoxContainer = Ui.column(0)
-	text.alignment = BoxContainer.ALIGNMENT_CENTER
-	text.size_flags_horizontal = SIZE_EXPAND_FILL
-	text.mouse_filter = MOUSE_FILTER_IGNORE
-	var track: Dictionary = Catalog.track(event["track_id"])
-	var name_label: Label = Ui.label(str(event["name"]), "Heading")
-	name_label.clip_text = true
-	text.add_child(name_label)
-	var detail: String = "%s · %s" % [RaceSetup.MODE_NAMES[event["mode"]], track["name"]]
-	var second: Label = Ui.label(detail, "Muted")
-	second.clip_text = true
-	text.add_child(second)
-	text.add_child(Ui.label("bis " + Ui.money(int(event["reward"])), "Accent"))
-	row.add_child(text)
-	var medal: Medal = Medal.make(Profile.medal(event["id"]), 64.0)
-	medal.size_flags_vertical = SIZE_SHRINK_CENTER
-	row.add_child(medal)
-	card.add_child(row)
 	return card
 
 
