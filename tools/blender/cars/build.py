@@ -41,8 +41,7 @@ def build_scene(car_id):
     """Create the car in the Blender scene; returns its spec and measurements."""
     spec = CARS[car_id]
     body, wheels, info = concept.load(spec["name"].upper())
-    details.apply(body, {**spec.get("style", {}), "lid": "shape" not in spec,
-                         "showcase": car_id == "axon"})
+    details.apply(body, {**spec.get("style", {}), "lid": "shape" not in spec})
     if spec.get("paint_roof"):
         variants.paint_roof(body)
     paint_color(spec["color"])

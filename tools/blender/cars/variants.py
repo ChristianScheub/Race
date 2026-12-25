@@ -19,13 +19,6 @@ ARCH = 0.47            # half length of an arch zone that must not be stretched
 BELT = 0.80            # beltline height of the base car
 
 
-def linear(keys, t):
-    for (a, va), (b, vb) in zip(keys, keys[1:]):
-        if t <= b or b == keys[-1][0]:
-            return va + (vb - va) * (t - a) / (b - a)
-    return keys[-1][1]
-
-
 def smooth(t):
     t = max(0.0, min(1.0, t))
     return t * t * (3 - 2 * t)
@@ -48,33 +41,43 @@ class Warp:
             (front, front + half),
             (nose, front + half + (nose - front) * s.get("front_overhang", 1.0)),
         ]
+        # a smooth mapping: straight segments would crease the panels at every knot.
+        # The extra end keys keep the slope for parts that stick out (diffuser).
+        first, second, last, before = self.y_keys[0], self.y_keys[1], self.y_keys[-1], self.y_keys[-2]
+        for edge, inner, step in ((first, second, -0.6), (last, before, 0.6)):
+            slope = (inner[1] - edge[1]) / (inner[0] - edge[0])
+            self.y_keys.append((edge[0] + step, edge[1] + step * slope))
+        self.y_map = Curve(self.y_keys)
         self.roof = Curve(s["roof"]) if "roof" in s else None
         self.hood = Curve(s["hood"]) if "hood" in s else None
 
     def __call__(self, p):
         s = self.shape
         size = s.get("size", 1.0)
-        y = linear(self.y_keys, p.y)
+        y = self.y_map(p.y)
         z = p.z
         # greenhouse: stretched linearly above the belt, so it stays smooth
         if self.roof:
-            d = p.z - BELT
-            ramp = d if d > 0.05 else max(0.0, d + 0.05) ** 2 / 0.2
-            z += (self.roof(p.y) - 1.0) * ramp
+            d, soft = p.z - BELT, 0.16
+            ramp = d if d > soft else max(0.0, d + soft) ** 2 / (4 * soft)
+            # only the cabin moves; wings and haunches keep their shape
+            inner = smooth((0.92 - abs(p.x)) / 0.42)
+            z += (self.roof(p.y) - 1.0) * ramp * inner
         if self.hood:
             z += self.hood(p.y) * smooth((p.z - 0.2) / 0.55)
         width = s.get("width", 1.0)
         flare = s.get("flare", 0.0)
         x = p.x * width
-        if flare and abs(p.x) > 0.7 and p.z < 0.9:
+        if flare and abs(p.x) > 0.55:
             near = min(abs(p.y - HUB_Y), abs(p.y + HUB_Y))
-            x += math.copysign(flare * smooth((abs(p.x) - 0.7) / 0.2) * smooth(1 - near / 0.75), p.x)
+            amount = smooth((abs(p.x) - 0.55) / 0.4) * smooth((1.05 - p.z) / 0.4)
+            x += math.copysign(flare * amount * smooth(1 - near / 0.9), p.x)
         return Vector((x, y, z)) * size
 
     def hub(self, p):
         s = self.shape
         size = s.get("size", 1.0)
-        y = linear(self.y_keys, p.y)
+        y = self.y_map(p.y)
         return Vector((p.x * s.get("width", 1.0) + math.copysign(s.get("flare", 0.0) * 0.6, p.x),
                        y, p.z)) * size
 
@@ -96,10 +99,24 @@ def paint_roof(body):
     names = [m.name for m in body.data.materials]
     dark = {names.index(n) for n in ("glass", "trim_gloss") if n in names}
     paint = names.index("paint")
-    for poly in body.data.polygons:
-        c = poly.center
-        if poly.material_index in dark and abs(poly.normal.z) > 0.8 and c.z > 0.98 and c.y < 0.15:
-            poly.material_index = paint
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    # cut along the borders first, so the painted area ends in straight lines
+    for axis, value in ((0, -0.5), (0, 0.5), (1, 0.1), (2, 0.9)):
+        faces = [f for f in bm.faces if f.material_index in dark
+                 and f.calc_center_median().z > 0.8 and f.calc_center_median().y < 0.4]
+        geom = faces + list({e for f in faces for e in f.edges}) \
+            + list({v for f in faces for v in f.verts})
+        normal = Vector([float(i == axis) for i in range(3)])
+        bmesh.ops.bisect_plane(bm, geom=geom, plane_co=normal * value, plane_no=normal)
+    bm.normal_update()
+    for f in bm.faces:
+        c = f.calc_center_median()
+        if f.material_index in dark and abs(f.normal.z) > 0.5 and abs(c.x) < 0.5 \
+                and c.z > 0.9 and c.y < 0.1:
+            f.material_index = paint
+    bm.to_mesh(body.data)
+    bm.free()
 
 
 # -- rims ------------------------------------------------------------------
