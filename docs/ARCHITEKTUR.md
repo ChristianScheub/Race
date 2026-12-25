@@ -124,6 +124,7 @@ KI-Fahrer steuern ihre Fahrzeuge ausschließlich über `set_input`.
 - `renderer_choice` und `set_renderer_choice("auto" | "forward_plus" | "gl_compatibility")`; wirkt beim nächsten Start (`restart_required`).
 - `show_fps`, `set_show_fps()`: Bildraten-Anzeige mit aktueller 3D-Auflösung (Schalter in den Einstellungen: „Rennen und Menüs“).
 - Ab „Mittel“ native Auflösung und MSAA; bei dauerhaft über 35 ms je Bild fallen nacheinander MSAA, Sondenbewegung und Auflösung (bis 80 %).
+- Solange die Bilder im Takt des Displays kommen, steigt die Auflösung bis nativ. `reflection_level()` (0 aus, 1 günstig, 2 voll) und das Signal `relief_changed` sagen den Strecken, wie Spiegelungen und Wasser laufen sollen.
 - Landet Godot selbst auf dem `mobile`-Renderer, stellt die App auf OpenGL um und startet neu.
 - Eigene Shader bitte mit `filter_linear_mipmap_anisotropic` sampeln (Standardmaterialien stellt `Graphics.apply` um).
 - Nach dem Laden einer Szene mit eigener Umgebung oder Sonne: `Graphics.apply(szene)`.

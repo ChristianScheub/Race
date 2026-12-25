@@ -40,7 +40,11 @@ func test_native_resolution_and_clean_edges_from_medium_on() -> void:
 
 func test_a_slow_device_gives_up_msaa_first_then_resolution() -> void:
 	var graphics: GDScript = load("res://src/core/graphics.gd")
-	assert_eq(graphics.next_relief(0, 16.7), 0)
+	assert_eq(graphics.next_relief(0, 16.7), -1)
+	assert_eq(graphics.next_relief(-4, 16.7), -4)
+	assert_almost(graphics.scale_at(0.8, -4), 1.0)
+	assert_almost(graphics.scale_at(0.8, -2), 0.9)
+	assert_almost(graphics.scale_at(0.8, 3), 0.76)
 	assert_eq(graphics.next_relief(2, 18.0), 2)
 	assert_eq(graphics.next_relief(2, 25.0), 3)
 	assert_eq(graphics.next_relief(2, 50.0), 4)
@@ -149,3 +153,18 @@ func test_phones_cap_the_resolution_at_1080_lines() -> void:
 	assert_almost(graphics.native_scale(1080.0), 1.0)
 	assert_almost(graphics.native_scale(720.0), 1.0)
 	assert_almost(graphics.native_scale(1344.0), 1080.0 / 1344.0)
+
+
+func test_reflections_get_cheaper_before_they_go() -> void:
+	var graphics: Node = tree.root.get_node("Graphics")
+	var before: int = graphics.quality
+	graphics.set_quality(2)
+	assert_eq(graphics.reflection_level(), 2)
+	graphics.relief = 2
+	assert_eq(graphics.reflection_level(), 1)
+	graphics.relief = 5
+	assert_eq(graphics.reflection_level(), 0)
+	graphics.set_quality(1)
+	assert_eq(graphics.reflection_level(), 1)
+	graphics.set_quality(before)
+
