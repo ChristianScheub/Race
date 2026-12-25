@@ -73,7 +73,7 @@ static func _mountains(tex: Callable, make: Callable, lit: Callable) -> Dictiona
 		"cliff": make.call("terrain", {"grass_map": tex.call("grass_albedo.jpg"),
 				"grass_normal": tex.call("grass_normal.jpg"), "rock_map": tex.call("rock_albedo.jpg"),
 				"snow_map": tex.call("snow_albedo.jpg"), "noise_map": tex.call("noise.jpg"), "rock_normal": tex.call("rock_normal.jpg"), "all_rock": 1.0,
-				"rock_tint": Color(0.72, 0.72, 0.72)}),
+				"rock_tint": Color(1.1, 1.1, 1.1)}),
 		"concrete": lit.call("concrete_albedo.jpg", "concrete_normal.jpg", {"roughness": 0.85}),
 		"wood": lit.call("concrete_albedo.jpg", "concrete_normal.jpg", {"roughness": 0.8, "tint": Color(0.45, 0.27, 0.15)}),
 		"steel": lit.call("metal_albedo.jpg", "metal_normal.jpg", {"roughness": 0.38, "metallic": 0.75}),
@@ -85,6 +85,10 @@ static func _mountains(tex: Callable, make: Callable, lit: Callable) -> Dictiona
 		# the dressed start area: kerbs, spectators, braking marks and baked occlusion
 		result["kerb"] = lit.call("concrete_albedo.jpg", "concrete_normal.jpg",
 				{"roughness": 0.6, "tint": Color(1.7, 1.7, 1.7)})
+		# inside the avalanche gallery: a fill light, or it is a black hole on phones
+		for pair: Array in [["tunnel", "concrete"], ["tunnelstone", "stone"]]:
+			result[pair[0]] = lit.call(pair[1] + "_albedo.jpg", pair[1] + "_normal.jpg",
+					{"roughness": 0.85, "emission_map": tex.call(pair[1] + "_albedo.jpg"), "emission_strength": 0.32})
 		result["fence"] = lit.call("chainlink.png", "", {"roughness": 0.5, "metallic": 0.5, "cutout": 0.3,
 				"tint": Color(0.34, 0.36, 0.38)})
 		result["meadow"] = lit.call("meadow.png", "", {"roughness": 1.0, "cutout": 0.4, "foliage": 1.0,

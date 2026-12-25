@@ -31,7 +31,7 @@ def undergrowth(t):
     kinds = (("Fern", "fern", 0.35, 0.8, 0.5), ("BushA", "bush_a", 0.8, 2.2, 0.8), ("BushB", "bush_b", 0.6, 1.6, 1.0))
     for name, key, _, _, _ in kinds:
         t.card(name, key)
-    for _ in range(3200):
+    for _ in range(1800):
         s = t.rng.uniform(0.0, GRASS_END)
         side = 1 if t.rng.random() < 0.5 else -1
         name, _, low, high, bound = kinds[int(t.rng.integers(3))]
@@ -48,7 +48,7 @@ def tree_walls(t):
     from alpine import WALL
     t.card("TreeC", "leaf_a")
     t.card("TreeD", "pine_a")
-    ranks = ((3.0, 9.0, 7.0, 14.0, 3.0), (9.0, 18.0, 11.0, 20.0, 3.0), (18.0, 40.0, 16.0, 26.0, 3.2))
+    ranks = ((3.0, 9.0, 7.0, 14.0, 3.6), (9.0, 18.0, 11.0, 20.0, 4.2), (18.0, 40.0, 16.0, 26.0, 5.5))
     for near, far, low, high, step in ranks:
         for s in np.arange(0.0, GRASS_END + 40, step):
             for side in (-1, 1):

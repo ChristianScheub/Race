@@ -13,7 +13,7 @@ SETS = {
                     "textures": ["asphalt_pit_lane", "concrete_floor_worn_001", "rusty_metal_02", "red_sand", "cliff_side"],
                     "models": ["quiver_tree_02", "shrub_04", "namaqualand_boulder_02", "namaqualand_boulder_05",
                                "concrete_road_barrier", "old_tyre"]},
-    "alpine_pass": {"hdri": ("tief_etz", "2k"), "backdrop": "tief_etz",
+    "alpine_pass": {"hdri": ("lilienstein", "2k"), "backdrop": "lilienstein",
                     "textures": ["asphalt_02", "concrete_floor_worn_001", "rusty_metal_02",
                                  "forrest_ground_01", "rock_face_03", "snow_02",
                                  "brown_planks_05", "painted_plaster_wall", "grey_roof_tiles", "old_stone_wall"],

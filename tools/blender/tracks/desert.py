@@ -34,6 +34,7 @@ class Desert(Alpine):
         south = probe.nearest([(0, 150)])[1][0]
         self.track = Track(DESERT, True, DESERT_HEIGHTS, start_offset=probe.s[south], smooth_m=120)
         self.length = self.track.length
+        self.course = self.track.course
         self.chunks, self.lights, self.taken, self.prefabs, self.count = {}, [], [], {}, {}
         self.big = value_noise(61, 520.0)
         self.mid = value_noise(62, 130.0)
