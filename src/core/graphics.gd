@@ -231,6 +231,9 @@ func _apply_relief(viewport: Viewport) -> void:
 			if quality == Quality.LOW or (relief > 0 and quality == Quality.MEDIUM) \
 			else Viewport.SCREEN_SPACE_AA_DISABLED
 	viewport.scaling_3d_scale = scale_for(relief)
+	var world: World3D = viewport.find_world_3d()
+	if world != null and world.environment != null:
+		world.environment.ssao_enabled = ambient_occlusion(_current_method(), quality, relief)
 
 
 ## "auto" is the project default (Forward+). Takes effect at the next start
@@ -255,8 +258,14 @@ static func needs_opengl(method: String, override_text: String) -> bool:
 	return method == "mobile" and not override_text.contains("=\"gl_compatibility\"")
 
 
-## Screen space reflections and occlusion are too expensive as a phone default:
-## only on "ultra".
+## Ambient occlusion grounds walls, stands and houses: from "high" on. It is the
+## first thing a slow device gives up again, together with MSAA.
+static func ambient_occlusion(method: String, level: int, given_up: int) -> bool:
+	return method == "forward_plus" and level >= Quality.HIGH and given_up == 0
+
+
+## Screen space reflections and indirect light are too expensive as a phone
+## default: only on "ultra".
 static func screen_effects(method: String, level: int) -> bool:
 	return method == "forward_plus" and level >= Quality.ULTRA
 
@@ -307,21 +316,37 @@ func apply_environment(world: WorldEnvironment) -> void:
 	var environment: Environment = authored.duplicate()
 	var extras: bool = screen_effects(_current_method(), quality)
 	environment.glow_enabled = authored.glow_enabled and quality >= Quality.MEDIUM
-	environment.ssao_enabled = extras
+	var mood: String = ColorGrade.mood_of(_sun_of(world))
+	environment.ssao_enabled = ambient_occlusion(_current_method(), quality, relief)
+	environment.ssao_radius = 2.0
+	environment.ssao_intensity = 4.0
+	environment.ssao_power = 1.6
+	environment.ssao_light_affect = 0.15
+	# Distance takes on the colour of the sky, so that far and near belong to
+	# the same picture. Nights keep their own fog.
+	if quality >= Quality.MEDIUM and authored.fog_enabled and mood != "night":
+		environment.fog_density = maxf(authored.fog_density, 0.00035)
+		environment.fog_aerial_perspective = 0.5
+		environment.fog_sun_scatter = 0.12
+	# A finer copy of the sky for ambient light and reflections.
+	if quality >= Quality.HIGH and environment.sky != null:
+		environment.sky.radiance_size = Sky.RADIANCE_SIZE_256
 	environment.ssr_enabled = extras
 	environment.ssil_enabled = extras
 	environment.volumetric_fog_enabled = extras and authored.fog_enabled
 	if environment.volumetric_fog_enabled:
 		environment.volumetric_fog_density = authored.fog_density * 4.0
 		environment.volumetric_fog_albedo = authored.fog_light_color
-	var sun: DirectionalLight3D = null
-	var scene: Node = world.get_parent()
-	if scene != null:
-		var suns: Array[Node] = scene.find_children("*", "DirectionalLight3D", false, false)
-		if not suns.is_empty():
-			sun = suns[0]
-	ColorGrade.apply(environment, authored, ColorGrade.mood_of(sun))
+	ColorGrade.apply(environment, authored, mood)
 	world.environment = environment
+
+
+static func _sun_of(world: WorldEnvironment) -> DirectionalLight3D:
+	var scene: Node = world.get_parent()
+	if scene == null:
+		return null
+	var suns: Array[Node] = scene.find_children("*", "DirectionalLight3D", false, false)
+	return null if suns.is_empty() else suns[0]
 
 
 func apply_sun(sun: DirectionalLight3D) -> void:
@@ -332,9 +357,15 @@ func apply_sun(sun: DirectionalLight3D) -> void:
 	var distance: float = sun.get_meta("authored_distance")
 	# Low suns throw long shadows: they need reach, soft edges and no visible
 	# seam between the cascades.
-	sun.directional_shadow_max_distance = minf(distance, [30.0, 90.0, 140.0, 220.0][quality])
+	# From "high" on, shadows reach a bit further than the track asks for.
+	var reach: float = distance * 1.3 if quality >= Quality.HIGH else distance
+	sun.directional_shadow_max_distance = minf(reach, [30.0, 90.0, 140.0, 220.0][quality])
+	# Most of the shadow map goes to the first metres, where edges are seen.
+	sun.directional_shadow_split_1 = 0.07
+	sun.directional_shadow_split_2 = 0.18
+	sun.directional_shadow_split_3 = 0.45
 	sun.directional_shadow_blend_splits = quality >= Quality.HIGH
-	sun.shadow_blur = [0.5, 1.0, 1.3, 1.6][quality]
+	sun.shadow_blur = [0.5, 1.0, 0.9, 1.1][quality]
 	RenderingServer.directional_soft_shadow_filter_set_quality(
 			[RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW,
 			RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][quality])
