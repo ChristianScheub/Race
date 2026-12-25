@@ -285,6 +285,7 @@ func _build_upgrades(car: Dictionary, levels: Dictionary) -> void:
 			_refresh(), Vector2(140, 144))
 		tile.name = part
 		tile.title_size = 28
+		tile.detail_below = true
 		tile.exposure = 1.15
 		tile.progress = float(level) / Upgrades.MAX_LEVEL
 		tile.size_flags_horizontal = SIZE_EXPAND_FILL
