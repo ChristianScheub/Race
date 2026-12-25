@@ -25,51 +25,22 @@ def kerbs(t):
                     m.face(q, "kerb", colour=red if k % 2 else white)
 
 
-def banners(t):
-    """Advertising along the guardrails of the start straight and around the first corner."""
+def undergrowth(t):
+    """Ferns and bushes crowding the verge, the floor of a forest road."""
     from alpine import WALL
-    last = 0
-    for k, s in enumerate(np.arange(214.0, 344.0, 6.2)):
-        for side in (-1, 1):
-            if (k // 3 + (side > 0)) % 2:
-                continue
-            row = 1 + (k // 3 + side) % 6
-            a = t.at(s, side * (WALL - 0.16), 0.08)
-            b = t.at(s + 6.0, side * (WALL - 0.16), 0.08)
-            if side > 0:
-                a, b = b, a
-            m = t.chunk("Signs", a)
-            t.board(m, row if row != last else 1 + row % 6, a, b, 0.78)
-            # a real panel: frame, back and two posts
-            out = t.frame(s + 3.0)[2] * side * 0.05
-            up = np.array([0, 0.78, 0])
-            m.face([b + out, a + out, a + out + up, b + out + up], "steel", colour=(0.35, 0.36, 0.38))
-            for v0, v1 in ((a + up, b + up), (a, b)):
-                m.tube("steel", v0 + out * 0.5, v1 + out * 0.5, 0.028, sides=6, colour=(0.55, 0.56, 0.58))
-            for f in (0.12, 0.88):
-                foot = a + (b - a) * f + out * 1.6
-                m.tube("steel", foot - [0, 0.5, 0], foot + up, 0.035, sides=6, colour=(0.5, 0.5, 0.52))
-            last = row
-
-
-def fences(t):
-    """Catch fences: posts with a bent top and wire mesh, just behind the guardrail."""
-    from alpine import WALL
-    step, steel = 3.0, (0.55, 0.57, 0.6)
-    for s in np.arange(0.0, GRASS_END, step):
-        for side in (-1, 1):
-            m = t.chunk("Fence", t.at(s))
-            off = side * (WALL + 0.9)
-            a, b = t.at(s, off, -0.2), t.at(s + step, off, -0.2)
-            top_a, top_b = t.at(s, off - side * 0.55, 3.45), t.at(s + step, off - side * 0.55, 3.45)
-            up = np.array([0, 2.9, 0])
-            m.tube("steel", a, a + up, 0.045, sides=6, colour=steel)
-            m.tube("steel", a + up, top_a, 0.035, sides=5, colour=steel)
-            for v0, v1 in ((a + up, b + up), (top_a, top_b)):
-                m.tube("steel", v0, v1, 0.012, sides=3, colour=steel)
-            u = step / 2.0
-            m.face([a, b, b + up, a + up], "fence", [(0, 0), (u, 0), (u, 1.5), (0, 1.5)])
-            m.face([a + up, b + up, top_b, top_a], "fence", [(0, 0), (u, 0), (u, 0.4), (0, 0.4)])
+    kinds = (("Fern", "fern", 0.35, 0.8, 0.5), ("BushA", "bush_a", 0.8, 2.2, 0.8), ("BushB", "bush_b", 0.6, 1.6, 1.0))
+    for name, key, _, _, _ in kinds:
+        t.card(name, key)
+    for _ in range(3200):
+        s = t.rng.uniform(0.0, GRASS_END)
+        side = 1 if t.rng.random() < 0.5 else -1
+        name, _, low, high, bound = kinds[int(t.rng.integers(3))]
+        q = t.at(s, side * (WALL + 0.3 + bound * 0.5 + 13.0 * t.rng.random() ** 1.4))
+        if t.track.nearest([(q[0], q[2])])[0][0] < WALL + 0.3 + bound * 0.5:
+            continue
+        if any((q[0] - a) ** 2 + (q[2] - b) ** 2 < min(r, 7.0) ** 2 for a, b, r in t.taken):
+            continue
+        t.scaled(name, (q[0], t.height(q[0], q[2]) - 0.08, q[2]), t.rng.uniform(0, 6.3), t.rng.uniform(low, high))
 
 
 def tree_walls(t):
@@ -77,12 +48,12 @@ def tree_walls(t):
     from alpine import WALL
     t.card("TreeC", "leaf_a")
     t.card("TreeD", "pine_a")
-    ranks = ((4.5, 11.0, 5.0, 11.0, 4.0), (11.0, 22.0, 9.0, 17.0, 4.5), (22.0, 45.0, 12.0, 21.0, 4.0))
+    ranks = ((3.0, 9.0, 7.0, 14.0, 3.0), (9.0, 18.0, 11.0, 20.0, 3.0), (18.0, 40.0, 16.0, 26.0, 3.2))
     for near, far, low, high, step in ranks:
         for s in np.arange(0.0, GRASS_END + 40, step):
             for side in (-1, 1):
                 # clumps with gaps between them, so the photo's forest and sky show through
-                if np.sin(s / 17.0 + side * 2.0 + near) + 0.5 * np.sin(s / 7.3 + near * 3.0) < -0.35:
+                if np.sin(s / 17.0 + side * 2.0 + near) + 0.5 * np.sin(s / 7.3 + near * 3.0) < -1.1:
                     continue
                 q = t.at(s + t.rng.uniform(-2.0, 2.0), side * (WALL + t.rng.uniform(near, far)))
                 if t.track.nearest([(q[0], q[2])])[0][0] < WALL + near - 0.5:
@@ -92,12 +63,15 @@ def tree_walls(t):
                 # firs, pines and broadleaved trees, each in its own range of heights
                 draw = t.rng.random()
                 name, size = (("TreeA", 1.0), ("TreeB", 0.9), ("TreeC", 0.65), ("TreeD", 0.75))[int(np.searchsorted((0.3, 0.5, 0.82), draw))]
+                if name == "TreeC" and t.track.nearest([(q[0], q[2])])[0][0] < WALL + 6.5:
+                    name = "TreeA"  # the broad crown would reach over the guardrail
                 t.scaled(name, (q[0], t.height(q[0], q[2]) - 0.4, q[2]), t.rng.uniform(0, 6.3), size * t.rng.uniform(low, high))
 
 
 def grass(t):
     from alpine import WALL
     tree_walls(t)
+    undergrowth(t)
     t.cards["meadow"] = (1.4, 0.6)
     t.card("Meadow", "meadow")
     for _ in range(6000):
@@ -115,8 +89,6 @@ def grass(t):
 
 def dress(t):
     kerbs(t)
-    banners(t)
-    fences(t)
 
 
 def bake_occlusion(t, folder, size=2048):
@@ -153,7 +125,7 @@ def bake_occlusion(t, folder, size=2048):
     scene.collection.objects.link(receiver)
     hidden = []
     for ob in scene.collection.objects:
-        flat_or_leaf = ob.name.startswith(("Ground", "Terrain", "Road", "TreeA", "TreeB", "TreeC", "TreeD", "Shrub", "Tuft", "Meadow", "Barrier", "Kerb", "Fence"))
+        flat_or_leaf = ob.name.startswith(("Ground", "Terrain", "Road", "TreeA", "TreeB", "TreeC", "TreeD", "Fern", "BushA", "BushB", "Shrub", "Tuft", "Meadow", "Barrier", "Kerb", "Fence"))
         if ob is not receiver and flat_or_leaf and not ob.hide_render:
             ob.hide_render = True
             hidden.append(ob)

@@ -7,7 +7,7 @@ extends EditorScenePostImport
 
 const CELL := 150.0
 ## Metres up to which instanced props are drawn; kinds not listed are always drawn.
-const PROP_DISTANCE: Dictionary = {"Jersey": 170.0, "Barrel": 130.0, "Drum": 130.0, "Crate": 130.0, "Tyre": 130.0, "Tuft": 90.0, "Meadow": 85.0, "Stones": 140.0, "Boulder": 320.0, "Shrub": 200.0, "Mast": 600.0, "Flag0": 300.0, "Flag1": 300.0}
+const PROP_DISTANCE: Dictionary = {"Jersey": 170.0, "Barrel": 130.0, "Drum": 130.0, "Crate": 130.0, "Tyre": 130.0, "Tuft": 90.0, "Meadow": 85.0, "Fern": 90.0, "BushA": 170.0, "BushB": 170.0, "Stones": 140.0, "Boulder": 320.0, "Shrub": 200.0, "Mast": 600.0, "Flag0": 300.0, "Flag1": 300.0}
 const BOX_SWITCH := 190.0
 ## On the alpine pass everything further away than this is left to the sky photo, so that higher
 ## parts of the climbing road do not stand in the horizon as cut-off strips of land.

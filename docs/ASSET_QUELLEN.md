@@ -37,7 +37,12 @@ Alles von Poly Haven, CC0. Die Fotos und Scans werden beim Bauen geladen (`tools
 | https://polyhaven.com/a/grey_roof_tiles | Rob Tuytel | CC0 | Dächer (Alpenpass) |
 | https://polyhaven.com/a/old_stone_wall | Charlotte Baglioni | CC0 | Sockel, Stützmauer, Galerie (Alpenpass) |
 | https://polyhaven.com/a/grass_medium_02 | Rico Cilliers | CC0 | Grasbüschel, als Karten gerendert (Alpenpass) |
-| https://polyhaven.com/a/lilienstein | Andreas Mischok | CC0 | Himmel, Horizont und Ferne (Alpenpass) |
+| https://polyhaven.com/a/tief_etz | Adrian Kubasa | CC0 | Himmel, Licht und Ferne (Alpenpass) |
+| https://polyhaven.com/a/asphalt_02 | Rob Tuytel | CC0 | Asphalt (Alpenpass) |
+| https://polyhaven.com/a/forrest_ground_01 | Rob Tuytel | CC0 | Waldboden (Alpenpass) |
+| https://polyhaven.com/a/fern_02 | Rob Tuytel, Rico Cilliers | CC0 | Farn, als Karte gerendert (Alpenpass) |
+| https://polyhaven.com/a/shrub_01 | Rico Cilliers | CC0 | Busch, als Karte gerendert (Alpenpass) |
+| https://polyhaven.com/a/shrub_02 | Rico Cilliers | CC0 | Busch, als Karte gerendert (Alpenpass) |
 | https://polyhaven.com/a/tree_small_02 | Rico Cilliers | CC0 | Laubbaum, als Karte gerendert (Alpenpass) |
 | https://polyhaven.com/a/pine_sapling_small | Rico Cilliers, Rob Tuytel | CC0 | Kiefer, als Karte gerendert (Alpenpass) |
 | https://polyhaven.com/a/red_sand | Rohit Seervi | CC0 | Sand (Wüstenring) |

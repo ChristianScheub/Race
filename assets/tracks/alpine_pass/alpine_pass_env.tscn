@@ -24,8 +24,8 @@ ambient_light_source = 3
 ambient_light_color = Color(0.22, 0.34, 0.66, 1)
 ambient_light_energy = 2.3
 reflected_light_source = 2
-tonemap_mode = 3
-tonemap_exposure = 1.05
+tonemap_mode = 4
+tonemap_exposure = 1.25
 glow_enabled = true
 glow_intensity = 0.25
 glow_bloom = 0.04
@@ -34,7 +34,7 @@ fog_light_color = Color(0.62, 0.72, 0.85, 1)
 fog_density = 0.00008
 fog_sky_affect = 0.0
 adjustment_enabled = true
-adjustment_contrast = 1.02
+adjustment_contrast = 1.25
 adjustment_saturation = 1.0
 
 [node name="TrackEnvironment" type="Node3D"]
@@ -46,7 +46,7 @@ environment = SubResource("environment")
 [node name="Sun" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.55198, 0.30017, -0.77796, -0.00000, 0.93296, 0.35998, 0.83386, -0.19870, 0.51497, 0, 60, 0)
 light_color = Color(1, 0.9, 0.77, 1)
-light_energy = 2.6
+light_energy = 1.8
 directional_shadow_mode = 1
 directional_shadow_max_distance = 110.0
 shadow_opacity = 0.82

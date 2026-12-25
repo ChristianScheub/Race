@@ -97,11 +97,12 @@ static func _mountains(tex: Callable, make: Callable, lit: Callable) -> Dictiona
 			var material := result[key] as ShaderMaterial
 			material.set_shader_parameter("occlusion_map", tex.call("occlusion.png"))
 			material.set_shader_parameter("occlusion_rect", Vector4(rect[0], rect[1], rect[2], rect[3]))
-	for card: String in ["fir_a", "fir_b", "quiver", "shrub", "tuft", "leaf_a", "pine_a"]:
+	for card: String in ["fir_a", "fir_b", "quiver", "shrub", "tuft", "leaf_a", "pine_a", "fern", "bush_a", "bush_b"]:
 		if ResourceLoader.exists("%s/%s.png" % [folder, card]):
 			result[card] = lit.call(card + ".png", "", {"roughness": 1.0, "cutout": 0.45, "foliage": 1.0,
 					"tint": {"tuft": Color(0.45, 0.52, 0.34), "fir_b": Color(0.7, 0.76, 0.66), "leaf_a": Color(0.82, 0.8, 0.5),
-							"pine_a": Color(0.72, 0.8, 0.7)}.get(card, Color(0.85, 0.92, 0.72))})
+							"pine_a": Color(0.72, 0.8, 0.7), "fern": Color(0.6, 0.68, 0.42),
+							"bush_a": Color(0.55, 0.62, 0.42), "bush_b": Color(0.62, 0.66, 0.46)}.get(card, Color(0.85, 0.92, 0.72))})
 	for model: String in ["rock_moss_set_01", "boulder_01", "namaqualand_boulder_02", "namaqualand_boulder_05",
 			"concrete_road_barrier", "old_tyre"]:
 		if ResourceLoader.exists("%s/%s_albedo.jpg" % [folder, model]):

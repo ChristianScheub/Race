@@ -54,6 +54,8 @@ class Alpine(Harbor):
         if type(self) is Alpine:
             self.cards["leaf_a"] = impostor.render(sources, "tree_small_02", os.path.join(tex, "leaf_a.png"), 0, (1024, 1024))
             self.cards["pine_a"] = impostor.render(sources, "pine_sapling_small", os.path.join(tex, "pine_a.png"), 0)
+            for key, model in (("fern", "fern_02"), ("bush_a", "shrub_01"), ("bush_b", "shrub_02")):
+                self.cards[key] = impostor.render(sources, model, os.path.join(tex, key + ".png"), 0, (512, 512))
         reset()
         self.sources = sources
         self.rng = np.random.default_rng(202)
