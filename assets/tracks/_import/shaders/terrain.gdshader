@@ -15,6 +15,8 @@ uniform float all_rock = 0.0;
 uniform vec3 ground_a : source_color = vec3(0.55, 0.72, 0.5);
 uniform vec3 ground_b : source_color = vec3(0.78, 0.86, 0.66);
 uniform vec3 rock_tint : source_color = vec3(1.0);
+// takes the warm cast out of the rock photo: 0 as taken, 1 pure grey
+uniform float rock_grey = 0.0;
 varying vec3 world;
 varying vec3 world_normal;
 
@@ -37,7 +39,8 @@ void fragment() {
 	vec3 weights = pow(abs(n), vec3(4.0));
 	weights /= weights.x + weights.y + weights.z;
 	// shift the rock photo about so that neither rows nor a grid show on large faces
-	vec3 warp = (texture(noise_map, (world.xz + world.y) / 43.0).rgb - 0.5) * 9.0;
+	// (only a little on sheer faces: a strong shift draws their strata out into swirls)
+	vec3 warp = (texture(noise_map, (world.xz + world.y) / 43.0).rgb - 0.5) * 9.0 * (1.0 - 0.85 * all_rock);
 	vec3 wp = world + warp;
 	vec3 rock = texture(rock_map, wp.zy / 9.0).rgb * weights.x + texture(rock_map, wp.xz / 9.0).rgb * weights.y
 			+ texture(rock_map, wp.xy / 9.0).rgb * weights.z;
@@ -53,6 +56,7 @@ void fragment() {
 	broad = mix(broad, texture(rock_map, vec2(turned.x + turned.z, turned.y) / 97.0).rgb, 0.4);
 	rock = mix(rock, broad * rock_tint * (0.75 + 0.6 * variation.b), far);
 	grass = mix(grass, texture(grass_map, world.xz / 190.0).rgb * mix(ground_a, ground_b, variation.g), far);
+	rock = mix(rock, vec3(dot(rock, vec3(0.3, 0.6, 0.1))), rock_grey);
 	// bare earth and stones break up the meadow
 	float bare = smoothstep(0.56, 0.68, texture(noise_map, world.xz / 61.0).b + (detail - 0.5) * 0.3) * (1.0 - all_rock);
 	grass = mix(grass, rock * vec3(1.05, 0.9, 0.7), bare * 0.6);

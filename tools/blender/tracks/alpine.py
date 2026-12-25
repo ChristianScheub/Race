@@ -1,5 +1,6 @@
 """Alpine Pass: a climbing sprint with switchbacks, in the photo look."""
 import json
+import math
 import os
 
 import bpy
@@ -325,8 +326,8 @@ class Alpine(Harbor):
             self.scaled("Shrub", (x, self.height(x, z) - 0.15, z), self.rng.uniform(0, 6.3), self.rng.uniform(0.7, 2.2))
 
     def rocks(self):
-        self.scan("boulder_01", 130, "Boulder")
-        self.scan("rock_moss_set_01", 250, "Stones")
+        self.scan("boulder_01", 420, "Boulder", sharp=38.0)
+        self.scan("rock_moss_set_01", 320, "Stones", sharp=38.0)
         p = self.track.p
         box = (p[:, 0].min() - 100, p[:, 0].max() + 100, p[:, 2].min() - 80, p[:, 2].max() + 80)
         for x, z in self.scatter(260, box, WALL + 4.0, 70):
@@ -353,8 +354,10 @@ class Alpine(Harbor):
             for j in range(levels + 1):
                 f = j / levels
                 lump = (self.mid(s * 7.0 + j * 9.0, j * 23.0 + key, 4) - 0.45) * 4.5
-                fine = (self.mid(s * 31.0, j * 71.0 + key, 3) - 0.5) * 3.2
-                depth = f * 3.2 + max(lump + fine, -1.2) + cleft * 2.2 * (1.0 - 0.3 * f) + self.rng.uniform(-0.2, 0.2)
+                fine = (self.mid(s * 31.0, j * 71.0 + key, 3) - 0.5) * 1.5
+                # beds of harder and softer stone give ledges that catch the light
+                bed = 0.9 if int(f * tall / 2.4 + float(self.mid(s * 3.0, key * 7.0, 2)) * 2.0) % 2 else 0.0
+                depth = f * 3.2 + bed + max(lump + fine, -1.2) + cleft * 2.2 * (1.0 - 0.3 * f) + self.rng.uniform(-0.08, 0.08)
                 lift = (self.mid(s * 13.0, j * 41.0, 3) - 0.5) * 1.6 if 0 < j < levels else 0.0
                 grid[i, j] = base + out * depth + [0, f * tall - 0.8 + lift, 0]
             for j, (back, drop) in enumerate(((7.0, 0.25), (17.0, 1.0)), levels + 1):
@@ -376,6 +379,7 @@ class Alpine(Harbor):
         me.materials.append(material("cliff"))
         me.polygons.foreach_set("use_smooth", np.ones(len(faces), bool))
         me.update()
+        me.set_sharp_from_angle(angle=math.radians(55.0))
         add(me, f"Cutting_{key}")
         for i in range(3, steps - 3, 2):
             q = self.at(s0 + i * step, side * (self.wall + self.rng.uniform(1.6, 2.6)))
