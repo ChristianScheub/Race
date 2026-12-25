@@ -54,12 +54,16 @@ class Alpine(Harbor):
         if type(self) is Alpine:
             self.cards["leaf_a"] = impostor.render(sources, "tree_small_02", os.path.join(tex, "leaf_a.png"), 0, (1024, 1024))
             self.cards["pine_a"] = impostor.render(sources, "pine_sapling_small", os.path.join(tex, "pine_a.png"), 0)
+            for key, model in (("fern", "fern_02"), ("bush_a", "shrub_01"), ("bush_b", "shrub_02")):
+                self.cards[key] = impostor.render(sources, model, os.path.join(tex, key + ".png"), 0, (512, 512))
         reset()
         self.sources = sources
         self.rng = np.random.default_rng(202)
-        self.track = Track(ALPINE, False, ALPINE_HEIGHTS, smooth_m=90)
+        self.track = Track(ALPINE, False, ALPINE_HEIGHTS, smooth_m=90, runout=320.0)
         self.length = self.track.length
-        self.start, self.finish = 70.0, self.length - 80.0
+        # features are placed along the course itself, not along the roll-out behind it
+        self.course = self.track.course
+        self.start, self.finish = 70.0, self.course - 80.0
         self.chunks, self.lights, self.taken, self.prefabs, self.count = {}, [], [], {}, {}
         self.houses_trees = []
         self.big = value_noise(31, 620.0)
@@ -96,13 +100,23 @@ class Alpine(Harbor):
         along = self.track.s[near]
         fade = smooth((along - s0 + 40) / 60) * smooth((s1 + 40 - along) / 60)
         # the start straight lies on flat ground, so that trees and sky fill the view
-        h -= 34.0 * fade * smooth((lateral - self.wall - 1.0) / 16.0) * smooth((95.0 - dist) / 40.0) * smooth((dist - self.half - 2.0) / 9.0)
+        h -= 16.0 * fade * smooth((lateral - self.wall - 1.0) / 16.0) * smooth((95.0 - dist) / 40.0) * smooth((dist - self.half - 2.0) / 9.0)
         h = self.open_start(pts, h, dist, flat)
-        return gx, gz, h.reshape(gx.shape), dist.reshape(gx.shape)
+        # steep steps of the grid show as saw teeth: smooth them away, never near the road
+        h = h.reshape(gx.shape)
+        free = smooth((dist.reshape(gx.shape) - flat) / 8.0)
+        for _ in range(4):
+            wide = np.pad(h, 1, mode="edge")
+            mean = sum(wide[1 + i:wide.shape[0] - 1 + i, 1 + j:wide.shape[1] - 1 + j]
+                       for i in (-1, 0, 1) for j in (-1, 0, 1)) / 9.0
+            h = h + (mean - h) * free
+        return gx, gz, h, dist.reshape(gx.shape)
 
     def open_start(self, pts, h, dist, flat):
         """Keeps the land around the start straight low, so trees and sky fill the view there, not
         walls of rock. Measured from that straight only: higher parts of the road lie nearby."""
+        if self.track.closed:
+            return h  # only the alpine sprint has a start straight to open up
         first = self.track.s < 420.0
         c, cy = self.track.p[first][:, [0, 2]], self.track.p[first][:, 1]
         away, road = np.empty(len(pts)), np.empty(len(pts))
@@ -117,7 +131,7 @@ class Alpine(Harbor):
 
     def drop_stretch(self):
         """Stretch whose downhill side opens onto the valley: (from, to, side)."""
-        s0, s1 = self.length * 0.70, self.length * 0.77
+        s0, s1 = self.course * 0.70, self.course * 0.77
         right = self.track.at((s0 + s1) / 2)[2]
         return s0, s1, 1 if right[2] > 0 else -1
 
@@ -167,11 +181,10 @@ class Alpine(Harbor):
         cd = (dist[:-1, :-1] + dist[1:, 1:]) / 2
         near = cd < 45
         self.grid_object("Ground-col", gx, gz, h, near)
-        block = 14
+        block = 30
         for i in range(0, cd.shape[0], block):
             for j in range(0, cd.shape[1], block):
-                # everything further than this from the road is the photo's business
-                part = ~near[i:i + block, j:j + block] & (cd[i:i + block, j:j + block] < 85)
+                part = ~near[i:i + block, j:j + block]
                 self.grid_object(f"Terrain_{i}_{j}", gx[i:i + block + 1, j:j + block + 1],
                                  gz[i:i + block + 1, j:j + block + 1], h[i:i + block + 1, j:j + block + 1], part)
     def height(self, x, z):
@@ -289,17 +302,17 @@ class Alpine(Harbor):
             self.scaled("Shrub", (x, self.height(x, z) - 0.15, z), self.rng.uniform(0, 6.3), self.rng.uniform(0.7, 2.2))
 
     def rocks(self):
-        self.scan("boulder_01", 350, "Boulder")
-        self.scan("rock_moss_set_01", 700, "Stones")
+        self.scan("boulder_01", 130, "Boulder")
+        self.scan("rock_moss_set_01", 250, "Stones")
         p = self.track.p
         box = (p[:, 0].min() - 100, p[:, 0].max() + 100, p[:, 2].min() - 80, p[:, 2].max() + 80)
-        for x, z in self.scatter(420, box, WALL + 4.0, 70):
+        for x, z in self.scatter(260, box, WALL + 4.0, 70):
             self.scaled("Boulder", (x, self.foot(x, z, 1.6) - 0.2, z), self.rng.uniform(0, 6.3), self.rng.uniform(0.8, 2.6))
         for x, z in self.scatter(120, box, WALL + 6.0, 55):
             self.scaled("Stones", (x, self.foot(x, z, 1.2) - 0.2, z), self.rng.uniform(0, 6.3), self.rng.uniform(0.6, 1.3))
         for k, (f0, f1, side) in enumerate(((0.13, 0.2, -1), (0.37, 0.44, 1), (0.62, 0.66, -1),
                                             (0.79, 0.84, -1), (0.79, 0.84, 1))):
-            self.cutting(k, self.length * f0, self.length * f1, side)
+            self.cutting(k, self.course * f0, self.course * f1, side)
 
     def cutting(self, key, s0, s1, side):
         """A rock face right beside the road: buttresses and clefts, scree and boulders at its foot."""
@@ -361,23 +374,23 @@ class Alpine(Harbor):
             a, b = s0 + k * 3.5, s0 + (k + 1) * 3.5
             q = self.at
             tone = stain[(k * 7) % 3]
-            m.face([q(a, -w - 1, 7.2), q(a, w + 1.3, 7.2), q(b, w + 1.3, 7.2), q(b, -w - 1, 7.2)], "concrete", colour=tone)
-            m.face([q(a, -w - 1, 6.5), q(b, -w - 1, 6.5), q(b, w + 1.3, 6.5), q(a, w + 1.3, 6.5)], "concrete", colour=(0.6, 0.58, 0.55))
+            m.face([q(a, -w - 1, 7.2), q(a, w + 1.3, 7.2), q(b, w + 1.3, 7.2), q(b, -w - 1, 7.2)], "tunnel", colour=tone)
+            m.face([q(a, -w - 1, 6.5), q(b, -w - 1, 6.5), q(b, w + 1.3, 6.5), q(a, w + 1.3, 6.5)], "tunnel", colour=(0.6, 0.58, 0.55))
             for x in (-w - 1, w + 1.3):
-                m.face([q(a, x, 6.4), q(b, x, 6.4), q(b, x, 7.5), q(a, x, 7.5)], "concrete", colour=tone)
-            m.face([q(a, -w, -0.4), q(b, -w, -0.4), q(b, -w, 6.5), q(a, -w, 6.5)], "stone")
+                m.face([q(a, x, 6.4), q(b, x, 6.4), q(b, x, 7.5), q(a, x, 7.5)], "tunnel", colour=tone)
+            m.face([q(a, -w, -0.4), q(b, -w, -0.4), q(b, -w, 6.5), q(a, -w, 6.5)], "tunnelstone")
             beam_at = (q(a, 0) + q(a, 0)) / 2
-            m.box("concrete", beam_at + [0, 6.25, 0], (w * 2 + 2.0, 0.55, 0.45), yaw=self.frame(a)[3], colour=(0.72, 0.7, 0.66))
+            m.box("tunnel", beam_at + [0, 6.25, 0], (w * 2 + 2.0, 0.55, 0.45), yaw=self.frame(a)[3], colour=(0.72, 0.7, 0.66))
             if k % 2 == 0:
                 foot = q(a, w)
-                m.box("concrete", foot + [0, 0.35, 0], (1.3, 0.9, 1.3), yaw=self.frame(a)[3], colour=(0.75, 0.73, 0.7))
-                m.tube("concrete", foot + [0, 0.7, 0], foot + [0, 5.7, 0], 0.46, 0.36, sides=14)
-                m.tube("concrete", foot + [0, 5.7, 0], foot + [0, 6.5, 0], 0.36, 0.8, sides=14)
+                m.box("tunnel", foot + [0, 0.35, 0], (1.3, 0.9, 1.3), yaw=self.frame(a)[3], colour=(0.75, 0.73, 0.7))
+                m.tube("tunnel", foot + [0, 0.7, 0], foot + [0, 5.7, 0], 0.46, 0.36, sides=14)
+                m.tube("tunnel", foot + [0, 5.7, 0], foot + [0, 6.5, 0], 0.36, 0.8, sides=14)
                 m.box("emit", q(a + 1.7, 0, 6.2), (0.5, 0.1, 1.4), yaw=self.frame(a)[3], colour=(1.0, 0.75, 0.4))
         for s in (s0, s0 + pieces * 3.5):
             p, fwd, right, yaw = self.frame(s)
             m.box("stone", p + [0, 7.0, 0], (w * 2 + 2.8, 1.4, 0.8), yaw=yaw)
-            m.box("concrete", p + [0, 7.85, 0], (w * 2 + 3.2, 0.3, 1.1), yaw=yaw)
+            m.box("tunnel", p + [0, 7.85, 0], (w * 2 + 3.2, 0.3, 1.1), yaw=yaw)
 
     def chalet(self, s, side, off, wide):
         p, fwd, right, yaw = self.frame(s)
@@ -517,14 +530,14 @@ class Alpine(Harbor):
                     m.box("steel", floor + right * x + fwd * z + [0, 1.6, 0], (0.1, 1.3, 0.1), yaw=yaw, colour=(0.7, 0.7, 0.72))
 
     def landmarks(self):
-        self.gallery(self.length * 0.335)
+        self.gallery(self.course * 0.335)
         self.retaining_wall()
-        self.cable_car(self.length * 0.56)
+        self.cable_car(self.course * 0.56)
         for s, side, off, wide in ((95, -1, 19, 9), (125, 1, 21, 11), (165, -1, 23, 8), (210, 1, 18, 9),
                                    (self.finish - 60, 1, 19, 12), (self.finish + 30, -1, 20, 9)):
             self.chalet(s, side, off, wide)
         for f in (0.335, 0.36, 0.56):
-            q = self.at(self.length * f)
+            q = self.at(self.course * f)
             self.taken.append((q[0], q[2], 24.0))
 
     def marks(self):
