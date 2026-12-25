@@ -5,8 +5,11 @@ const PAINTS: PackedStringArray = ["#c8102e", "#ff6a13", "#f2b705", "#15803d", "
 	"#6d28d9", "#e8e8ea", "#111418"]
 const PAINT_NAMES: PackedStringArray = ["Rot", "Orange", "Gelb", "Grün", "Blau",
 	"Violett", "Weiß", "Schwarz"]
-const BARS: Array = [["speed", "Tempo"], ["accel", "Antritt"], ["handling", "Kurven"],
-	["braking", "Bremsen"], ["nitro", "Nitro"]]
+## Speed, acceleration and braking are shown as numbers; the rest as bars.
+const BARS: Array = [["handling", "Kurven"], ["nitro", "Nitro"]]
+## The panel is wider while it holds the picture cards of the parts.
+const PANEL_WIDTH: float = 520.0
+const PARTS_WIDTH: float = 624.0
 
 var _cars: Array[Dictionary] = []
 var _index: int = 0
@@ -16,6 +19,7 @@ var _side: VBoxContainer
 var _name: Label
 var _class: Label
 var _tabs: HBoxContainer
+var _panel: PanelContainer
 
 
 class Bar extends Control:
@@ -61,9 +65,9 @@ func _build() -> void:
 	place(header, PRESET_TOP_LEFT)
 
 	var bottom: HBoxContainer = Ui.row(8)
-	var previous: Button = Ui.button("‹", _browse.bind(-1), "", Vector2(96, 96))
+	var previous: Button = Ui.button("‹", _browse.bind(-1), "", Vector2(80, 96))
 	previous.name = "previous"
-	var following: Button = Ui.button("›", _browse.bind(1), "", Vector2(96, 96))
+	var following: Button = Ui.button("›", _browse.bind(1), "", Vector2(80, 96))
 	following.name = "next"
 	bottom.add_child(previous)
 	bottom.add_child(following)
@@ -74,15 +78,13 @@ func _build() -> void:
 	bottom.add_child(_tabs)
 	place(bottom, PRESET_BOTTOM_LEFT)
 
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size.x = 520
+	_panel = PanelContainer.new()
 	_side = Ui.column(8)
-	panel.add_child(_side)
-	body.add_child(panel)
-	panel.set_anchors_and_offsets_preset(PRESET_RIGHT_WIDE)
-	panel.offset_left = -520
+	_panel.add_child(_side)
+	body.add_child(_panel)
+	_panel.set_anchors_and_offsets_preset(PRESET_RIGHT_WIDE)
 	# Wider content pushes the panel to the left, never over the margin.
-	panel.grow_horizontal = GROW_DIRECTION_BEGIN
+	_panel.grow_horizontal = GROW_DIRECTION_BEGIN
 	_refresh()
 
 
@@ -109,15 +111,19 @@ func _refresh() -> void:
 		child.get_parent().remove_child(child)
 		child.queue_free()
 
+	var width: float = PARTS_WIDTH if owned and _tab == "parts" else PANEL_WIDTH
+	_panel.custom_minimum_size.x = width
+	_panel.offset_left = -width
+
 	var levels: Dictionary = Profile.upgrades_of(id)
 	if owned:
 		_tabs.add_child(Ui.chips(["parts", "sliders", "looks"], ["Teile", "Regler", "Optik"], _tab,
 				func(tab: Variant) -> void:
 					_tab = tab
 					_part = ""
-					_refresh(), 128.0))
+					_refresh(), 112.0))
 	if not owned or _tab != "looks":
-		_build_bars(car, levels)
+		_build_values(car, levels)
 	_side.add_child(Ui.spacer())
 	if not owned:
 		_build_buy_car(car)
@@ -130,7 +136,8 @@ func _refresh() -> void:
 		_build_upgrades(car, levels)
 
 
-func _build_bars(car: Dictionary, levels: Dictionary) -> void:
+## The car's values with units; with a part selected, what its next level gives.
+func _build_values(car: Dictionary, levels: Dictionary) -> void:
 	var setup: Dictionary = Profile.setup_of(car["id"])
 	var current: Dictionary = Upgrades.apply(car, levels, setup)
 	var preview: Dictionary = current
@@ -138,6 +145,24 @@ func _build_bars(car: Dictionary, levels: Dictionary) -> void:
 		var more: Dictionary = levels.duplicate()
 		more[_part] = Upgrades.level(levels, _part) + 1
 		preview = Upgrades.apply(car, more, setup)
+
+	var numbers: HBoxContainer = Ui.row(8)
+	var before: PackedStringArray = values(current)
+	var after: PackedStringArray = values(preview)
+	var captions: PackedStringArray = ["Spitze", "0–100 km/h", "Bremsweg"]
+	for i in captions.size():
+		var box: VBoxContainer = Ui.column(0)
+		box.size_flags_horizontal = SIZE_EXPAND_FILL
+		box.add_child(Ui.label(captions[i], "Muted"))
+		var value: Label = Ui.label(after[i], "Title")
+		value.name = ["speed_value", "accel_value", "braking_value"][i]
+		value.add_theme_font_size_override("font_size", 36)
+		if after[i] != before[i]:
+			value.add_theme_color_override("font_color", UiTheme.GOOD)
+		box.add_child(value)
+		numbers.add_child(box)
+	_side.add_child(numbers)
+
 	var now: Dictionary = Upgrades.ratings(current)
 	var next: Dictionary = Upgrades.ratings(preview)
 	for entry: Array in BARS:
@@ -151,13 +176,18 @@ func _build_bars(car: Dictionary, levels: Dictionary) -> void:
 		bar.custom_minimum_size = Vector2(0, 22)
 		bar.size_flags_horizontal = SIZE_EXPAND_FILL
 		row.add_child(bar)
-		var number: String = "%d" % roundi(next[entry[0]] * 100.0)
-		if next[entry[0]] > now[entry[0]] + 0.001:
-			number = "▲" + number
-		var value: Label = Ui.label(number, "Muted", HORIZONTAL_ALIGNMENT_RIGHT)
-		value.custom_minimum_size.x = 56
-		row.add_child(value)
 		_side.add_child(row)
+
+
+## Top speed, 0-100 km/h and the way to stop from 100 km/h, as the physics has it.
+static func values(data: Dictionary) -> PackedStringArray:
+	var specs: DriveSpecs = DriveSpecs.from_car_data(data)
+	var hundred: float = 100.0 / 3.6
+	return PackedStringArray([
+		"%d km/h" % roundi(float(data["top_speed_kmh"])),
+		("%.1f s" % float(data["accel_0_100_s"])).replace(".", ","),
+		("%.1f m" % (hundred * hundred / (2.0 * specs.brake_decel))).replace(".", ","),
+	])
 
 
 func _build_buy_car(car: Dictionary) -> void:
@@ -246,14 +276,18 @@ func _build_upgrades(car: Dictionary, levels: Dictionary) -> void:
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
 	for part: String in Upgrades.PARTS:
 		var level: int = Upgrades.level(levels, part)
-		var tile: Button = Ui.button("%s\n%s" % [Upgrades.NAMES[part],
-				"■".repeat(level) + "□".repeat(Upgrades.MAX_LEVEL - level)], func() -> void:
+		var tile: PictureCard = PictureCard.make("part_" + part, Upgrades.NAMES[part],
+				"%d von %d" % [level, Upgrades.MAX_LEVEL], func() -> void:
 			_part = part
-			_refresh(), "Card", Vector2(110, 96))
+			_refresh(), Vector2(140, 144))
 		tile.name = part
-		tile.add_theme_font_size_override("font_size", 24)
+		tile.title_size = 28
+		tile.exposure = 1.15
+		tile.progress = float(level) / Upgrades.MAX_LEVEL
+		tile.size_flags_horizontal = SIZE_EXPAND_FILL
 		tile.toggle_mode = true
 		tile.button_pressed = part == _part
 		grid.add_child(tile)

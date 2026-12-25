@@ -43,6 +43,19 @@ for car, car_class in CAR_CLASS.items():
     # The quick race card shows the car that is selected.
     SCENES["hero_quick_" + car] = ("goegap", 200, 1.0, 0.04, CARD, (8.4, 1.1, 58, 0.0, 0.06),
         [(car, 0.0, 0.0, 225, None)])
+# Tuning parts: close-ups on the car itself. The camera is ("at", position,
+# target, lens) in car coordinates (front +y, right +x).
+PART = (640, 400)
+for part, car_id, where, target, lens in [
+        ("engine", "axon", (1.9, -4.2, 2.3), (0.0, -1.35, 0.95), 70),
+        ("turbo", "strix", (1.4, -4.4, 0.75), (0.35, -2.2, 0.45), 85),
+        ("gearbox", "korvid", (3.3, -3.4, 0.9), (0.8, -1.1, 0.45), 70),
+        ("tires", "tarva", (2.6, 2.9, 0.55), (0.9, 1.35, 0.36), 90),
+        ("suspension", "zephra", (3.2, 0.2, 0.45), (0.9, 1.35, 0.5), 75),
+        ("brakes", "strix", (3.4, 1.9, 0.55), (0.95, 1.35, 0.37), 120),
+        ("weight", "zephra", (1.6, 4.3, 2.0), (0.0, 1.3, 0.75), 70),
+        ("nitro", "axon", (-1.9, -4.6, 0.8), (-0.2, -2.2, 0.45), 75)]:
+    SCENES["part_" + part] = ("empty_warehouse_01", 300, 0.62, 0.30, PART, ("at", where, target, lens), [(car_id, 0.0, 0.0, 0, None)])
 # Track cards: a car of the game in a place like the track.
 EVENT = (960, 720)
 EVENT_CAMERA = (9.0, 1.15, 55, 0.0, 0.07)
@@ -221,6 +234,36 @@ def floor(cars, gloss, covered=0.0):
     link(surface, out.inputs["Surface"])
 
 
+def flames():
+    """Two blue nitro flames: glowing volumes that thin out towards the tip."""
+    mat = material("flame")
+    tree = mat.node_tree
+    new, link = tree.nodes.new, tree.links.new
+    coords = new("ShaderNodeTexCoord")
+    split = new("ShaderNodeSeparateXYZ")
+    link(coords.outputs["Generated"], split.inputs[0])
+    fade = new("ShaderNodeMapRange")
+    fade.inputs["From Min"].default_value = 0.0
+    fade.inputs["From Max"].default_value = 1.0
+    fade.inputs["To Min"].default_value = 22.0
+    fade.inputs["To Max"].default_value = 0.0
+    link(split.outputs["Z"], fade.inputs["Value"])
+    color = new("ShaderNodeValToRGB")
+    color.color_ramp.elements[0].color = (0.25, 0.55, 1.0, 1.0)
+    color.color_ramp.elements[1].position = 0.45
+    color.color_ramp.elements[1].color = (0.004, 0.04, 1.0, 1.0)
+    link(split.outputs["Z"], color.inputs["Fac"])
+    volume = new("ShaderNodeEmission")
+    link(color.outputs["Color"], volume.inputs["Color"])
+    link(fade.outputs["Result"], volume.inputs["Strength"])
+    out = new("ShaderNodeOutputMaterial")
+    link(volume.outputs[0], out.inputs["Volume"])
+    for x in (-0.51, -0.39, 0.37, 0.48):  # the Axon's four tail pipes
+        bpy.ops.mesh.primitive_cone_add(vertices=48, radius1=0.046, radius2=0.006, depth=0.6,
+                                        location=(x, -2.33, 0.312), rotation=(math.radians(90), 0, 0))
+        bpy.context.object.data.materials.append(mat)
+
+
 def render(name, hdri_dir, out_dir, samples):
     hdri, turn, strength, gloss, size, camera, cars = SCENES[name]
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -231,16 +274,23 @@ def render(name, hdri_dir, out_dir, samples):
         car(car_id, x, y, heading, color)
         placed.append(((x, y), heading))
     floor(placed, gloss, COVERED.get(hdri, 0.0))
+    if name == "part_nitro":
+        flames()
 
-    distance, height, lens, shift_x, shift_y = camera
     data = bpy.data.cameras.new("c")
-    data.lens = lens
-    data.shift_x = shift_x
-    data.shift_y = shift_y
     cam = bpy.data.objects.new("c", data)
     scene.collection.objects.link(cam)
-    cam.location = Vector((0.0, -distance, height))
-    cam.rotation_euler = (math.radians(87.0), 0.0, 0.0)
+    if camera[0] == "at":
+        _, where, target, data.lens = camera
+        cam.location = Vector(where)
+        cam.rotation_euler = (Vector(target) - Vector(where)).to_track_quat("-Z", "Y").to_euler()
+        data.dof.use_dof = True
+        data.dof.focus_distance = (Vector(target) - Vector(where)).length
+        data.dof.aperture_fstop = 1.4
+    else:
+        distance, height, data.lens, data.shift_x, data.shift_y = camera
+        cam.location = Vector((0.0, -distance, height))
+        cam.rotation_euler = (math.radians(87.0), 0.0, 0.0)
     scene.camera = cam
 
     scene.render.engine = "CYCLES"
