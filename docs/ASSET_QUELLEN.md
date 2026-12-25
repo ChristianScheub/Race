@@ -6,7 +6,11 @@ Alle fremden Assets mit Quelle, Autor und Lizenz. CC-BY-Einträge müssen auch i
 
 | Datei | Quelle | Autor | Lizenz |
 |---|---|---|---|
-| `studio/warehouse.jpg` (aus dem Tonemapped-JPG auf 4096 × 2048 verkleinert) | https://polyhaven.com/a/empty_warehouse_01 | Sergej Majboroda | CC0 |
+| `studio/photo/garage.jpg` (HDRI, 4k, HDR-kodiert als JPG) | https://polyhaven.com/a/empty_warehouse_01 | Sergej Majboroda | CC0 |
+| `studio/photo/alpine_pass.jpg` (ebenso) | https://polyhaven.com/a/tief_etz | Adrian Kubasa | CC0 |
+| `studio/photo/desert_loop.jpg` (ebenso) | https://polyhaven.com/a/goegap_road | Greg Zaal, James Ray Cock | CC0 |
+| `studio/photo/harbor_night.jpg` (ebenso) | https://polyhaven.com/a/modern_buildings_night | Greg Zaal | CC0 |
+| `studio/shadow/*.png` | selbst gebacken (`tools/blender/menu/bake_shadows.py`) | – | – |
 | `fonts/Barlow*.ttf` | https://github.com/google/fonts/tree/main/ofl/barlow und `barlowcondensed` | The Barlow Project Authors | SIL OFL 1.1 (`fonts/OFL.txt`) |
 
 Die Schriften stehen unter der OFL statt CC0/CC-BY: Für Schriften ist das die übliche freie Lizenz, kostenlos und ohne Nennungspflicht im Spiel (wird trotzdem in den Credits genannt).

@@ -1,8 +1,9 @@
 shader_type spatial;
 render_mode blend_mix, unshaded, depth_draw_never, shadows_disabled;
-// A sealed concrete floor: a soft reflection over the floor of the hall photo.
+// A sealed or wet floor: a soft reflection over the floor of the photo.
 
 uniform sampler2D reflection_map : source_color, repeat_disable, filter_linear;
+uniform float strength = 0.6;
 
 varying vec3 world;
 
@@ -24,5 +25,5 @@ void fragment() {
 	}
 	ALBEDO = mirrored / 16.0;
 	float glance = 0.28 + 0.4 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	ALPHA = glance * (1.0 - smoothstep(2.5, 9.0, away));
+	ALPHA = strength * glance * (1.0 - smoothstep(2.5, 9.0, away));
 }
