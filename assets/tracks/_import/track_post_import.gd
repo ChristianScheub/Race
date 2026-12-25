@@ -9,8 +9,6 @@ const CELL := 150.0
 ## Metres up to which instanced props are drawn; kinds not listed are always drawn.
 const PROP_DISTANCE: Dictionary = {"Jersey": 170.0, "Barrel": 130.0, "Drum": 130.0, "Crate": 130.0, "Tyre": 130.0, "Tuft": 90.0, "Meadow": 70.0, "TreeA": 230.0, "TreeB": 230.0, "TreeC": 230.0, "TreeD": 230.0, "Fern": 60.0, "BushA": 120.0, "BushB": 120.0, "Stones": 140.0, "Boulder": 320.0, "Shrub": 200.0, "Mast": 600.0, "Flag0": 300.0, "Flag1": 300.0}
 const BOX_SWITCH := 190.0
-## On the alpine pass nothing further away than this is drawn; the sky photo stands behind.
-const PHOTO_FROM := 340.0
 const MATERIALS := preload("res://assets/tracks/_import/track_materials.gd")
 
 
@@ -92,9 +90,4 @@ func _post_import(scene: Node) -> Object:
 	for batch: Node in batches:
 		scene.add_child(batch)
 		batch.owner = scene
-	if folder.ends_with("alpine_pass"):
-		for node: Node in scene.find_children("*", "GeometryInstance3D", true, false):
-			var drawn := node as GeometryInstance3D
-			if drawn.visibility_range_end <= 0.0 or drawn.visibility_range_end > PHOTO_FROM:
-				drawn.visibility_range_end = PHOTO_FROM
 	return scene
