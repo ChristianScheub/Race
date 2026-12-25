@@ -6,8 +6,8 @@ uniform sampler2D range_a : source_color, filter_linear, repeat_disable;
 uniform sampler2D range_b : source_color, filter_linear, repeat_disable;
 uniform float energy = 1.0;
 // elevation covered by the range pictures, degrees
-uniform float lat_min = -4.0;
-uniform float lat_max = 30.0;
+uniform float lat_min = -28.0;
+uniform float lat_max = 32.0;
 
 void sky() {
 	vec3 colour = textureLod(photo, SKY_COORDS, 0.0).rgb * energy;

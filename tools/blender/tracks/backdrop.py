@@ -1,9 +1,10 @@
-"""The alpine sky: the photo "alps_field" (Poly Haven, CC0) instead of modelled far mountains.
+"""The alpine sky and everything far away: one photo of a real place ("lilienstein", Poly Haven,
+CC0) with a meadow, a forest edge and a rock on the horizon under an afternoon sky.
 
 python backdrop.py <source dir> <track dir>
 
-Writes sky.hdr (2k, for the whole dome and the ambient light) and two sharp pictures of the band
-with the mountains, cut from the 8k original so both show exactly the same sky.
+Writes sky.hdr (2k, dome and ambient light) and two sharp pictures of the band around the horizon
+from the 8k photo, both turned the same way. Prints the direction of the sun for environment.py.
 """
 import os
 import sys
@@ -12,9 +13,9 @@ import bpy
 import numpy as np
 from PIL import Image
 
-## the photo is turned by this share of a full circle: sun behind on the left, forests ahead
-TURN = 0.05
-LAT_MIN, LAT_MAX, FADE_FROM = -4.0, 30.0, 23.0
+## horizontal direction towards the sun (x, z), Godot coordinates: low behind on the left
+SUN = (-0.8, 0.53)
+LAT_MIN, LAT_MAX = -28.0, 32.0
 
 
 def load(path):
@@ -23,40 +24,40 @@ def load(path):
     pixels = np.empty(w * h * 4, np.float32)
     image.pixels.foreach_get(pixels)
     bpy.data.images.remove(image)
-    return pixels.reshape(h, w, 4)[::-1]
+    return pixels.reshape(h, w, 4)[::-1, :, :3]
 
 
 def main(source, track):
-    small = np.roll(load(os.path.join(source, "alps_2k.hdr")), int(TURN * 2048), axis=1)
-    out = bpy.data.images.new("sky", 2048, 1024, alpha=True, float_buffer=True)
-    out.pixels.foreach_set(small[::-1].astype(np.float32).ravel())
+    small = load(os.path.join(source, "sky_alpine_pass.hdr"))
+    h, w = small.shape[:2]
+    lum = small @ [0.2126, 0.7152, 0.0722]
+    y, x = np.unravel_index(np.argmax(lum), lum.shape)
+    turn = ((np.arctan2(SUN[0], -SUN[1]) / (2 * np.pi)) - x / w) % 1.0
+    small = np.roll(small, int(turn * w), axis=1)
+    out = bpy.data.images.new("sky", w, h, alpha=True, float_buffer=True)
+    out.pixels.foreach_set(np.dstack([small, np.ones((h, w))])[::-1].astype(np.float32).ravel())
     out.filepath_raw = os.path.join(track, "sky.hdr")
     out.file_format = "HDR"
     out.save()
 
-    big = load(os.path.join(source, "alps_8k.hdr"))
+    big = load(os.path.join(source, "backdrop_8k.hdr"))
     h, w = big.shape[:2]
-    top, bottom = int((90 - LAT_MAX) / 180 * h), int((90 - LAT_MIN) / 180 * h)
-    band = np.roll(big[top:bottom, :, :3], int(TURN * w), axis=1)
+    band = np.roll(big[int((90 - LAT_MAX) / 180 * h):int((90 - LAT_MIN) / 180 * h)], int(turn * w), axis=1)
     del big
     # half the linear values, sRGB encoded: the shader doubles them again
     c = np.clip(band * 0.5, 0, 1)
     c = np.where(c <= 0.0031308, c * 12.92, 1.055 * np.maximum(c, 0.0031308) ** (1 / 2.4) - 0.055)
     lat = np.linspace(LAT_MAX, LAT_MIN, band.shape[0])
-    alpha = np.clip((LAT_MAX - lat) / (LAT_MAX - FADE_FROM), 0, 1)
-    rgba = np.dstack([c, np.repeat(alpha[:, None], band.shape[1], 1)])
+    alpha = np.clip(np.minimum((LAT_MAX - lat) / 8.0, (lat - LAT_MIN) / 6.0), 0, 1)
+    rgba = np.dstack([c, np.repeat(alpha[:, None], w, 1)])
     rgba = (rgba * 255 + 0.5).astype(np.uint8)
     for k, name in enumerate(("mountains_a", "mountains_b")):
         half = Image.fromarray(rgba[:, k * w // 2:(k + 1) * w // 2])
-        half.save(os.path.join(track, "tex", name + ".webp"), quality=90, method=6)
+        half.save(os.path.join(track, "tex", name + ".webp"), quality=90, method=4)
 
-    # where the sun stands, for environment.py
-    lum = small[:, :, :3] @ [0.2126, 0.7152, 0.0722]
-    y, x = np.nonzero(lum > np.percentile(lum, 99.98))
-    lon, pol, weight = x / 2048 * 2 * np.pi, y / 1024 * np.pi, lum[y, x]
-    d = np.stack([np.sin(pol) * np.sin(lon), np.cos(pol), -np.sin(pol) * np.cos(lon)], 1)
-    sun = (d * weight[:, None]).sum(0)
-    print("sun", np.round(sun / np.linalg.norm(sun), 3).tolist())
+    elevation = np.radians(90 - y / small.shape[0] * 180)
+    flat = np.array(SUN) / np.hypot(*SUN) * np.cos(elevation)
+    print("sun", [round(float(flat[0]), 3), round(float(np.sin(elevation)), 3), round(float(flat[1]), 3)])
 
 
 if __name__ == "__main__":

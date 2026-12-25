@@ -21,7 +21,7 @@ Stand: 24.12.2026. Alle Entscheidungen trifft die koordinierende Session, der Au
 
 Godot gewinnt, weil alles ohne Konto, ohne Kosten und vollautomatisch geht. Der Preis dafür: die Grafikobergrenze liegt unter Unity und Unreal.
 
-- Renderer: Forward+ auf starken Geräten, `mobile` als Rückfall (Vulkan bzw. Metal)
+- Renderer: Forward+ (Vulkan bzw. Metal), OpenGL (`gl_compatibility`) als Rückfall
 - Sprache: GDScript mit statischen Typen
 - Physik: Jolt (in Godot enthalten)
 - Querformat; Bildraten siehe Grafikziel
@@ -32,7 +32,7 @@ Kein stilisierter oder Low-Poly-Look. Ein Bildschirmfoto soll auf den ersten Bli
 
 - hochwertige freie Modelle (CC0, CC-BY) als Basis, in Blender angepasst; Fotomaterialien und Foto-HDRIs
 - Klarlack-Lack mit Flocken, Reflexionen, gebackenes Licht, nasse Straße, Glow, Farbkorrektur, Bewegungsunschärfe, Partikel
-- Forward+ auf starken Geräten, `mobile`-Renderer als Rückfall (noch zu prüfen)
+- Forward+, OpenGL als Rückfall; der `mobile`-Renderer wird nicht benutzt (er kann beim Start hängen, godot#123060)
 - Grafik hat Vorrang: Mittelklasse mindestens 30 fps, Topgeräte 60 fps
 
 Jedes UI- und Blender-Asset braucht die Freigabe der UX-Session.

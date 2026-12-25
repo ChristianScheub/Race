@@ -83,6 +83,16 @@ func _ready() -> void:
 	if not _on_device:
 		return
 	OS.add_logger(_present_errors)
+	# Godot itself falls back from Forward+ to "mobile" on some devices. The car
+	# models cannot be loaded there, so those devices get OpenGL.
+	if not _ci_low and needs_opengl(_current_method(),
+			FileAccess.get_file_as_string(OVERRIDE_PATH)):
+		_config.set_value("renderer", "trial", "")
+		_config.set_value("renderer", "trial_started", false)
+		_config.save(SETTINGS_PATH)
+		if _write_override("gl_compatibility"):
+			_restart()
+			return
 	# An earlier version may have switched this installation to "mobile".
 	if override_selects_mobile(FileAccess.get_file_as_string(OVERRIDE_PATH)):
 		DirAccess.remove_absolute(OVERRIDE_PATH)
@@ -242,6 +252,12 @@ static func override_selects_mobile(override_text: String) -> bool:
 	return override_text.contains("=\"mobile\"")
 
 
+## Whether this start landed on "mobile" and OpenGL has not been asked for yet.
+## (If it has and "mobile" runs anyway, restarting again would never end.)
+static func needs_opengl(method: String, override_text: String) -> bool:
+	return method == "mobile" and not override_text.contains("=\"gl_compatibility\"")
+
+
 ## Ambient occlusion grounds walls, stands and houses: from "high" on. It is the
 ## first thing a slow device gives up again, together with MSAA.
 static func ambient_occlusion(method: String, level: int, given_up: int) -> bool:
@@ -302,8 +318,8 @@ func apply_environment(world: WorldEnvironment) -> void:
 	environment.glow_enabled = authored.glow_enabled and quality >= Quality.MEDIUM
 	var mood: String = ColorGrade.mood_of(_sun_of(world))
 	environment.ssao_enabled = ambient_occlusion(_current_method(), quality, relief)
-	environment.ssao_radius = 1.2
-	environment.ssao_intensity = 2.5
+	environment.ssao_radius = 2.0
+	environment.ssao_intensity = 4.0
 	environment.ssao_power = 1.6
 	environment.ssao_light_affect = 0.15
 	# Distance takes on the colour of the sky, so that far and near belong to
@@ -416,13 +432,14 @@ func _abandon_trial() -> void:
 	_restart()
 
 
-func _write_override(method: String) -> void:
+func _write_override(method: String) -> bool:
 	var file: FileAccess = FileAccess.open(OVERRIDE_PATH, FileAccess.WRITE)
 	if file == null:
 		push_error("Graphics: cannot write %s" % OVERRIDE_PATH)
-		return
+		return false
 	file.store_string("[rendering]\n\nrenderer/rendering_method=\"%s\"\nrenderer/rendering_method.mobile=\"%s\"\n"
 			% [method, method])
+	return true
 
 
 func _restart() -> void:
