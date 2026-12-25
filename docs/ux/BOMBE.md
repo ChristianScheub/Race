@@ -29,6 +29,8 @@ Das Video lag der UX-Session nicht vor.
 
 Autos müssen wie echte Serienwagen wirken (Niveau Daimler/BMW, ohne Nachbau); Strecke ohne Löcher auf allen Stufen; Auflösung fotorealistisch.
 
+**Maßstab Autos (Koordination nach Vorgabe des Auftraggebers):** wie in GTA 5/6: erfundene Marken, deutlich an echte Serienwagen angelehnt, aber kein einzelnes Modell nachgebaut, keine Markenzeichen und keine Erkennungsformen (z. B. markentypischer Grill oder Leuchtensignatur). Prüfung je Auto: Ein Betrachter erkennt sofort die Fahrzeugklasse, kann aber keine Marke und kein Modell benennen.
+
 **Die Freigaben der sechs Automodelle (PR #58, #65, #73) ziehe ich zurück.** Sie galten gegen „kein Spielzeug“, nicht gegen Serienwagen. Vergleich mit Serienwagen aus den Real-Racing-3-Bildern (Spiel-Renderings, keine Fotos) und Fachwissen.
 
 | Autos: die drei größten Mängel | Prüfung |
