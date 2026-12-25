@@ -7,7 +7,11 @@ signal restart_requested
 signal quit_requested
 
 const COUNTDOWN_S: float = 3.0
-const END_DELAY_S: float = 3.0
+const END_DELAY_S: float = 4.0
+## Where finishers come to rest: the first one furthest on, the others behind,
+## alternating sides of the road.
+const ROLL_OUT_M: float = 120.0
+const ROLL_STEP_M: float = 11.0
 const AI_NAMES: PackedStringArray = ["Mara", "Jonas", "Kaito", "Lea", "Tarek", "Nika", "Vito"]
 const AI_COLORS: PackedStringArray = ["#1d4ed8", "#f59e0b", "#0f766e", "#e8e8ea", "#7c3aed", "#111418", "#15803d"]
 
@@ -33,6 +37,9 @@ var _end_left: float = -1.0
 var _result_sent: bool = false
 var _wrong_s: float = 0.0
 var _lost_s: float = 0.0
+var _line: RacingLine
+var _player_data: Dictionary = {}
+var _finishers: int = 0
 var _last_progress: float = 0.0
 var _tick_ms: int = 0
 
@@ -73,7 +80,7 @@ func _spawn_field() -> void:
 	var opponents: int = config["opponents"]
 	var rivals: Array[Dictionary] = Catalog.cars().filter(
 			func(car: Dictionary) -> bool: return car["class"] == own["class"])
-	var line := RacingLine.new(path)
+	_line = RacingLine.new(path)
 	var grid: Array = track["start_grid"]
 	var cast: Dictionary = Campaign.drivers()
 	var rivals_named: Array = config["rivals"]
@@ -90,6 +97,7 @@ func _spawn_field() -> void:
 			data = Profile.tuned(own)
 			color = Color(str(config["color"]))
 			player = racer
+			_player_data = data
 		else:
 			# Named drivers of the story first, then unknown ones.
 			var who: String = str(rivals_named[i]) if i < rivals_named.size() else ""
@@ -120,9 +128,9 @@ func _spawn_field() -> void:
 		racer.vehicle = vehicle
 		if not is_player:
 			var persona: AiPersona = AiPersona.make(cast.get(racer.driver_id, {}), config["difficulty"])
-			racer.driver = AiDriver.new(line, vehicle, data, persona, randf_range(-1.6, 1.6))
+			racer.driver = AiDriver.new(_line, vehicle, data, persona, randf_range(-1.6, 1.6))
 		elif config.get("autopilot", false):
-			racer.driver = AiDriver.new(line, vehicle, data, AiPersona.make({}, "hard"), 0.0)
+			racer.driver = AiDriver.new(_line, vehicle, data, AiPersona.make({}, "hard"), 0.0)
 		rules.add(racer, pose.origin)
 	_last_progress = player.progress
 
@@ -213,10 +221,10 @@ func _physics_process(delta: float) -> void:
 
 func _drive_opponents(delta: float) -> void:
 	for racer: Racer in rules.racers:
-		if racer.driver == null or not racer.active():
+		if racer.driver == null or not (racer.active() or racer.finished):
 			continue
 		# A light rubber band, but none in a duel on "hard".
-		if not racer.is_player and not (config["duel"] and config["difficulty"] == "hard"):
+		if racer.active() and not racer.is_player and not (config["duel"] and config["difficulty"] == "hard"):
 			var gap: float = player.progress - racer.progress
 			racer.driver.boost = 1.0 + clampf(gap / 1500.0, -0.05, 0.05)
 		racer.driver.drive(delta, racer, rules)
@@ -294,15 +302,38 @@ func _on_eliminated(racer: Racer) -> void:
 
 
 func _on_finished(racer: Racer) -> void:
+	_roll_out(racer)
 	if not racer.is_player:
 		return
 	hud.call("announce", "SIEG!" if rules.mode == "elimination" else "ZIEL!")
 	_end()
 
 
+## A finisher stops racing: no more nitro, no more bumping into others, and it
+## follows the road until it stands.
+func _roll_out(racer: Racer) -> void:
+	if racer.driver == null:
+		racer.driver = AiDriver.new(_line, racer.vehicle, _player_data, AiPersona.make({}, "medium"), 0.0)
+	racer.driver.roll_out(racer, maxf(40.0, ROLL_OUT_M - ROLL_STEP_M * _finishers),
+			2.4 if _finishers % 2 == 0 else -2.4)
+	_finishers += 1
+	var body := racer.vehicle as PhysicsBody3D
+	if body == null:
+		return
+	for other: Racer in rules.racers:
+		var them := other.vehicle as PhysicsBody3D
+		if other != racer and them != null:
+			body.add_collision_exception_with(them)
+
+
 func _end() -> void:
-	player.vehicle.set("controls_enabled", false)
-	player.vehicle.call("set_input", 0.0, 0.6, 0.0, false, false)
+	# The thumbs are done: the buttons go, and the input stops overruling.
+	if _controls != null and is_instance_valid(_controls):
+		_controls.process_mode = Node.PROCESS_MODE_DISABLED
+		Parts.put(_controls, "controls_visible", false)
+	if not player.finished:
+		player.vehicle.set("controls_enabled", false)
+		player.vehicle.call("set_input", 0.0, 0.6, 0.0, false, false)
 	_end_left = END_DELAY_S
 
 
