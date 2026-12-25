@@ -11,6 +11,10 @@ uniform sampler2D lightmap : hint_default_black, filter_linear, repeat_disable;
 uniform vec2 map_origin;
 uniform vec2 map_size;
 uniform float wetness = 1.0;
+// a dry road with puddles left from the last shower, mostly along its edges (0 = none)
+uniform float puddle_patches = 0.0;
+// Graphics.reflection_level(): at 0 no lamp reflections and no leftover puddles
+uniform int reflections = 2;
 uniform float road_half = 7.0;
 // distances along the track between which cars brake hard
 uniform vec2 braking = vec2(-1.0);
@@ -83,10 +87,18 @@ void fragment() {
 	vec2 p = world.xz;
 	vec3 base = texture(albedo_map, p / 3.6).rgb;
 	// the dry road keeps the photo's grain: a large second copy would wash it out
-	base = mix(base, texture(albedo_map, p.yx / 17.0).rgb, 0.4 * wetness);
+	if (wetness > 0.0) {
+		base = mix(base, texture(albedo_map, p.yx / 17.0).rgb, 0.4 * wetness);
+	}
 	vec3 big = texture(noise_map, p / 47.0).rgb;
 	vec3 mid = texture(noise_map, p / 13.0).rgb;
 	float puddle = smoothstep(0.49, 0.525, big.r * 0.65 + mid.g * 0.35) * wetness;
+	// standing water on an otherwise dry road; the sky mirrors in it
+	float pool = 0.0;
+	if (puddle_patches > 0.0 && reflections > 0) {
+		float low = big.g * 0.55 + mid.r * 0.45 + 0.07 * smoothstep(1.5, road_half, abs(across));
+		pool = smoothstep(0.615, 0.65, low) * puddle_patches * (1.0 - smoothstep(road_half - 0.1, road_half + 0.3, abs(across)));
+	}
 	float rubber = (exp(-pow((abs(across) - 2.2) / 0.55, 2.0)) + exp(-pow((abs(across) - 4.3) / 0.55, 2.0)))
 			* smoothstep(0.3, 0.65, texture(noise_map, vec2(across / 3.0, along / 41.0)).g);
 	float edge_paint = line_at(abs(across), road_half - 0.4, 0.09);
@@ -120,30 +132,37 @@ void fragment() {
 	float pebble = dot(texture(albedo_map, turned / 0.31).rgb, vec3(0.33)) * 5.5;
 	vec3 stones = vec3(0.17, 0.155, 0.13) * clamp(pebble * pebble, 0.45, 1.7) * mix(0.7, 1.25, mid.g);
 	colour = mix(colour, stones, gravel);
+	// a damp rim around each leftover puddle
+	colour *= 1.0 - 0.75 * pool;
 	ALBEDO = colour;
 	ROUGHNESS = mix(clamp(texture(rough_map, p / 3.6).r * mix(0.35, 0.65, mid.r), 0.12, 0.55), 0.03, puddle);
-	ROUGHNESS = mix(0.85, ROUGHNESS, wetness);
-	SPECULAR = 0.55;
-	NORMAL_MAP = mix(texture(normal_map, p / 3.6).rgb, vec3(0.5, 0.5, 1.0), max(puddle * 0.95, 0.45 * wetness));
+	ROUGHNESS = mix(mix(0.85, ROUGHNESS, wetness), 0.06, pool);
+	// (a shallow puddle shows the dark road through: the sky in it stays well below white)
+	SPECULAR = mix(0.55, 0.22, pool);
+	vec3 grain = texture(normal_map, p / 3.6).rgb;
+	NORMAL_MAP = mix(grain, vec3(0.5, 0.5, 1.0), max(max(puddle, pool) * 0.95, 0.45 * wetness));
 	NORMAL_MAP_DEPTH = mix(1.5, 1.0, wetness);
 	vec3 stored = texture(lightmap, (world.xz - map_origin) / map_size).rgb;
 	vec3 light = stored * stored * 4.0;
 	// wet surfaces mirror the lamps: stronger in puddles and at flat viewing angles
 	float grazing = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	vec3 to_eye = normalize(CAMERA_POSITION_WORLD - world);
-	vec2 ahead = normalize(COLOR.rg * 2.0 - 1.0);
-	vec2 right = vec2(-ahead.y, ahead.x);
-	vec2 ripple = texture(normal_map, p / 3.6).rg - 0.5 + (texture(normal_map, p / 1.1).rg - 0.5) * 0.6;
-	vec3 local = vec3(dot(to_eye.xz, right), dot(to_eye.xz, ahead), to_eye.y);
-	local.xy += ripple * mix(0.08, 0.02, puddle);
-	// the whole wet film glitters a little, standing water mirrors clearly
-	float wet = (0.16 + 0.95 * puddle) * (0.45 + 0.55 * grazing) * wetness * (0.45 + 1.1 * mid.r);
-	// patches of rough and smooth asphalt tear the streaks apart
-	float patchy = texture(noise_map, p / 5.3).g * texture(noise_map, p.yx / 1.4).b;
-	wet *= mix(smoothstep(0.12, 0.42, patchy) * 1.25 + 0.12, 1.0, puddle);
-	EMISSION = colour * light + light * grazing * mix(0.05, 0.18, puddle) + (mirrored(across, along, local, puddle, ripple) + wall_mirror(across, local, right, ahead, world.xz, puddle)) * wet
-			// the open night sky lies cool and flat on the film between the streaks
-			+ vec3(0.008, 0.012, 0.023) * grazing * wetness * (0.5 + mid.r) * (1.0 + 1.5 * puddle);
+	vec3 glow = colour * light + light * grazing * mix(0.05, 0.18, puddle);
+	if (wetness > 0.0 && reflections > 0) {
+		vec3 to_eye = normalize(CAMERA_POSITION_WORLD - world);
+		vec2 ahead = normalize(COLOR.rg * 2.0 - 1.0);
+		vec2 right = vec2(-ahead.y, ahead.x);
+		vec2 ripple = grain.rg - 0.5 + (texture(normal_map, p / 1.1).rg - 0.5) * 0.6;
+		vec3 local = vec3(dot(to_eye.xz, right), dot(to_eye.xz, ahead), to_eye.y);
+		local.xy += ripple * mix(0.08, 0.02, puddle);
+		// the whole wet film glitters a little, standing water mirrors clearly
+		float wet = (0.16 + 0.95 * puddle) * (0.45 + 0.55 * grazing) * wetness * (0.45 + 1.1 * mid.r);
+		// patches of rough and smooth asphalt tear the streaks apart
+		float patchy = texture(noise_map, p.yx / 1.4).b * mid.g;
+		wet *= mix(smoothstep(0.12, 0.42, patchy) * 1.25 + 0.12, 1.0, puddle);
+		glow += (mirrored(across, along, local, puddle, ripple) + wall_mirror(across, local, right, ahead, world.xz, puddle)) * wet;
+	}
+	// the open night sky lies cool and flat on the film between the streaks
+	EMISSION = glow + vec3(0.008, 0.012, 0.023) * grazing * wetness * (0.5 + mid.r) * (1.0 + 1.5 * puddle);
 	// baked contact shade of rails, stands and houses
 	if (occlusion_rect.z > 0.0) {
 		vec2 spot = (world.xz - occlusion_rect.xy) / occlusion_rect.zw;
