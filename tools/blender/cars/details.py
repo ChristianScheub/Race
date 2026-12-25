@@ -70,17 +70,17 @@ def rear(kit, style):
     # diffuser: floor plate and curved fins below the lower panel
     hit, _ = kit.surface.end(0.0, 0.27, -1)
     tail = hit.y
-    kit.prism([(-0.66, tail - 0.015), (0.66, tail - 0.015), (0.58, tail + 0.42),
+    kit.prism([(-0.66, tail + 0.04), (0.66, tail + 0.04), (0.58, tail + 0.42),
                (-0.58, tail + 0.42)], 0.018, "z", 0.205, m["carbon"], bevel=0.005)
     # a closed tub: short fins between floor, lid and side walls
-    kit.prism([(-0.67, tail - 0.02), (0.67, tail - 0.02), (0.59, tail + 0.42),
+    kit.prism([(-0.67, tail + 0.04), (0.67, tail + 0.04), (0.59, tail + 0.42),
                (-0.59, tail + 0.42)], 0.016, "z", 0.135, m["carbon"], bevel=0.005)
     for x in style["fins"]:
-        kit.prism([(tail + 0.02, 0.14), (tail + 0.40, 0.14), (tail + 0.40, 0.20),
-                   (tail + 0.02, 0.20)], 0.017, "x", x, m["carbon"], bevel=0.005)
+        kit.prism([(tail + 0.06, 0.14), (tail + 0.40, 0.14), (tail + 0.40, 0.20),
+                   (tail + 0.06, 0.20)], 0.017, "x", x, m["carbon"], bevel=0.005)
     for x in (-0.66, 0.66):
-        kit.prism([(tail - 0.02, 0.128), (tail + 0.42, 0.128), (tail + 0.42, 0.25),
-                   (tail + 0.02, 0.27)], 0.024, "x", x, m["carbon"], bevel=0.008)
+        kit.prism([(tail + 0.04, 0.128), (tail + 0.42, 0.128), (tail + 0.42, 0.25),
+                   (tail + 0.06, 0.27)], 0.024, "x", x, m["carbon"], bevel=0.008)
 
     # exhaust tips with real depth, sitting in openings
     r, squash = style["exhaust_r"], style["squash"]
