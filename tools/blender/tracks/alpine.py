@@ -6,6 +6,7 @@ import bpy
 import numpy as np
 
 import impostor
+import showcase
 from harbor import ROOT, Harbor
 from layouts import ALPINE, ALPINE_HEIGHTS
 from path import Track, yaw_deg
@@ -152,7 +153,7 @@ class Alpine(Harbor):
                 part = ~near[i:i + block, j:j + block]
                 self.grid_object(f"Terrain_{i}_{j}", gx[i:i + block + 1, j:j + block + 1],
                                  gz[i:i + block + 1, j:j + block + 1], h[i:i + block + 1, j:j + block + 1], part)
-        # the foothills around; the high ranges behind them are a rendered panorama (panorama.py)
+        # the foothills around; the high ranges behind them come from the sky photo (backdrop.py)
         far_lo, far_hi = lo - 1100, hi + 1100
         xs2, zs2 = np.arange(far_lo[0], far_hi[0], 24.0), np.arange(far_lo[1], far_hi[1], 24.0)
         fx, fz = np.meshgrid(xs2, zs2)
@@ -164,7 +165,7 @@ class Alpine(Harbor):
         spurs = 1 - np.abs(self.mid(fx * 0.55, fz * 0.55, 4) * 2 - 1)
         gullies = 1 - np.abs(self.mid(fx * 1.9 + 500, fz * 1.9, 3) * 2 - 1)
         rise = smooth(out / 650)
-        fh = base + 12 + rise * (110 * ridge ** 2 + 55 * spurs ** 2 * ridge + 18 * gullies) + (self.mid(fx, fz) - 0.5) * 24
+        fh = base + 4 + rise * (38 * ridge ** 2 + 18 * spurs ** 2 * ridge + 6 * gullies) + (self.mid(fx, fz) - 0.5) * 9
         fh -= smooth((fx - 300) / 250) * smooth(1 - out / 900) * 120
         # meet the near terrain at its border
         ix = np.clip(((fx - xs[0]) / 7.0).astype(int), 0, len(xs) - 1)
@@ -252,6 +253,10 @@ class Alpine(Harbor):
         ob = add(self.prefabs[name], f"{name}_{n:04d}", pos, yaw)
         ob.scale = (scale, scale, scale)
 
+    def foot(self, x, z, reach):
+        """The lowest ground around a spot, so that nothing hovers on the downhill side."""
+        return min(self.height(x + dx, z + dz) for dx, dz in ((0, 0), (reach, 0), (-reach, 0), (0, reach), (0, -reach)))
+
     def forest(self):
         self.card("TreeA", "fir_a")
         self.card("TreeB", "fir_b")
@@ -273,13 +278,13 @@ class Alpine(Harbor):
         box = (p[:, 0].min() - 170, p[:, 0].max() + 170, p[:, 2].min() - 150, p[:, 2].max() + 120)
         wood = value_noise(41, 150.0)
         placed = 0
-        for x, z in self.scatter(16000, box, WALL + 5.0, 170):
+        for x, z in self.scatter(24000, box, WALL + 5.0, 170):
             y = self.height(x, z)
-            if wood(x, z) < 0.5 or y > 170 or any((x - a) ** 2 + (z - b) ** 2 < r * r for a, b, r in self.taken):
+            if wood(x, z) < 0.45 or y > 170 or any((x - a) ** 2 + (z - b) ** 2 < r * r for a, b, r in self.taken):
                 continue
             self.scaled(("TreeA", "TreeB")[placed % 2], (x, y - 0.5, z), self.rng.uniform(0, 6.3), self.rng.uniform(8, 17))
             placed += 1
-            if placed >= 4200:
+            if placed >= 6200:
                 break
         for x, z in self.scatter(1500, box, WALL + 2.0, 30):
             self.scaled("Shrub", (x, self.height(x, z) - 0.15, z), self.rng.uniform(0, 6.3), self.rng.uniform(0.7, 2.2))
@@ -290,9 +295,9 @@ class Alpine(Harbor):
         p = self.track.p
         box = (p[:, 0].min() - 100, p[:, 0].max() + 100, p[:, 2].min() - 80, p[:, 2].max() + 80)
         for x, z in self.scatter(420, box, WALL + 4.0, 70):
-            self.scaled("Boulder", (x, self.height(x, z) - 0.3, z), self.rng.uniform(0, 6.3), self.rng.uniform(0.8, 2.6))
+            self.scaled("Boulder", (x, self.foot(x, z, 1.6) - 0.2, z), self.rng.uniform(0, 6.3), self.rng.uniform(0.8, 2.6))
         for x, z in self.scatter(120, box, WALL + 6.0, 55):
-            self.scaled("Stones", (x, self.height(x, z) - 0.3, z), self.rng.uniform(0, 6.3), self.rng.uniform(0.6, 1.3))
+            self.scaled("Stones", (x, self.foot(x, z, 1.2) - 0.2, z), self.rng.uniform(0, 6.3), self.rng.uniform(0.6, 1.3))
         for k, (f0, f1, side) in enumerate(((0.13, 0.2, -1), (0.37, 0.44, 1), (0.62, 0.66, -1),
                                             (0.79, 0.84, -1), (0.79, 0.84, 1))):
             self.cutting(k, self.length * f0, self.length * f1, side)
@@ -341,8 +346,9 @@ class Alpine(Harbor):
             q = self.at(s0 + i * step, side * (self.wall + self.rng.uniform(1.6, 2.6)))
             self.scaled("Boulder", (q[0], q[1] - 0.3, q[2]), self.rng.uniform(0, 6.3), self.rng.uniform(0.2, 0.75))
             if i % 6 == 3 and ok[i]:
-                top = grid[i, levels]
-                self.scaled("Boulder", (top[0], top[1] - 0.5, top[2]), self.rng.uniform(0, 6.3), self.rng.uniform(0.6, 1.5))
+                # behind the rim and bedded into it, never hanging over the edge
+                top = grid[i, levels] + (grid[i, levels + 1] - grid[i, levels]) * 0.45
+                self.scaled("Boulder", (top[0], top[1] - 0.8, top[2]), self.rng.uniform(0, 6.3), self.rng.uniform(0.6, 1.5))
             if i % 4 == 1:
                 self.taken.append((q[0], q[2], 10.0))
 
@@ -561,8 +567,10 @@ class Alpine(Harbor):
         self.road()
         self.rails()
         self.landmarks()
+        showcase.dress(self)
         self.rocks()
         self.forest()
+        showcase.grass(self)
         self.marks()
         for s, name in ((self.start + 1, "Gantry_start"), (self.finish, "Gantry_finish")):
             self.gantry(s, name, 0)
@@ -570,6 +578,7 @@ class Alpine(Harbor):
             if mesh.f:
                 add(mesh.data(name), name)
         self.write_data()
+        showcase.bake_occlusion(self, OUT)
         export(os.path.join(OUT, ID + ".glb"))
         tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in bpy.context.scene.collection.objects
                    if o.type == "MESH")

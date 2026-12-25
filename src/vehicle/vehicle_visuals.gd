@@ -23,6 +23,15 @@ var _headlights: Array[SpotLight3D] = []
 var _braking: bool = false
 
 
+## For the car the camera is on: automatic mesh LODs tear the reflections in
+## the paint, so it is always drawn with its full meshes. Opponents keep them.
+static func set_full_detail(car: Node) -> void:
+	if not is_instance_valid(car):
+		return
+	for node: Node in car.find_children("*", "MeshInstance3D", true, false):
+		(node as MeshInstance3D).lod_bias = 100.0
+
+
 func build(vehicle: Vehicle) -> void:
 	_vehicle = vehicle
 	name = "Visuals"

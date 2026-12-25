@@ -80,10 +80,16 @@ def rear(kit, style):
     tail = hit.y
     kit.prism([(-0.66, tail - 0.015), (0.66, tail - 0.015), (0.58, tail + 0.42),
                (-0.58, tail + 0.42)], 0.018, "z", 0.205, m["carbon"], bevel=0.005)
+    if kit.showcase:    # a closed tub: short fins between floor, lid and side walls
+        kit.prism([(-0.67, tail - 0.02), (0.67, tail - 0.02), (0.59, tail + 0.42),
+                   (-0.59, tail + 0.42)], 0.016, "z", 0.135, m["carbon"], bevel=0.005)
     for x in style["fins"]:
-        kit.prism([(tail - 0.075, 0.095), (tail + 0.10, 0.10), (tail + 0.40, 0.175),
-                   (tail + 0.40, 0.22), (tail - 0.03, 0.235), (tail - 0.08, 0.165)],
-                  0.017, "x", x, m["carbon"], bevel=0.005)
+        outline = [(tail - 0.075, 0.095), (tail + 0.10, 0.10), (tail + 0.40, 0.175),
+                   (tail + 0.40, 0.22), (tail - 0.03, 0.235), (tail - 0.08, 0.165)]
+        if kit.showcase:
+            outline = [(tail + 0.02, 0.14), (tail + 0.40, 0.14), (tail + 0.40, 0.20),
+                       (tail + 0.02, 0.20)]
+        kit.prism(outline, 0.017, "x", x, m["carbon"], bevel=0.005)
 
     # two exhaust tips per side with real depth
     r, squash = style["exhaust_r"], style["squash"]
@@ -97,11 +103,11 @@ def rear(kit, style):
             kit.bead(outline, -1, kit.mats["carbon"], 0.016, 0.006, closed=True)
             kit.surface = Surface(kit.body)
         for x in (-0.66, 0.66):    # side walls close the diffuser
-            kit.prism([(tail - 0.04, 0.10), (tail + 0.42, 0.175), (tail + 0.42, 0.25),
+            kit.prism([(tail - 0.02, 0.128), (tail + 0.42, 0.128), (tail + 0.42, 0.25),
                        (tail + 0.02, 0.27)], 0.024, "x", x, m["carbon"], bevel=0.008)
     for x in style["exhaust"]:
         hit, _ = kit.surface.end(x, 0.375 if kit.showcase else 0.305, -1)
-        base = Vector((x, hit.y - (0.055 if kit.showcase else 0.0), 0.305))
+        base = Vector((x, hit.y + (0.055 if kit.showcase else 0.0), 0.305))
         kit.lathe(base, (0, -1, 0), [(-0.06, r), (0.042, r + 0.006), (0.052, r + 0.002),
                                      (0.052, r - 0.006), (0.040, r - 0.009)], m["chrome"],
                   squash=squash)
@@ -164,7 +170,7 @@ def lamp_insides(kit, lamp_name, housing, light, side):
         for t in np.linspace(lo + (hi - lo) * 0.05, hi - (hi - lo) * 0.05, 18):
             t = float(t)
             z1, z0 = float(np.polyval(top, t)), float(np.polyval(bottom, t))
-            y = float(np.polyval(depth, t)) + side * 0.008
+            y = float(np.polyval(depth, t)) + side * (0.017 if kit.showcase and side < 0 else 0.008)
             upper.append(Vector((sign * t, y, z1 - (z1 - z0) * 0.2)))
             lower.append(Vector((sign * t, y, z0 + (z1 - z0) * 0.22)))
         if light == "light_front":
@@ -178,8 +184,8 @@ def lamp_insides(kit, lamp_name, housing, light, side):
                           kit.mats["lens"], n=20)
                 kit.lathe(c, (0, side, 0), [(0.0105, 0.0045), (0.012, 0.0)], mat, n=12)
         else:
-            kit.sweep(upper, mat, 0.0075)
-            kit.sweep(lower[1:-1], mat, 0.0045)
+            kit.sweep(upper, mat, 0.014 if kit.showcase else 0.0075)
+            kit.sweep(lower[1:-1], mat, 0.009 if kit.showcase else 0.0045)
 
 
 def apply(body, style=None):
@@ -189,6 +195,9 @@ def apply(body, style=None):
     lamp_insides(kit, "light_rear", "lens_red", "light_rear", -1)
     if kit.showcase:
         kit.surface = Surface(body)
+        # thin red strips vanish in daylight from the chase camera
+        glow = bpy.data.materials["light_rear"].node_tree.nodes["Principled BSDF"]
+        glow.inputs["Emission Strength"].default_value = 4.0
     front(kit)
     rear(kit, {**STYLE, **(style or {})})
     if kit.showcase:
