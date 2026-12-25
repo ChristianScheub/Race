@@ -37,7 +37,7 @@ Alles von Poly Haven, CC0. Die Fotos und Scans werden beim Bauen geladen (`tools
 | https://polyhaven.com/a/grey_roof_tiles | Rob Tuytel | CC0 | Dächer (Alpenpass) |
 | https://polyhaven.com/a/old_stone_wall | Charlotte Baglioni | CC0 | Sockel, Stützmauer, Galerie (Alpenpass) |
 | https://polyhaven.com/a/grass_medium_02 | Rico Cilliers | CC0 | Grasbüschel, als Karten gerendert (Alpenpass) |
-| https://polyhaven.com/a/alps_field | Andreas Mischok | CC0 | Himmel und Bergpanorama (Alpenpass) |
+| https://polyhaven.com/a/lilienstein | Andreas Mischok | CC0 | Himmel, Horizont und Ferne (Alpenpass) |
 | https://polyhaven.com/a/red_sand | Rohit Seervi | CC0 | Sand (Wüstenring) |
 | https://polyhaven.com/a/cliff_side | James Ray Cock, Jenelle van Heerden, Dario Barresi | CC0 | Sandstein (Wüstenring) |
 | https://polyhaven.com/a/quiver_tree_02 | Dario Barresi, Rico Cilliers | CC0 | Köcherbäume, als Karten gerendert (Wüstenring) |
@@ -66,7 +66,7 @@ DejaVu Sans Bold (freie DejaVu-Lizenz), als Pixel in Reifen- und Kennzeichentext
 
 ## Menübilder (`src/ui/art/`)
 
-Gerendert mit `tools/blender/menu/render_cards.py` (Blender Cycles) aus den eigenen Automodellen (Grundlage „Car Concept“, CC BY 4.0, siehe „Autos“) vor diesen HDRIs (4k, nicht im Repo, alle CC0, https://polyhaven.com):
+Die Bilder der Tuningteile (`part_*.jpg`) zeigen selbst modellierte Bauteile (`tools/blender/menu/render_parts.py`, beim Reifen das Rad der Tarva GT) vor der Halle „empty_warehouse_01“. Alles Übrige ist gerendert mit `tools/blender/menu/render_cards.py` (Blender Cycles) aus den eigenen Automodellen (Grundlage „Car Concept“, CC BY 4.0, siehe „Autos“) vor diesen HDRIs (4k, nicht im Repo, alle CC0, https://polyhaven.com):
 
 | HDRI | Autor |
 |---|---|

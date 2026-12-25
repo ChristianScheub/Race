@@ -4,12 +4,15 @@ shader_type spatial;
 // smooth mesh normal, which gives the two visible layers.
 
 uniform vec3 paint_color : source_color = vec3(0.6, 0.02, 0.04);
-uniform float metallic : hint_range(0.0, 1.0) = 0.6;
-uniform float base_roughness : hint_range(0.0, 1.0) = 0.32;
-uniform float flake_strength : hint_range(0.0, 0.5) = 0.28;
+uniform float metallic : hint_range(0.0, 1.0) = 0.75;
+uniform float base_roughness : hint_range(0.0, 1.0) = 0.16;
+uniform float flake_strength : hint_range(0.0, 0.5) = 0.12;
 uniform float flake_scale = 520.0;
 // Light catching the silhouette, so the shape reads at night.
 uniform float rim_strength : hint_range(0.0, 1.0) = 0.22;
+// How clearly the clear coat shows the horizon: bright above, dark below. It
+// only tints the paint, so it needs light and never glows at night.
+uniform float horizon_strength : hint_range(0.0, 1.0) = 1.0;
 uniform sampler2D occlusion_map : hint_default_white, filter_linear_mipmap;
 uniform vec4 occlusion_channel = vec4(1.0, 0.0, 0.0, 0.0);
 uniform bool occlusion_on_uv2 = false;
@@ -32,11 +35,16 @@ void fragment() {
 	float pixel = length(fwidth(object_position)) * flake_scale;
 	float fade = 1.0 - smoothstep(0.6, 1.8, pixel);
 	vec3 flake = (hash3(cell) - 0.5) * 2.0;
+	// Height of the mirrored view ray in the world, from the smooth normal.
+	float up = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, normalize(NORMAL)), 0.0)).y;
+	float sky = smoothstep(-0.025, 0.025, up);
+	float near_horizon = sky * (1.0 - smoothstep(0.03, 0.3, up));
+	float horizon = mix(0.62, 1.0, sky) + 0.55 * near_horizon;
 	NORMAL = normalize(NORMAL + flake * flake_strength * fade);
 
 	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	// Deeper colour seen head-on, slightly lighter towards grazing angles.
-	ALBEDO = paint_color * mix(1.25, 0.85, facing);
+	ALBEDO = paint_color * mix(1.25, 0.85, facing) * mix(1.0, horizon, horizon_strength);
 	METALLIC = metallic;
 	ROUGHNESS = base_roughness;
 	SPECULAR = 0.5;

@@ -66,3 +66,19 @@ Die Arbeit war bisher über drei Strecken und sechs Autos verteilt. Jetzt gilt: 
 Reihenfolge: Zuerst der Deadlock (Autos, Fahren), das Schaubild läuft parallel (Strecken). Nachtstrecken folgen danach; bei Tageslicht ist Fotorealismus am besten erreichbar.
 
 Stand nach dem Vergleich mit fünf Real-Racing-3-Bildern (`docs/ux/BOMBE.md`): Die Wirkung kommt aus Himmel, Licht, Farbklang, Baumwänden und spiegelndem Lack, nicht aus mehr Geometrie. Keine weiteren Objekte und Bauten. Die Start-Gerade wird dafür flach und dicht von Bäumen gesäumt, kahle Hänge sind nicht im Bild. Bis das Schaubild überzeugt, keine neuen Funktionen und keine Arbeit in die Breite. Ausnahme: Die Menüs werden parallel auf Bildkarten mit eigenen Renderbildern umgebaut („Rennen und Menüs“).
+
+## Runde 3: Foto statt Modell
+
+Auftraggeber zum Spielbild 0.1.174: besser, aber noch Meilen von realistischer Grafik entfernt. Kleine Schritte an modellierter Landschaft reichen nicht.
+
+- **Ferne ist ein Foto:** ab etwa 60 m HDRI eines echten Orts, Sonne passend, keine modellierten glatten Hügel im Bild. (Strecken)
+- **Vordergrund in Fototreue:** Streckenrand-Modelle unter `assets/props/` mit gebackener Verdeckung: Leitplanke, Fangzaun, Reifenstapel, Masten, Grasbüschel, Bäume. (Autos, für Strecken)
+- **Licht:** Tonemapping, SSAO und Kontaktschatten ab „Hoch“, bessere Sonnenschatten, Luftperspektive, Spiegelung aus dem HDRI. (Fahren)
+- **Versuch:** eigenständige Foto-Testszene, um das Erreichbare in der Engine zu messen. (Rennen und Menüs)
+- **Gebackenes Licht** mit Blender Cycles auch am Alpenpass (wie Unreals Lightmaps). (Strecken)
+- Zurückgestellt: eigene Silhouetten je Auto.
+
+Maßstab des Auftraggebers: „wie man es mit Unreal hinbekommt“. Entscheidung: Die Engine bleibt Godot. Unreal braucht ein Epic-Konto des Auftraggebers und eigene, starke Build-Rechner (die kostenlosen GitHub-Runner sind zu klein), und der Wechsel wäre ein Neuanfang. Ob Material oder Engine die Grenze ist, zeigt die Foto-Testszene: dieselbe Szene in Cycles, in Godot voll und in Godot mit Handy-Einstellungen.
+
+Grenze: Real Racing 3 entsteht mit großem Team und jahrelang gebauten Daten. Ziel ist, so nah wie mit freien Scans und Fotos möglich heranzukommen; Bildrate und Größe der App bleiben zu messen.
+

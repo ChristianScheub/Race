@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dtnkd8odyeawr"
-path.s3tc="res://.godot/imported/asphalt_albedo.jpg-1283dd0e426ffdcc13248109d4333cd2.s3tc.ctex"
-path.etc2="res://.godot/imported/asphalt_albedo.jpg-1283dd0e426ffdcc13248109d4333cd2.etc2.ctex"
+path.bptc="res://.godot/imported/asphalt_albedo.jpg-1283dd0e426ffdcc13248109d4333cd2.bptc.ctex"
+path.astc="res://.godot/imported/asphalt_albedo.jpg-1283dd0e426ffdcc13248109d4333cd2.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tracks/desert_loop/tex/asphalt_albedo.jpg"
-dest_files=["res://.godot/imported/asphalt_albedo.jpg-1283dd0e426ffdcc13248109d4333cd2.s3tc.ctex", "res://.godot/imported/asphalt_albedo.jpg-1283dd0e426ffdcc13248109d4333cd2.etc2.ctex"]
+dest_files=["res://.godot/imported/asphalt_albedo.jpg-1283dd0e426ffdcc13248109d4333cd2.bptc.ctex", "res://.godot/imported/asphalt_albedo.jpg-1283dd0e426ffdcc13248109d4333cd2.astc.ctex"]
 
 [params]
 

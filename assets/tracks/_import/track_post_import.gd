@@ -9,6 +9,9 @@ const CELL := 150.0
 ## Metres up to which instanced props are drawn; kinds not listed are always drawn.
 const PROP_DISTANCE: Dictionary = {"Jersey": 170.0, "Barrel": 130.0, "Drum": 130.0, "Crate": 130.0, "Tyre": 130.0, "Tuft": 90.0, "Meadow": 85.0, "Stones": 140.0, "Boulder": 320.0, "Shrub": 200.0, "Mast": 600.0, "Flag0": 300.0, "Flag1": 300.0}
 const BOX_SWITCH := 190.0
+## On the alpine pass everything further away than this is left to the sky photo, so that higher
+## parts of the climbing road do not stand in the horizon as cut-off strips of land.
+const PHOTO_FROM := 260.0
 const MATERIALS := preload("res://assets/tracks/_import/track_materials.gd")
 
 
@@ -47,6 +50,8 @@ func _post_import(scene: Node) -> Object:
 			groups[key] = []
 		groups[key].append(instance)
 
+	var batches: Array[Node] = []
+	var batched: Array = []
 	for key: String in groups:
 		var members: Array = groups[key]
 		var first := members[0] as MeshInstance3D
@@ -77,9 +82,20 @@ func _post_import(scene: Node) -> Object:
 			# measured to the centre of the batch, so allow for half a cell on top
 			batch.visibility_range_end = float(PROP_DISTANCE[kind]) + CELL * 0.5
 			batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		batches.append(batch)
+		batched.append_array(members)
+	# Remove from the last child backwards: every removal renumbers the children behind it,
+	# which takes minutes with tens of thousands of grass copies removed front to back.
+	batched.sort_custom(func(x: Node, y: Node) -> bool: return x.get_index() > y.get_index())
+	for member: Node in batched:
+		scene.remove_child(member)
+		member.free()
+	for batch: Node in batches:
 		scene.add_child(batch)
 		batch.owner = scene
-		for member: MeshInstance3D in members:
-			scene.remove_child(member)
-			member.free()
+	if folder.ends_with("alpine_pass"):
+		for node: Node in scene.find_children("*", "GeometryInstance3D", true, false):
+			var drawn := node as GeometryInstance3D
+			if drawn.visibility_range_end <= 0.0 or drawn.visibility_range_end > PHOTO_FROM:
+				drawn.visibility_range_end = PHOTO_FROM
 	return scene

@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bl1mjl4157ck7"
-path.s3tc="res://.godot/imported/asphalt_albedo.jpg-e8527ad3dcd4da1b3eb0ab2e38d71381.s3tc.ctex"
-path.etc2="res://.godot/imported/asphalt_albedo.jpg-e8527ad3dcd4da1b3eb0ab2e38d71381.etc2.ctex"
+path.bptc="res://.godot/imported/asphalt_albedo.jpg-e8527ad3dcd4da1b3eb0ab2e38d71381.bptc.ctex"
+path.astc="res://.godot/imported/asphalt_albedo.jpg-e8527ad3dcd4da1b3eb0ab2e38d71381.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tracks/alpine_pass/tex/asphalt_albedo.jpg"
-dest_files=["res://.godot/imported/asphalt_albedo.jpg-e8527ad3dcd4da1b3eb0ab2e38d71381.s3tc.ctex", "res://.godot/imported/asphalt_albedo.jpg-e8527ad3dcd4da1b3eb0ab2e38d71381.etc2.ctex"]
+dest_files=["res://.godot/imported/asphalt_albedo.jpg-e8527ad3dcd4da1b3eb0ab2e38d71381.bptc.ctex", "res://.godot/imported/asphalt_albedo.jpg-e8527ad3dcd4da1b3eb0ab2e38d71381.astc.ctex"]
 
 [params]
 

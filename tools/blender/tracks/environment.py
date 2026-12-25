@@ -35,16 +35,17 @@ def settings(path, text):
             f.write(text)
 
 
-DAY = {"energy_multiplier = 0.17": "energy_multiplier = 0.9",
-       "ambient_light_source = 2": "ambient_light_source = 3", "ambient_light_energy = 0.9": "ambient_light_energy = 0.62",
-       "tonemap_exposure = 1.35": "tonemap_exposure = 0.82", "glow_intensity = 0.6": "glow_intensity = 0.25",
+DAY = {"energy_multiplier = 0.17": "energy_multiplier = 0.75",
+       "ambient_light_source = 2": "ambient_light_source = 3", "ambient_light_energy = 0.9": "ambient_light_energy = 1.6",
+       "tonemap_exposure = 1.35": "tonemap_exposure = 1.05", "glow_intensity = 0.6": "glow_intensity = 0.25",
+       "adjustment_contrast = 1.12": "adjustment_contrast = 1.02",
        "fog_light_color = Color(0.07, 0.09, 0.14, 1)": "fog_light_color = Color(0.62, 0.72, 0.85, 1)",
-       "fog_density = 0.0018": "fog_density = 0.00008", "adjustment_saturation = 1.22": "adjustment_saturation = 0.96",
-       "Color(0.6, 0.72, 1, 1)": "Color(1, 0.94, 0.84, 1)", "light_energy = 0.45": "light_energy = 1.7",
+       "fog_density = 0.0018": "fog_density = 0.00008", "adjustment_saturation = 1.22": "adjustment_saturation = 1.0",
+       "Color(0.6, 0.72, 1, 1)": "Color(1, 0.9, 0.77, 1)", "light_energy = 0.45": "light_energy = 2.6",
        "directional_shadow_max_distance = 80.0": "directional_shadow_max_distance = 110.0",
        # where the sun stands in the sky picture
        "Transform3D(0.79828, 0.38379, -0.46416, -0.00000, 0.77068, 0.63723, 0.60228, -0.50869, 0.61522, 0, 60, 0)":
-       "Transform3D(0.58785, 0.54273, -0.59990, -0.00000, 0.74156, 0.67089, 0.80897, -0.39438, 0.43593, 0, 60, 0)"}
+       "Transform3D(0.55198, 0.30017, -0.77796, -0.00000, 0.93296, 0.35998, 0.83386, -0.19870, 0.51497, 0, 60, 0)"}
 
 
 def mountains(tscn, track_id):

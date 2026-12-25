@@ -6,6 +6,8 @@ extends Button
 var picture: Texture2D
 var title: String = ""
 var detail: String = ""
+## Puts the line along the bottom, clear of a picture that fills the middle.
+var detail_below: bool = false
 ## 0..1, or negative for no band.
 var progress: float = -1.0
 var badge: String = ""
@@ -62,6 +64,11 @@ func _draw() -> void:
 	var dark := Color(0.01, 0.015, 0.03, 0.88)
 	var clear := Color(dark, 0.0)
 	var top: float = minf(size.y * 0.6, title_size + 76.0 + 28.0 * detail.count("\n"))
+	if detail_below:
+		top = title_size + 30.0
+		var foot: float = size.y - 56.0
+		draw_polygon(PackedVector2Array([Vector2(0, foot), Vector2(size.x, foot), size, Vector2(0, size.y)]),
+				PackedColorArray([clear, clear, dark, dark]))
 	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), Vector2(size.x, top), Vector2(0, top)]),
 			PackedColorArray([dark, dark, clear, clear]))
 	# Words shrink to the card instead of being cut off; "\n" makes two lines.
@@ -70,7 +77,10 @@ func _draw() -> void:
 	_words(UiTheme.FONT_TITLE, Vector2(16.0, title_size + 8.0), title, used)
 	var lines: PackedStringArray = detail.split("\n", false)
 	for i in lines.size():
-		_words(UiTheme.FONT_STRONG, Vector2(16.0, title_size + 38.0 + 28.0 * i), lines[i],
+		var line_y: float = title_size + 38.0 + 28.0 * i
+		if detail_below:
+			line_y = size.y - 18.0 - 28.0 * (lines.size() - 1 - i)
+		_words(UiTheme.FONT_STRONG, Vector2(16.0, line_y), lines[i],
 				_fit(UiTheme.FONT_STRONG, lines[i], 24, room))
 	if not badge.is_empty():
 		var width: float = UiTheme.FONT_HEAD.get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x + 32.0
