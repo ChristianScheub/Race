@@ -192,7 +192,7 @@ class Alpine(Harbor):
         """Coarse ground from the edge of the terrain out to the horizon. It only ever falls, so it
         closes the world below the horizon without raising model hills into the sky photo."""
         lo_x, hi_x, lo_z, hi_z = gx[0, 0], gx[0, -1], gz[0, 0], gz[-1, 0]
-        step, reach = 30.0, 1500.0
+        step, reach = 30.0, 2700.0
         xs = np.concatenate([np.arange(lo_x - reach, lo_x, step * 3), np.arange(lo_x, hi_x, step), [hi_x],
                              np.arange(hi_x + step, hi_x + reach, step * 3)])
         zs = np.concatenate([np.arange(lo_z - reach, lo_z, step * 3), np.arange(lo_z, hi_z, step), [hi_z],
@@ -201,7 +201,12 @@ class Alpine(Harbor):
         ix = np.clip(np.searchsorted(gx[0], fx), 0, gx.shape[1] - 1)
         iz = np.clip(np.searchsorted(gz[:, 0], fz), 0, gz.shape[0] - 1)
         out = np.hypot(np.maximum(np.maximum(lo_x - fx, fx - hi_x), 0), np.maximum(np.maximum(lo_z - fz, fz - hi_z), 0))
-        fh = h[iz, ix] - 0.4 - 0.015 * out
+        # further out it comes back up to just below the nearest road, so that no band of empty
+        # air opens between the ground and the horizon
+        near = self.track.nearest(np.stack([fx.ravel(), fz.ravel()], 1))[1]
+        road = self.track.p[near, 1].reshape(fx.shape)
+        k = smooth(out / 350.0)
+        fh = (h[iz, ix] - 0.4) * (1 - k) + (road - 5.0) * k
         inside = (fx[:-1, :-1] >= lo_x) & (fx[1:, 1:] <= hi_x) & (fz[:-1, :-1] >= lo_z) & (fz[1:, 1:] <= hi_z)
         self.grid_object("Skirt", fx, fz, fh, ~inside)
 

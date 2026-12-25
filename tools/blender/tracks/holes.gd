@@ -1,6 +1,7 @@
 extends SceneTree
 ## Drives a camera along the whole track at every quality level with a magenta background and
-## counts the magenta pixels below the horizon: each one is a hole in the world.
+## counts the magenta pixels below the horizon. "near" counts from three degrees down, where ground
+## must be (a real hole); "far" from one degree down, which also catches falling land behind a crest.
 ## Run like preview.gd: godot -s res://holes.gd -- <output dir> <track id> [step percent]
 
 const LOD_THRESHOLD := {"low": 4.0, "medium": 2.0, "high": 1.0, "ultra": 0.5}
@@ -32,7 +33,7 @@ func _run() -> void:
 	var environment := (load("res://assets/tracks/%s/%s_env.tscn" % [id, id]) as PackedScene).instantiate()
 	root.add_child(environment)
 	var camera := Camera3D.new()
-	camera.far = 3000.0
+	camera.far = 2500.0
 	camera.keep_aspect = Camera3D.KEEP_WIDTH
 	camera.fov = 65.0
 	root.add_child(camera)
@@ -56,6 +57,7 @@ func _run() -> void:
 		flat.ambient_light_color = Color(0.6, 0.6, 0.6)
 		world.environment = flat
 		var worst := 0.0
+		var far_places := 0
 		var found := 0
 		var percent := 0.0
 		var course := float(data["length_m"])
@@ -73,21 +75,26 @@ func _run() -> void:
 			var image := root.get_texture().get_image()
 			image.convert(Image.FORMAT_RGB8)
 			var level := eye + Vector3(back.x, 0.0, back.z).normalized() * 5000.0
-			var horizon := int(camera.unproject_position(level).y) + 6  # about one degree below
+			var horizon := int(camera.unproject_position(level).y) + 9  # one degree below
 			var bytes := image.get_data()
 			var holes := 0
+			var far := 0
 			for y: int in range(clampi(horizon, 0, SIZE.y), SIZE.y):
 				for x: int in SIZE.x:
 					var o := (y * SIZE.x + x) * 3
 					if bytes[o] > 200 and bytes[o + 1] < 70 and bytes[o + 2] > 200:
-						holes += 1
+						far += 1
+						if y >= horizon + 18:
+							holes += 1
+			if far > 12:
+				far_places += 1
 			if holes > 12:
 				found += 1
 				image.save_jpg("%s/%s_%s_p%03d.jpg" % [out, id, quality, int(percent)], 0.8)
 				report.append("%s %s p%03d: %d pixels" % [id, quality, int(percent), holes])
 			worst = maxf(worst, holes)
 			percent += step
-		print("HOLES %s %s: %d places, worst %d pixels" % [id, quality, found, int(worst)])
+		print("HOLES %s %s: near %d places (worst %d px), far %d places" % [id, quality, found, int(worst), far_places])
 	for entry: String in report:
 		print(entry)
 	quit()
