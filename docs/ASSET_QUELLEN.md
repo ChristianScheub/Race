@@ -6,7 +6,11 @@ Alle fremden Assets mit Quelle, Autor und Lizenz. CC-BY-Einträge müssen auch i
 
 | Datei | Quelle | Autor | Lizenz |
 |---|---|---|---|
-| `studio/warehouse.jpg` (aus dem Tonemapped-JPG auf 4096 × 2048 verkleinert) | https://polyhaven.com/a/empty_warehouse_01 | Sergej Majboroda | CC0 |
+| `studio/photo/garage.jpg` (HDRI, 4k, HDR-kodiert als JPG) | https://polyhaven.com/a/empty_warehouse_01 | Sergej Majboroda | CC0 |
+| `studio/photo/alpine_pass.jpg` (ebenso) | https://polyhaven.com/a/tief_etz | Adrian Kubasa | CC0 |
+| `studio/photo/desert_loop.jpg` (ebenso) | https://polyhaven.com/a/goegap_road | Greg Zaal, James Ray Cock | CC0 |
+| `studio/photo/harbor_night.jpg` | selbst modelliert und gerendert (`tools/blender/menu/render_harbor_photo.py`), erfundener Kai; Bodentextur „Asphalt 02“ (Rob Tuytel, CC0, https://polyhaven.com/a/asphalt_02) | – | – |
+| `studio/shadow/*.png` | selbst gebacken (`tools/blender/menu/bake_shadows.py`) | – | – |
 | `fonts/Barlow*.ttf` | https://github.com/google/fonts/tree/main/ofl/barlow und `barlowcondensed` | The Barlow Project Authors | SIL OFL 1.1 (`fonts/OFL.txt`) |
 
 Die Schriften stehen unter der OFL statt CC0/CC-BY: Für Schriften ist das die übliche freie Lizenz, kostenlos und ohne Nennungspflicht im Spiel (wird trotzdem in den Credits genannt).
@@ -37,7 +41,12 @@ Alles von Poly Haven, CC0. Die Fotos und Scans werden beim Bauen geladen (`tools
 | https://polyhaven.com/a/grey_roof_tiles | Rob Tuytel | CC0 | Dächer (Alpenpass) |
 | https://polyhaven.com/a/old_stone_wall | Charlotte Baglioni | CC0 | Sockel, Stützmauer, Galerie (Alpenpass) |
 | https://polyhaven.com/a/grass_medium_02 | Rico Cilliers | CC0 | Grasbüschel, als Karten gerendert (Alpenpass) |
-| https://polyhaven.com/a/lilienstein | Andreas Mischok | CC0 | Himmel, Horizont und Ferne (Alpenpass) |
+| https://polyhaven.com/a/lilienstein | Andreas Mischok | CC0 | Himmel, Licht und Ferne (Alpenpass) |
+| https://polyhaven.com/a/asphalt_02 | Rob Tuytel | CC0 | Asphalt (Alpenpass) |
+| https://polyhaven.com/a/forrest_ground_01 | Rob Tuytel | CC0 | Waldboden (Alpenpass) |
+| https://polyhaven.com/a/fern_02 | Rob Tuytel, Rico Cilliers | CC0 | Farn, als Karte gerendert (Alpenpass) |
+| https://polyhaven.com/a/shrub_01 | Rico Cilliers | CC0 | Busch, als Karte gerendert (Alpenpass) |
+| https://polyhaven.com/a/shrub_02 | Rico Cilliers | CC0 | Busch, als Karte gerendert (Alpenpass) |
 | https://polyhaven.com/a/tree_small_02 | Rico Cilliers | CC0 | Laubbaum, als Karte gerendert (Alpenpass) |
 | https://polyhaven.com/a/pine_sapling_small | Rico Cilliers, Rob Tuytel | CC0 | Kiefer, als Karte gerendert (Alpenpass) |
 | https://polyhaven.com/a/red_sand | Rohit Seervi | CC0 | Sand (Wüstenring) |

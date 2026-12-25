@@ -14,6 +14,8 @@ const SCREENS: Dictionary = {
 	"results": preload("res://src/ui/screens/results.gd"),
 }
 const SHOWROOM: GDScript = preload("res://src/ui/studio/showroom.gd")
+## Frames the photo gets to appear before the race is loaded.
+const INTRO_FRAMES: int = 4
 
 var showroom: Node3D
 var screen: Screen
@@ -44,6 +46,7 @@ func _ready() -> void:
 	_ui.add_child(_shade)
 	_loading = Ui.label("LADEN …", "Title", HORIZONTAL_ALIGNMENT_CENTER)
 	_loading.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_loading.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	_loading.visible = false
 	_ui.add_child(_loading)
 	_open_showroom()
@@ -103,6 +106,7 @@ func _show(name: String, params: Dictionary) -> void:
 		_shade.color = Color(0.015, 0.02, 0.035, dim)
 		# A dialogue shows the speaker's car, above its text panel.
 		showroom.lift = 0.14 if name == "dialog" else 0.0
+		showroom.set_place(screen.backdrop)
 		if name != "dialog":
 			var car: Dictionary = Catalog.car(Profile.selected_car)
 			showroom.show_car(car, Profile.color_of(car), Profile.look_of(car["id"]))
@@ -146,16 +150,17 @@ func start_race(config: Dictionary, event_id: String, story_id: String = "") -> 
 	_event_id = event_id
 	_close_screen()
 	screen_name = ""
-	_shade.color = Color(0.01, 0.012, 0.02, 1.0)
 	_loading.visible = true
 	_ui.move_child(_loading, -1)
+	_introduce(config)
+	# Let the picture appear before the heavy work starts; it stays on the
+	# screen while the race loads.
+	for i in INTRO_FRAMES:
+		await get_tree().process_frame
 	if showroom != null:
 		remove_child(showroom)
 		showroom.queue_free()
 		showroom = null
-	# Let the loading screen appear before the heavy work starts.
-	await get_tree().process_frame
-	await get_tree().process_frame
 	print("RACE_LOADING ms=%d" % Time.get_ticks_msec())
 	race = (load("res://scenes/race/race.tscn") as PackedScene).instantiate()
 	race.set("config", _race_config.duplicate())
@@ -164,6 +169,22 @@ func start_race(config: Dictionary, event_id: String, story_id: String = "") -> 
 	race.connect("quit_requested", _on_race_quit)
 	add_child(race)
 	_loading.visible = false
+	_shade.color = Color(0, 0, 0, 0)
+
+
+## The car at the place of the track while the race loads.
+func _introduce(config: Dictionary) -> void:
+	var id: String = str(config.get("track_id", ""))
+	_loading.text = "%s\nLADEN …" % str(Catalog.track(id).get("name", "")).to_upper()
+	if showroom == null:
+		_shade.color = Color(0.01, 0.012, 0.02, 1.0)
+		return
+	var car: Dictionary = Catalog.car(str(config.get("car_id", Profile.selected_car)))
+	showroom.set_place(id)
+	showroom.show_car(car, Color(str(config.get("color", Profile.color_of(car).to_html()))), Profile.look_of(car["id"]))
+	showroom.framing = 0.0
+	showroom.lift = 0.08
+	showroom.settle()
 	_shade.color = Color(0, 0, 0, 0)
 
 

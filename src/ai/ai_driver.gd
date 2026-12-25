@@ -15,6 +15,10 @@ var bias: float = 0.0
 var boost: float = 1.0
 var resets: int = 0
 var mistakes: int = 0
+## Metres left to roll after the finish; negative while still racing.
+var stop_left: float = -1.0
+
+var _lane: float = 0.0
 
 var _speeds := PackedFloat32Array()
 var _rng := RandomNumberGenerator.new()
@@ -41,8 +45,44 @@ func _init(racing_line: RacingLine, car_vehicle: Node3D, car_data: Dictionary,
 			(6.0 + 6.0 * float(car_data["braking"])) * pace * lerpf(0.75, 1.35, persona.late_braking))
 
 
+## After the finish: follow the road and come to rest `distance` metres on,
+## `lane` metres beside the middle, without racing anyone.
+func roll_out(racer: Racer, distance: float, lane: float) -> void:
+	var path: TrackPath = line.path
+	stop_left = maxf(distance, 0.0)
+	if not path.closed:
+		stop_left = clampf(path.length - racer.s - 6.0, 0.0, stop_left)
+	_lane = lane
+
+
+func _roll(delta: float, racer: Racer) -> void:
+	var path: TrackPath = line.path
+	var at: Dictionary = path.project(vehicle.global_position, racer.index)
+	racer.s = at["s"]
+	racer.index = at["index"]
+	racer.lateral = at["lateral"]
+	var speed: float = absf(float(vehicle.get("speed_kmh"))) / 3.6
+	stop_left = maxf(stop_left - speed * delta, 0.0)
+	if speed < 2.0:
+		# Holds the car; braking on would drive it backwards.
+		vehicle.call("set_input", 0.0, 0.0, 0.0, false, false)
+		vehicle.set("controls_enabled", false)
+		return
+	var ahead_s: float = racer.s + 8.0 + speed * 0.4
+	var limit: float = maxf(0.0, path.width * 0.5 - 1.4)
+	var target: Vector3 = path.sample(ahead_s) + path.right(ahead_s) * clampf(_lane, -limit, limit)
+	var local: Vector3 = vehicle.global_transform.affine_inverse() * target
+	var steer: float = clampf(atan2(local.x, -local.z) * 3.2, -1.0, 1.0)
+	var wanted: float = minf(_speeds[path.segment_at(racer.s + speed * 0.4 + 3.0)], sqrt(12.0 * stop_left))
+	var brake: float = clampf((speed - wanted) / 4.0, 0.0, 1.0) if speed > wanted else 0.0
+	vehicle.call("set_input", 0.0, maxf(brake, 0.12), steer, false, false)
+
+
 func drive(delta: float, racer: Racer, rules: RaceRules = null) -> void:
 	var path: TrackPath = line.path
+	if stop_left >= 0.0:
+		_roll(delta, racer)
+		return
 	var speed: float = absf(float(vehicle.get("speed_kmh"))) / 3.6
 	_clock += delta
 	_maybe_err(delta, speed)

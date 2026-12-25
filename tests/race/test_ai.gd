@@ -21,6 +21,40 @@ func test_ai_finishes_every_track() -> void:
 			_drive_one_lap(track, car_id)
 
 
+func test_after_the_finish_a_car_rolls_to_rest_on_the_road() -> void:
+	var track: Dictionary = Catalog.track("harbor_night")
+	var path: TrackPath = TrackPath.from_track(track)
+	var car: Dictionary = Catalog.car("axon")
+	car["model"] = ""
+	var vehicle: Node3D = (load("res://src/race/placeholder/placeholder_vehicle.gd") as GDScript).new()
+	vehicle.manual = true
+	vehicle.ground_provider = func(at: Vector3) -> float: return path.sample(path.project(at)["s"]).y
+	vehicle.setup(car, Color.RED)
+	add_node(vehicle)
+	var racer := Racer.new()
+	racer.vehicle = vehicle
+	var pose: Transform3D = AiDriver.pose_on_track(path, 20.0)
+	vehicle.reset_to(pose)
+	var rules := RaceRules.new(track, path, "circuit", 1)
+	rules.add(racer, pose.origin)
+	var driver := AiDriver.new(RacingLine.new(path), vehicle, car, AiPersona.make({}, "hard"), 0.0, 3)
+	for i in 120:
+		driver.drive(STEP, racer)
+		vehicle.step(STEP)
+		rules.advance(STEP, [vehicle.global_position])
+	assert_true(vehicle.speed_kmh > 80.0, "at speed: %.0f" % vehicle.speed_kmh)
+	var from: float = path.project(vehicle.global_position)["s"]
+	driver.roll_out(racer, 120.0, 2.4)
+	for i in 450:
+		driver.drive(STEP, racer)
+		vehicle.step(STEP)
+		var at: Dictionary = path.project(vehicle.global_position)
+		assert_true(absf(at["lateral"]) <= path.width * 0.5, "left the road: %.1f" % at["lateral"])
+	assert_true(absf(vehicle.speed_kmh) < 8.0, "still rolling: %.0f km/h" % vehicle.speed_kmh)
+	var rolled: float = fposmod(float(path.project(vehicle.global_position)["s"]) - from, path.length)
+	assert_true(rolled > 40.0 and rolled < 160.0, "came to rest after %.0f m" % rolled)
+
+
 func _drive_one_lap(track: Dictionary, car_id: String) -> void:
 	var path: TrackPath = TrackPath.from_track(track)
 	var mode: String = "sprint" if not path.closed else "circuit"

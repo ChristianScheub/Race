@@ -114,3 +114,17 @@ func test_quality_steps_switch_the_lamps() -> void:
 		assert_true(lamps.visible, id + " high")
 		scene.set("quality", "low")
 		assert_false(lamps.visible, id + " low")
+
+
+## A sprint must let the field roll out: road and data go on well past the finish.
+func test_sprints_have_a_run_out_behind_the_finish() -> void:
+	for id: String in IDS:
+		var data: Dictionary = _data(id)
+		if data["type"] != "sprint":
+			continue
+		var line: Array = data["centerline"]
+		var finish: int = int((data["checkpoints"] as Array).back())
+		var behind := 0.0
+		for i: int in range(finish, line.size() - 1):
+			behind += Vector3(line[i][0], line[i][1], line[i][2]).distance_to(Vector3(line[i + 1][0], line[i + 1][1], line[i + 1][2]))
+		assert_true(behind >= 300.0, "%s run-out %.0f m" % [id, behind])

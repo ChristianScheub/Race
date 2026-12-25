@@ -10,6 +10,8 @@ var has_back: bool = true
 var show_money: bool = true
 ## Horizontal place of the car behind this screen, see Showroom.framing.
 var car_framing: float = 0.0
+## The photographed place behind the car, see Showroom.PLACES.
+var backdrop: String = "garage"
 
 ## Everything below the header.
 var body: Control

@@ -92,6 +92,17 @@ func test_tuning_parts_are_picture_cards_with_values_in_units() -> void:
 	assert_true(braking.text.ends_with(" m"), braking.text)
 
 
+func test_every_track_and_car_has_its_photo_and_shadow() -> void:
+	var showroom: GDScript = load("res://src/ui/studio/showroom.gd")
+	var places: Dictionary = showroom.get_script_constant_map()["PLACES"]
+	for track: Dictionary in Catalog.tracks():
+		assert_true(places.has(track["id"]), str(track["id"]))
+	for place: String in places:
+		assert_true(ResourceLoader.exists("res://src/ui/studio/photo/%s.jpg" % place), place)
+	for car: Dictionary in Catalog.cars():
+		assert_true(ResourceLoader.exists("res://src/ui/studio/shadow/%s.png" % car["id"]), str(car["id"]))
+
+
 ## The emulator start test taps fixed points of a 2400x1080 screen.
 func test_quick_race_stays_where_the_start_test_taps() -> void:
 	var quick: Control = _app.screen.find_child("quick_race", true, false)
@@ -192,6 +203,11 @@ func _field_round(track: Dictionary, rivals: Array) -> void:
 	for racer: Racer in race.rules.racers:
 		var share: float = racer.progress / race.rules.finish_distance
 		assert_true(racer.finished or share > 0.7, "%s on %s only at %.0f %%" % [racer.name, track["id"], share * 100.0])
+		if racer.finished:
+			# Rolled out after the finish: still on the road and much slower.
+			var beside: float = race.path.project(racer.vehicle.global_position)["lateral"]
+			print("      rest %s %s: %.0f km/h, %.1f m" % [track["id"], racer.name, racer.vehicle.speed_kmh, beside])
+			assert_true(absf(beside) <= race.path.width * 0.5, "%s left the road after the finish" % racer.name)
 		print("      %s %s: %.0f %%, %d resets" % [track["id"], racer.name, share * 100.0, racer.driver.resets])
 		assert_true(racer.driver.resets <= 2, "%s needed %d resets" % [racer.name, racer.driver.resets])
 	race.queue_free()

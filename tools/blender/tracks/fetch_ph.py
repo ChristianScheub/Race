@@ -14,11 +14,12 @@ SETS = {
                     "models": ["quiver_tree_02", "shrub_04", "namaqualand_boulder_02", "namaqualand_boulder_05",
                                "concrete_road_barrier", "old_tyre"]},
     "alpine_pass": {"hdri": ("lilienstein", "2k"), "backdrop": "lilienstein",
-                    "textures": ["asphalt_pit_lane", "concrete_floor_worn_001", "rusty_metal_02",
-                                 "aerial_grass_rock", "rock_face_03", "snow_02",
+                    "textures": ["asphalt_02", "concrete_floor_worn_001", "rusty_metal_02",
+                                 "forrest_ground_01", "rock_face_03", "snow_02",
                                  "brown_planks_05", "painted_plaster_wall", "grey_roof_tiles", "old_stone_wall"],
                     "models": ["fir_sapling_medium", "rock_moss_set_01", "boulder_01", "grass_medium_02",
-                               "tree_small_02", "pine_sapling_small"]},
+                               "tree_small_02", "pine_sapling_small",
+                               "fern_02", "shrub_01", "shrub_02"]},
 }
 
 

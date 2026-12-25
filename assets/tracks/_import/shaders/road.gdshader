@@ -115,9 +115,10 @@ void fragment() {
 	colour *= mix(vec3(1.42, 1.53, 1.75), vec3(1.0), wetness);  // dry asphalt is lighter than wet
 	// dry mountain roads end in a gravel shoulder
 	float gravel = smoothstep(0.0, 0.25, abs(across) - road_half - 0.45 + (mid.r - 0.5) * 0.5) * (1.0 - wetness);
-	// loose stones: the same photo, much finer and with the contrast of single pebbles
-	float pebble = dot(texture(albedo_map, p.yx / 0.45).rgb, vec3(0.33)) * 7.0;
-	vec3 stones = texture(albedo_map, p / 1.3).rgb * vec3(2.7, 2.85, 2.95) * mix(0.75, 1.2, mid.g) * clamp(pebble * pebble, 0.35, 1.9);
+	// loose stones: the same photo so fine and turned that its cracks read as single pebbles
+	vec2 turned = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p;
+	float pebble = dot(texture(albedo_map, turned / 0.31).rgb, vec3(0.33)) * 5.5;
+	vec3 stones = vec3(0.17, 0.155, 0.13) * clamp(pebble * pebble, 0.45, 1.7) * mix(0.7, 1.25, mid.g);
 	colour = mix(colour, stones, gravel);
 	ALBEDO = colour;
 	ROUGHNESS = mix(clamp(texture(rough_map, p / 3.6).r * mix(0.35, 0.65, mid.r), 0.12, 0.55), 0.03, puddle);

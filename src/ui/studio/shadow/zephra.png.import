@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c6n62toiua3vk"
-path="res://.godot/imported/warehouse.jpg-8bab8b898d18c4b51ae10d2449c466e8.ctex"
+uid="uid://e4o5ngc26h8m"
+path="res://.godot/imported/zephra.png-db36e820bc8aca6bb3c3a94e3f6ec7ff.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://src/ui/studio/warehouse.jpg"
-dest_files=["res://.godot/imported/warehouse.jpg-8bab8b898d18c4b51ae10d2449c466e8.ctex"]
+source_file="res://src/ui/studio/shadow/zephra.png"
+dest_files=["res://.godot/imported/zephra.png-db36e820bc8aca6bb3c3a94e3f6ec7ff.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

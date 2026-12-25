@@ -87,6 +87,18 @@ func _run() -> void:
 		_app._show("results", {"result": result, "reward": {"medal": 2, "money": 8450, "record": true}})
 		await create_timer(2.0).timeout
 		await _shot("results")
+		_press("table")
+		await _shot("results_table")
+	if _wanted("intro"):
+		for track: String in ["alpine_pass", "desert_loop", "harbor_night"]:
+			if _app.showroom == null:
+				_app._open_showroom()
+			_app._close_screen()
+			_app._loading.visible = true
+			_app._introduce({"track_id": track, "car_id": "strix", "color": "#c8102e"})
+			await create_timer(1.0).timeout
+			await _shot("intro_" + track)
+			_app._loading.visible = false
 	DirAccess.remove_absolute("user://shots_profile.json")
 	quit(0)
 

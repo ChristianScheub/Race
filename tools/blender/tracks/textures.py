@@ -43,9 +43,10 @@ def lum(a):
     return a @ np.array([0.299, 0.587, 0.114], np.float32)
 
 
-save("asphalt_albedo", load("tex/asphalt_pit_lane_diff.jpg", (2048, 2048)), 84)
-save("asphalt_normal", load("tex/asphalt_pit_lane_normal.jpg", (2048, 2048)), 86)
-save("asphalt_rough", load("tex/asphalt_pit_lane_rough.jpg", (2048, 2048)), 86)
+ASPHALT = "asphalt_02" if TRACK == "alpine_pass" else "asphalt_pit_lane"
+save("asphalt_albedo", load(f"tex/{ASPHALT}_diff.jpg", (2048, 2048)), 84)
+save("asphalt_normal", load(f"tex/{ASPHALT}_normal.jpg", (2048, 2048)), 86)
+save("asphalt_rough", load(f"tex/{ASPHALT}_rough.jpg", (2048, 2048)), 86)
 save("concrete_albedo", load("tex/concrete_floor_worn_001_diff.jpg", (1024, 1024)))
 save("concrete_normal", load("tex/concrete_floor_worn_001_normal.jpg", (1024, 1024)))
 rusty = load("tex/rusty_metal_02_diff.jpg", (1024, 1024))
@@ -72,7 +73,7 @@ elif TRACK == "desert_loop":
         save(name + "_normal", load(f"tex/{asset}_normal.jpg", (1024, 1024)))
 else:
     scans(("rock_moss_set_01", 1024), ("boulder_01", 512))
-    for name, asset in (("grass", "aerial_grass_rock"), ("rock", "rock_face_03"), ("snow", "snow_02")):
+    for name, asset in (("grass", "forrest_ground_01"), ("rock", "rock_face_03"), ("snow", "snow_02")):
         size = 1024 if name == "snow" else 2048
         save(name + "_albedo", load(f"tex/{asset}_diff.jpg", (size, size)), 84)
         save(name + "_normal", load(f"tex/{asset}_normal.jpg", (size, size)), 84)
