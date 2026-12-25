@@ -31,11 +31,10 @@ LENGTH_M = 4.85
 ROLES = {   # source object -> material
     "Object_70": "paint", "Object_74": "trim_gloss", "Object_80": "glass",
     "Object_90": "trim_gloss", "Object_92": "trim_mechanical", "Object_76": "trim_mechanical",
-    "Object_72": "trim_mechanical", "Object_66": "trim_chrome", "Object_68": "trim_mechanical",
+    "Object_72": "trim_mechanical", "Object_68": "trim_mechanical",
     "Object_62": "trim_gloss", "Object_94": "trim_void", "Object_86": "trim_void",
     "Object_78": "trim_gloss", "Object_84": "light_front", "Object_88": "light_rear",
-    "Object_82": "trim_plate_blank", "Object_96": "trim_plate_blank",
-    "Object_98": "trim_plate_blank",
+    "Object_82": "trim_gloss", "Object_98": "trim_plate_blank",
 }
 # share of triangles kept: flat trim can lose far more than the painted skin
 KEEP = {"Object_70": 0.62, "Object_92": 0.2, "Object_72": 0.2, "Object_74": 0.3,
@@ -98,6 +97,32 @@ def headlamps(kit, m):
             kit.lathe(c, (0, 1, 0), [(-0.01, 0.024), (0.008, 0.026), (0.012, 0.020)], m["chrome"], 24)
             kit.lathe(c, (0, 1, 0), [(0.002, 0.020), (0.012, 0.014), (0.015, 0.0)], m["lens"], 24)
             kit.lathe(c, (0, 1, 0), [(0.0155, 0.007), (0.017, 0.0)], light, 12)
+
+
+def front_grille(kit, m, old):
+    """A dark backing and four chrome bars in the outline of the source's grille."""
+    lo = [min(v[i] for v in old) for i in range(3)]
+    hi = [max(v[i] for v in old) for i in range(3)]
+    height = hi[2] - lo[2]
+    rows = []
+    for k in range(6):
+        z = lo[2] + height * k / 5
+        near = [v for v in old if abs(v.z - z) < height / 8]
+        half = max(abs(v.x) for v in near)
+        front = []
+        for i in range(11):
+            x = half * (i / 5 - 1)
+            close = [v.y for v in near if abs(v.x - x) < half / 6]
+            front.append(Vector((x, max(close) if close else front[-1].y, z)))
+        rows.append(front)
+    verts = [v - Vector((0, 0.035, 0)) for row in rows for v in row]
+    faces = [(j * 11 + i, j * 11 + i + 1, (j + 1) * 11 + i + 1, (j + 1) * 11 + i)
+             for j in range(5) for i in range(10)]
+    backing = kit.add(verts, faces, m["void"])
+    if sum(p.normal.y for p in backing.data.polygons) < 0:
+        backing.data.flip_normals()
+    for row in rows[1:5]:
+        kit.sweep([v - Vector((0, 0.012, 0)) for v in row], m["chrome"], 0.0065, 8)
 
 
 def plate_faces(body):
@@ -169,7 +194,7 @@ def build():
         bsdf.inputs["Emission Color"].default_value = (*colour, 1.0)
         bsdf.inputs["Emission Strength"].default_value = strength
     tint = bpy.data.materials["glass"].node_tree.nodes["Principled BSDF"]
-    for name, value in (("Base Color", (0.008, 0.012, 0.016, 1.0)), ("Alpha", 0.55),
+    for name, value in (("Base Color", (0.03, 0.05, 0.065, 1.0)), ("Alpha", 0.22),
                         ("Roughness", 0.02)):
         for link in list(tint.inputs[name].links):
             bpy.data.materials["glass"].node_tree.links.remove(link)
@@ -180,6 +205,10 @@ def build():
         pts = [v.co for v in parts[name].data.vertices]
         marks[side] = sum(pts, Vector()) / len(pts)
     print("MARKS", {k: [round(c, 2) for c in v] for k, v in marks.items()})
+
+    # where the source's grille patches and layered front plate were, to build new ones there
+    grille = [v.co.copy() for v in parts["Object_66"].data.vertices]
+    plate = [v.co.copy() for name in ("Object_96",) for v in parts[name].data.vertices]
 
     body_parts = []
     for name, role in ROLES.items():
@@ -230,6 +259,18 @@ def build():
                                       (0.022, 0.044)], m["chrome"], 28, squash=0.72)
             kit.lathe(c, (0, -1, 0), [(0.022, 0.044), (0.004, 0.040), (0.003, 0.0)], m["void"], 28,
                       squash=0.72)
+    front_grille(kit, m, grille)
+    lo = [min(v[i] for v in plate) for i in range(3)]
+    hi = [max(v[i] for v in plate) for i in range(3)]
+    kit.box(((lo[0] + hi[0]) / 2, hi[1] + 0.008, (lo[2] + hi[2]) / 2),
+            (hi[0] - lo[0], 0.014, hi[2] - lo[2]), m["plate"], bevel=0.0)
+    # boot lid shut lines
+    kit.surface = Surface(body)
+    for sign in (1, -1):
+        kit.sweep(sedan.top_points(kit, [(sign * 0.60, -1.80), (sign * 0.62, -2.28)]), m["black"],
+                  0.0045, 6)
+    kit.sweep(sedan.top_points(kit, [(-0.60, -1.80), (0.0, -1.77), (0.60, -1.80)]), m["black"],
+              0.0045, 6)
     for side, centre in marks.items():
         sedan.emblem(kit, centre + Vector((0, side * 0.006, 0)), (0, side, 0), m["chrome"],
                      m["black"])
@@ -240,6 +281,9 @@ def build():
     for link in list(paint.inputs["Base Color"].links):
         bpy.data.materials["paint"].node_tree.links.remove(link)
     paint.inputs["Base Color"].default_value = (0.30, 0.32, 0.34, 1.0)
+    paint.inputs["Metallic"].default_value = 0.8
+    paint.inputs["Roughness"].default_value = 0.18
+    paint.inputs["Coat Weight"].default_value = 1.0
     return body, wheels
 
 
