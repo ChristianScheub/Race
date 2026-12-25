@@ -1,4 +1,4 @@
-"""Extra detail for the showcase car: recessed openings, lamp glass, a driver."""
+"""Parts that give the cars depth: recessed openings, lamp glass, a driver."""
 
 import math
 
