@@ -11,23 +11,28 @@ signal quality_changed
 enum Quality { LOW, MEDIUM, HIGH, ULTRA }
 
 const QUALITY_NAMES: PackedStringArray = ["Niedrig", "Mittel", "Hoch", "Ultra"]
-## The "mobile" renderer is never chosen: it can deadlock at start-up with the
-## car models (godotengine/godot#123060, fixed only in Godot 4.8).
+## "auto" is the project default: "mobile" on phones, Forward+ on computers.
 const RENDERERS: PackedStringArray = ["auto", "forward_plus", "gl_compatibility"]
+## Raised when the defaults change so much that a stored level must not stay.
+const PRESET_VERSION: int = 2
+## Phones draw the 3D picture with at most this many lines.
+const MAX_LINES: float = 1080.0
 const SETTINGS_PATH: String = "user://graphics.cfg"
 const OVERRIDE_PATH: String = "user://override.cfg"
 const PRESENT_ERROR: String = "Couldn't present to Vulkan queue"
 const CHECK_AFTER_FRAMES: int = 90
 ## Relief for slow devices: above this average frame time the picture gives up
-## one step at a time, the least visible first (MSAA, then the moving
-## reflection probe, then 3D resolution), and it takes them back with headroom.
-const SLOW_FRAME_MS: float = 35.0
-const FAST_FRAME_MS: float = 22.0
-const MIN_SCALE: float = 0.8
+## one step at a time, the least visible first (MSAA, the moving reflection
+## probe, then 3D resolution and shadow sharpness), and takes them back when
+## frames arrive at the display rate again.
+const SLOW_FRAME_MS: float = 19.0
+const VERY_SLOW_FRAME_MS: float = 30.0
+const FAST_FRAME_MS: float = 17.2
+const MIN_SCALE: float = 0.65
 const SCALE_STEP: float = 0.05
-const MAX_RELIEF: int = 6
+const MAX_RELIEF: int = 9
 const SKY_BOOST: float = 1.4
-const SCALE_WINDOW_S: float = 3.0
+const SCALE_WINDOW_S: float = 2.0
 
 var quality: Quality = Quality.HIGH
 var renderer_choice: String = "auto"
@@ -68,6 +73,10 @@ var _ci_low: bool = OS.has_feature("ci_lowgfx")
 func _ready() -> void:
 	_on_device = OS.has_feature("mobile")
 	_config.load(SETTINGS_PATH)
+	if _on_device and int(_config.get_value("graphics", "preset", 1)) < PRESET_VERSION:
+		for key: String in ["quality", "motion_blur"]:
+			if _config.has_section_key("graphics", key):
+				_config.erase_section_key("graphics", key)
 	quality = clampi(_config.get_value("graphics", "quality", _default_quality()), 0, 3) as Quality
 	renderer_choice = _config.get_value("graphics", "renderer", "auto")
 	if not renderer_choice in RENDERERS:
@@ -84,24 +93,6 @@ func _ready() -> void:
 	if not _on_device:
 		return
 	OS.add_logger(_present_errors)
-	# Godot itself falls back from Forward+ to "mobile" on some devices. The car
-	# models cannot be loaded there, so those devices get OpenGL.
-	if not _ci_low and needs_opengl(_current_method(),
-			FileAccess.get_file_as_string(OVERRIDE_PATH)):
-		_config.set_value("renderer", "trial", "")
-		_config.set_value("renderer", "trial_started", false)
-		_config.save(SETTINGS_PATH)
-		if _write_override("gl_compatibility"):
-			_restart()
-			return
-	# An earlier version may have switched this installation to "mobile".
-	if override_selects_mobile(FileAccess.get_file_as_string(OVERRIDE_PATH)):
-		DirAccess.remove_absolute(OVERRIDE_PATH)
-		_config.set_value("renderer", "trial", "")
-		_config.set_value("renderer", "trial_started", false)
-		_config.save(SETTINGS_PATH)
-		_restart()
-		return
 	if _config.get_value("renderer", "trial", "") != "":
 		if _config.get_value("renderer", "trial_started", false):
 			# The last start with the new renderer never drew a good picture.
@@ -113,8 +104,9 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if _fps_label != null and _fps_label.visible:
-		_fps_label.text = "%d fps · %d %%" % [Engine.get_frames_per_second(),
-				roundi(get_viewport().scaling_3d_scale * 100.0)]
+		var shown: Vector2 = Vector2(DisplayServer.window_get_size()) * get_viewport().scaling_3d_scale
+		_fps_label.text = "%d fps · %d×%d · %s · %s" % [Engine.get_frames_per_second(),
+				roundi(shown.x), roundi(shown.y), _current_method(), QUALITY_NAMES[quality]]
 	if not _on_device:
 		return
 	_frames += 1
@@ -182,6 +174,8 @@ func set_show_fps(value: bool, store: bool = true) -> void:
 
 ## The relief step after a measuring window with this average frame time.
 static func next_relief(current: int, frame_ms: float) -> int:
+	if frame_ms > VERY_SLOW_FRAME_MS:
+		return mini(current + 2, MAX_RELIEF)
 	if frame_ms > SLOW_FRAME_MS:
 		return mini(current + 1, MAX_RELIEF)
 	if frame_ms < FAST_FRAME_MS:
@@ -190,9 +184,9 @@ static func next_relief(current: int, frame_ms: float) -> int:
 
 
 static func msaa_for(method: String, level: int, given_up: int) -> Viewport.MSAA:
-	# MSAA costs more with Forward+, so "medium" takes 2x there; "low" uses
-	# FXAA instead.
-	var medium: Viewport.MSAA = Viewport.MSAA_2X if method == "forward_plus" else Viewport.MSAA_4X
+	# 2x on "medium": enough on a dense phone screen. "low" uses FXAA instead.
+	var medium: Viewport.MSAA = Viewport.MSAA_4X if method == "gl_compatibility" \
+			else Viewport.MSAA_2X
 	var full: Viewport.MSAA = [Viewport.MSAA_DISABLED, medium, Viewport.MSAA_4X,
 			Viewport.MSAA_4X][level]
 	if given_up <= 0 or full == Viewport.MSAA_DISABLED:
@@ -202,6 +196,11 @@ static func msaa_for(method: String, level: int, given_up: int) -> Viewport.MSAA
 
 static func scale_for(given_up: int) -> float:
 	return maxf(1.0 - SCALE_STEP * maxi(given_up - 2, 0), MIN_SCALE)
+
+
+## The share of the screen's resolution that keeps the picture at MAX_LINES.
+static func native_scale(lines: float) -> float:
+	return 1.0 if lines <= MAX_LINES else MAX_LINES / lines
 
 
 ## Whether the reflection probe may be re-rendered as the car moves on.
@@ -228,35 +227,35 @@ func _adapt(frame_ms: float) -> void:
 
 func _apply_relief(viewport: Viewport) -> void:
 	viewport.msaa_3d = msaa_for(_current_method(), quality, relief)
-	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA \
-			if quality == Quality.LOW or (relief > 0 and quality == Quality.MEDIUM) \
+	# FXAA softens the whole picture, so only "low" uses it.
+	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if quality == Quality.LOW \
 			else Viewport.SCREEN_SPACE_AA_DISABLED
-	viewport.scaling_3d_scale = scale_for(relief)
+	var base: float = 1.0
+	if _on_device:
+		base = native_scale(float(mini(DisplayServer.window_get_size().x,
+				DisplayServer.window_get_size().y)))
+		if quality == Quality.LOW:
+			base *= 0.75
+	viewport.scaling_3d_scale = base * scale_for(relief)
+	var atlas: int = [1024, 2048, 4096, 4096][quality]
+	RenderingServer.directional_shadow_atlas_set_size(
+			atlas if relief < 3 else mini(atlas, 1024), true)
 	var world: World3D = viewport.find_world_3d()
 	if world != null and world.environment != null:
 		world.environment.ssao_enabled = ambient_occlusion(_current_method(), quality, relief)
 
 
-## "auto" is the project default (Forward+). Takes effect at the next start
-## (restart_required).
+## Takes effect at the next start (restart_required).
 func set_renderer_choice(value: String) -> void:
 	assert(value in RENDERERS)
 	renderer_choice = value
 	_save()
-	var method: String = "forward_plus" if value == "auto" else value
+	var method: String = value
+	if value == "auto":
+		method = str(ProjectSettings.get_setting_with_override("rendering/renderer/rendering_method"))
 	if method != _current_method():
 		_start_trial(method)
 	quality_changed.emit()
-
-
-static func override_selects_mobile(override_text: String) -> bool:
-	return override_text.contains("=\"mobile\"")
-
-
-## Whether this start landed on "mobile" and OpenGL has not been asked for yet.
-## (If it has and "mobile" runs anyway, restarting again would never end.)
-static func needs_opengl(method: String, override_text: String) -> bool:
-	return method == "mobile" and not override_text.contains("=\"gl_compatibility\"")
 
 
 ## Ambient occlusion grounds walls, stands and houses: from "high" on. It is the
@@ -406,31 +405,17 @@ func apply_viewport(viewport: Viewport) -> void:
 	_apply_relief(viewport)
 	viewport.anisotropic_filtering_level = Viewport.ANISOTROPY_16X if quality >= Quality.MEDIUM \
 			else Viewport.ANISOTROPY_4X
-	if quality == Quality.LOW and _on_device:
-		viewport.scaling_3d_scale = 0.75
 	# Coarser distant meshes and smaller shadow maps on the low levels.
 	viewport.mesh_lod_threshold = [2.0, 1.0, 1.0, 0.5][quality]
-	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096, 4096][quality], true)
 	if _ci_low:
 		viewport.scaling_3d_scale = 0.3
 		viewport.msaa_3d = Viewport.MSAA_DISABLED
 
 
-## Whether a GPU is fast enough for Forward+ on a phone. Cautious on purpose.
-static func is_strong_gpu(adapter: String, system: String, memory_bytes: int) -> bool:
-	var pattern := RegEx.new()
-	pattern.compile("(?i)adreno \\(tm\\) (7[3-9]\\d|8\\d\\d)|immortalis|mali-g7[1-9]\\d|mali-g9\\d\\d|xclipse 9\\d\\d")
-	if pattern.search(adapter) != null:
-		return true
-	# iPhones and iPads with 6 GB or more.
-	return system == "iOS" and adapter.begins_with("Apple") and memory_bytes > 5_500_000_000
-
-
+## Every phone starts on "medium": frame rate comes before effects, and the
+## GPU's name says little about it.
 func _default_quality() -> int:
-	if not OS.has_feature("mobile"):
-		return Quality.HIGH
-	return Quality.HIGH if is_strong_gpu(RenderingServer.get_video_adapter_name(), OS.get_name(),
-			OS.get_memory_info().get("physical", 0)) else Quality.MEDIUM
+	return Quality.MEDIUM if OS.has_feature("mobile") else Quality.HIGH
 
 
 func _current_method() -> String:
@@ -486,6 +471,7 @@ static func _picture_is_black(image: Image) -> bool:
 
 
 func _save() -> void:
+	_config.set_value("graphics", "preset", PRESET_VERSION)
 	_config.set_value("graphics", "quality", quality)
 	_config.set_value("graphics", "renderer", renderer_choice)
 	_config.set_value("graphics", "motion_blur", motion_blur)

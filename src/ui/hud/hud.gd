@@ -207,8 +207,9 @@ class View extends Control:
 	func _draw_nitro(player: Racer, mid: float) -> void:
 		var charge: float = clampf(float(player.vehicle.get("nitro_charge")), 0.0, 1.0)
 		var width: float = minf(size.x * 0.18, 240.0)
-		var rect := Rect2(mid - width * 0.5, area.position.y - 10.0, width, 10.0)
 		var ready: bool = charge >= 0.99
+		# A full tank is told by size, pulse and a bolt, not by colour alone.
+		var rect := Rect2(mid - width * 0.5, area.position.y - 10.0, width, 18.0 if ready else 10.0)
 		var color: Color = Color("#35d3ff")
 		if ready:
 			color = color.lerp(Color.WHITE, 0.5 + 0.5 * sin(clock * 7.0))
@@ -225,8 +226,20 @@ class View extends Control:
 				draw_colored_polygon(PackedVector2Array([Vector2(x + 4, rect.position.y),
 						Vector2(x + 4 + w, rect.position.y), Vector2(x + w, rect.end.y), Vector2(x, rect.end.y)]), color)
 		if ready:
-			_text(Vector2(mid - 200.0, rect.end.y + 22.0), "NITRO BEREIT", 18, color, HORIZONTAL_ALIGNMENT_CENTER,
+			var size_px: int = 26 + roundi(2.0 * sin(clock * 7.0))
+			_text(Vector2(mid - 200.0, rect.end.y + 30.0), "NITRO BEREIT", size_px, color, HORIZONTAL_ALIGNMENT_CENTER,
 					400.0, UiTheme.FONT_HEAD)
+			var half: float = UiTheme.FONT_HEAD.get_string_size("NITRO BEREIT", HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x * 0.5
+			for side: float in [-1.0, 1.0]:
+				_draw_bolt(Vector2(mid + side * (half + 20.0), rect.end.y + 20.0), color)
+
+	func _draw_bolt(at: Vector2, color: Color) -> void:
+		var shape := PackedVector2Array([at + Vector2(3, -14), at + Vector2(-8, 2), at + Vector2(-1, 2),
+				at + Vector2(-4, 14), at + Vector2(8, -3), at + Vector2(1, -3)])
+		var rim: PackedVector2Array = shape.duplicate()
+		rim.append(shape[0])
+		draw_polyline(rim, Color(0, 0, 0, 0.6), 5.0, true)
+		draw_colored_polygon(shape, color)
 
 	func _draw_extras(rules: RaceRules, player: Racer, mid: float) -> void:
 		var y: float = area.position.y + 72.0
@@ -328,5 +341,8 @@ class View extends Control:
 			if taken.any(func(other: Rect2) -> bool: return other.intersects(sign_rect.grow(14.0))):
 				continue
 			taken.append(sign_rect)
+			# Names stand over bright road and sky: a second, wider shadow.
+			draw_string_outline(UiTheme.FONT_HEAD, Vector2(screen.x - width * 0.5, screen.y - 9.0), text,
+					HORIZONTAL_ALIGNMENT_CENTER, width, 24, 10, Color(0, 0, 0, 0.4))
 			_text(Vector2(screen.x - width * 0.5, screen.y - 9.0), text, 24, UiTheme.INK,
 					HORIZONTAL_ALIGNMENT_CENTER, width, UiTheme.FONT_HEAD)
