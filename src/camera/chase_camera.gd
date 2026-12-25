@@ -73,6 +73,8 @@ func _add_car_lights() -> void:
 		light.light_energy = float(setup[2]) * strength
 		light.light_color = setup[3]
 		light.shadow_enabled = false
+		# Fill only: highlights from these lamps burn out on glass and paint.
+		light.light_specular = 0.0
 		light.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 		light.rotation_degrees = Vector3(setup[0], setup[1], 0.0)
 		add_child(light)

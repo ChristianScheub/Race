@@ -26,6 +26,7 @@ const FAST_FRAME_MS: float = 22.0
 const MIN_SCALE: float = 0.8
 const SCALE_STEP: float = 0.05
 const MAX_RELIEF: int = 6
+const SKY_BOOST: float = 1.4
 const SCALE_WINDOW_S: float = 3.0
 
 var quality: Quality = Quality.HIGH
@@ -336,6 +337,7 @@ func apply_environment(world: WorldEnvironment) -> void:
 		environment.tonemap_exposure = authored.tonemap_exposure * 1.3
 		environment.ambient_light_energy = authored.ambient_light_energy * 1.6
 		environment.glow_hdr_threshold = 1.6
+		_brighten_sky(environment)
 	# A finer copy of the sky for ambient light and reflections.
 	if quality >= Quality.HIGH and environment.sky != null:
 		environment.sky.radiance_size = Sky.RADIANCE_SIZE_256
@@ -347,6 +349,21 @@ func apply_environment(world: WorldEnvironment) -> void:
 		environment.volumetric_fog_albedo = authored.fog_light_color
 	ColorGrade.apply(environment, authored, mood)
 	world.environment = environment
+
+
+## The photographed far distance (hills, tree wall) comes out almost black
+## otherwise. Works on copies, so that applying again does not add up.
+static func _brighten_sky(environment: Environment) -> void:
+	if environment.sky == null:
+		return
+	var material := environment.sky.sky_material as ShaderMaterial
+	if material == null or material.get_shader_parameter("energy") == null:
+		return
+	var brighter := material.duplicate() as ShaderMaterial
+	brighter.set_shader_parameter("energy",
+			float(material.get_shader_parameter("energy")) * SKY_BOOST)
+	environment.sky = environment.sky.duplicate() as Sky
+	environment.sky.sky_material = brighter
 
 
 static func _sun_of(world: WorldEnvironment) -> DirectionalLight3D:
