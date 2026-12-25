@@ -6,9 +6,11 @@ extends Node
 
 signal changed
 
-const VERSION: int = 2
+const VERSION: int = 3
 const START_MONEY: int = 5000
-const START_CAR: String = "lumo"
+## The car a new game starts with, and everything it owns from the start.
+const START_CAR: String = "valden"
+const START_CARS: Array = ["lumo", "valden"]
 const DEFAULT_SETTINGS: Dictionary = {
 	"scheme": "buttons",
 	"auto_throttle": false,
@@ -37,7 +39,7 @@ var save_path: String = "user://profile.json"
 
 var money: int = START_MONEY
 var selected_car: String = START_CAR
-var owned: Array = [START_CAR]
+var owned: Array = START_CARS.duplicate()
 var colors: Dictionary = {}
 var upgrades: Dictionary = {}
 ## Per car: the free sliders (Upgrades.SLIDERS) and the looks (CarLook).
@@ -59,7 +61,7 @@ func _ready() -> void:
 func reset() -> void:
 	money = START_MONEY
 	selected_car = START_CAR
-	owned = [START_CAR]
+	owned = START_CARS.duplicate()
 	colors = {}
 	upgrades = {}
 	setups = {}
@@ -104,6 +106,11 @@ func load_save() -> void:
 	for key: String in DEFAULT_SETTINGS:
 		if stored.has(key) and typeof(stored[key]) == typeof(DEFAULT_SETTINGS[key]):
 			settings[key] = stored[key]
+	# Version 3 made the Valden the standard car: older saves get it and switch
+	# to it, once. Saved at once, so that a later choice is never overruled.
+	if int(data.get("version", 1)) < 3:
+		selected_car = START_CAR
+		save()
 	changed.emit()
 
 

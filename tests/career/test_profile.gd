@@ -22,7 +22,37 @@ func after_each() -> void:
 func test_new_game() -> void:
 	assert_eq(_profile.money, 5000)
 	assert_true(_profile.owns("lumo"))
+	assert_true(_profile.owns("valden"))
+	assert_eq(_profile.selected_car, "valden")
 	assert_false(_profile.owns("axon"))
+
+
+func _write(data: Dictionary) -> void:
+	var file: FileAccess = FileAccess.open(PATH, FileAccess.WRITE)
+	file.store_string(JSON.stringify(data))
+	file.close()
+
+
+func test_an_older_save_gets_the_valden_once() -> void:
+	_write({"version": 2, "money": 9000, "selected_car": "tarva", "owned": ["lumo", "tarva"]})
+	_profile.load_save()
+	assert_true(_profile.owns("valden"))
+	assert_true(_profile.owns("tarva"))
+	assert_eq(_profile.selected_car, "valden")
+	assert_eq(_profile.money, 9000)
+	# The player's choice after that stays, also across a restart.
+	assert_true(_profile.select_car("tarva"))
+	_profile.load_save()
+	assert_eq(_profile.selected_car, "tarva")
+
+
+func test_the_switch_to_the_valden_is_saved_at_once() -> void:
+	_write({"version": 2, "selected_car": "lumo", "owned": ["lumo"]})
+	_profile.load_save()
+	var stored: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	assert_eq(int(stored["version"]), 3)
+	assert_eq(str(stored["selected_car"]), "valden")
+	assert_eq((stored["owned"] as Array).count("valden"), 1)
 
 
 func test_save_and_load() -> void:

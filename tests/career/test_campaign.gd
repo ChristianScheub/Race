@@ -41,6 +41,12 @@ func test_data_is_consistent() -> void:
 
 
 func test_story_can_be_won_and_hands_over_every_car() -> void:
+	# Every car is either in the garage from the start or handed over once.
+	var given: Array = _profile.owned.duplicate()
+	for chapter: Dictionary in Campaign.chapters():
+		if str(chapter["gift"]) != "":
+			assert_false(given.has(chapter["gift"]), "%s hands over a car twice" % chapter["id"])
+			given.append(chapter["gift"])
 	var guard: int = 0
 	while not Campaign.next_event(_profile.campaign).is_empty() and guard < 60:
 		guard += 1

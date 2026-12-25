@@ -51,15 +51,66 @@ func test_garage_goes_through_the_car_pictures() -> void:
 	await _press("axon")
 	assert_eq(_app.screen_name, "garage")
 	assert_false(_profile.owns("axon"))
+	# The car on the stage is the one the card promised, not the own one.
+	assert_eq(_app.showroom.car_id(), "axon")
 	await _press("BackButton")
 	assert_eq(_app.screen_name, "cars")
+	assert_eq(_app.showroom.car_id(), _profile.selected_car)
+
+
+func test_a_new_game_drives_the_valden_and_class_c_takes_the_lumo() -> void:
+	assert_eq(_profile.selected_car, "valden")
+	assert_eq(_app.showroom.car_id(), "valden")
+	# The prologue and the first series are class C.
+	var career: GDScript = load("res://src/ui/screens/career.gd")
+	assert_eq(str(career.car_for("C")["id"]), "lumo")
+	assert_eq(str(career.car_for("B")["id"]), "valden")
+
+
+## Fresh save and migrated save alike: the quick race takes the Valden against
+## its class, the prologue takes the Lumo.
+func test_first_races_with_a_fresh_and_an_older_save() -> void:
+	for older: bool in [false, true]:
+		if older:
+			var file: FileAccess = FileAccess.open(_profile.save_path, FileAccess.WRITE)
+			file.store_string(JSON.stringify({"version": 2, "owned": ["lumo"], "selected_car": "lumo"}))
+			file.close()
+			_profile.load_save()
+		await _press("quick_race")
+		await _press("start")
+		await _wait_for_race()
+		assert_eq(_app.race.player.car_id, "valden")
+		for racer: Racer in _app.race.rules.racers:
+			assert_eq(Catalog.car(racer.car_id)["class"], "B")
+		_app._on_race_quit()
+		_app.go("campaign")
+		await wait_frames(2)
+		await _press("start")
+		# The prologue tells its story first.
+		var guard: int = 0
+		while _app.screen_name == "dialog" and guard < 8:
+			guard += 1
+			_app.back()
+			await wait_frames(2)
+		await _wait_for_race()
+		assert_eq(_app.race.player.car_id, "lumo")
+		_app._on_race_quit()
+		_app.go("main")
+		await wait_frames(2)
+
+
+func _wait_for_race() -> void:
+	var from: int = Time.get_ticks_msec()
+	while _app.race == null and Time.get_ticks_msec() - from < 20000:
+		await tree.process_frame
+	await wait_frames(2)
 
 
 func test_quick_race_card_shows_the_selected_car() -> void:
 	for car: Dictionary in Catalog.cars():
 		assert_true(ResourceLoader.exists(PictureCard.ART % ("hero_quick_" + str(car["id"]))), str(car["id"]))
 	var quick: PictureCard = _app.screen.find_child("quick_race", true, false)
-	assert_true(quick.picture.resource_path.ends_with("hero_quick_lumo.jpg"))
+	assert_true(quick.picture.resource_path.ends_with("hero_quick_%s.jpg" % _profile.selected_car))
 
 
 func test_no_text_tiles_in_the_race_menus() -> void:

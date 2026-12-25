@@ -151,6 +151,11 @@ func _build_reflection() -> void:
 	_floor_material.set_shader_parameter("reflection_map", _mirror_view.get_texture())
 
 
+## The car on the turntable.
+func car_id() -> String:
+	return _car_id
+
+
 ## Puts a car on the turntable.
 func show_car(car: Dictionary, color: Color, look: Dictionary = {}) -> void:
 	if car["id"] == _car_id and look == _look:
