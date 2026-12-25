@@ -15,6 +15,30 @@ extends Node3D
 func _ready() -> void:
 	_lift_night_for_compatibility()
 	_apply()
+	var graphics := get_node_or_null("/root/Graphics")
+	if graphics != null and graphics.has_signal("quality_changed"):
+		graphics.connect("quality_changed", _apply_reflections)
+	_apply_reflections.call_deferred()
+
+
+## Tells road and water of this track how much to mirror (Graphics.reflection_level()).
+func _apply_reflections() -> void:
+	var graphics := get_node_or_null("/root/Graphics")
+	var level := 2
+	if graphics != null and graphics.has_method("reflection_level"):
+		level = graphics.call("reflection_level")
+	var parent := get_parent()
+	if parent == null:
+		return
+	# the forest on the far slopes is left out on the lowest level
+	for node: Node in parent.find_children("Batch_Woods*", "MultiMeshInstance3D", true, false):
+		(node as MultiMeshInstance3D).visible = level > 0
+	for node: Node in parent.find_children("*", "MeshInstance3D", true, false):
+		var mesh := (node as MeshInstance3D).mesh
+		for i: int in mesh.get_surface_count():
+			var material := mesh.surface_get_material(i) as ShaderMaterial
+			if material != null:
+				material.set_shader_parameter("reflections", level)
 
 
 ## The OpenGL fallback renders the dim night sky and its ambient light almost black and lets the

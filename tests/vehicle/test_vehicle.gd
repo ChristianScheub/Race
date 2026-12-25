@@ -222,3 +222,22 @@ func test_brake_balance_changes_turn_in_and_stopping() -> void:
 	var middle: DriveSpecs = DriveSpecs.from_car_data(SLOW_CAR)
 	var biased: DriveSpecs = DriveSpecs.from_car_data(SLOW_CAR.merged({"brake_balance": 1.0}))
 	assert_true(biased.brake_decel < middle.brake_decel)
+
+
+func test_contact_shadow_lies_on_the_road_however_the_body_leans() -> void:
+	var normal := Vector3(0.1, 1.0, 0.05).normalized()
+	var point := Vector3(3.0, 2.0, -7.0)
+	var car := Transform3D(Basis.from_euler(Vector3(0.2, 1.3, -0.15)), point + normal * 0.4)
+	var pose: Transform3D = VehicleVisuals.ground_pose(car, point, normal)
+	for corner: Vector3 in [Vector3(-1.6, 0.025, -3.0), Vector3(1.6, 0.025, 3.0)]:
+		assert_almost(normal.dot(pose * corner - point), 0.025, 0.001)
+	assert_almost(pose.basis.determinant(), 1.0, 0.001)
+
+
+func test_contact_shadow_shows_beyond_the_body() -> void:
+	var body := Vector2(2.1, 4.4)
+	assert_true(VehicleVisuals.shadow_alpha(body, 0.0, 0.0) > 0.7)
+	assert_true(VehicleVisuals.shadow_alpha(body, 1.05, 0.0) > 0.35, "still dark at the side")
+	assert_true(VehicleVisuals.shadow_alpha(body, 0.0, 2.2) > 0.35, "and at the rear")
+	assert_almost(VehicleVisuals.shadow_alpha(body, 1.6, 0.0), 0.0)
+

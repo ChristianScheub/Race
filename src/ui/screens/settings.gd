@@ -47,6 +47,9 @@ func _build() -> void:
 	_slider("volume_music", "Musik", 0.0, 1.0)
 	_heading("SONSTIGES")
 	_choice("vibration", "Vibration", [true, false], ["An", "Aus"])
+	var test: Button = Ui.button("Starten", func() -> void: PerfTest.run_in(app), "", Vector2(368, 96))
+	test.name = "perf_test"
+	_row("Leistungstest (20 s)").add_child(test)
 
 
 ## The frame counter belongs to the Graphics service, which also stores it.

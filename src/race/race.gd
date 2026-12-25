@@ -124,6 +124,8 @@ func _spawn_field() -> void:
 		vehicle.call("reset_to", pose)
 		if is_player:
 			CarLook.apply(vehicle, Profile.look_of(own["id"]), color)
+		else:
+			FarModel.attach(vehicle, data)
 		vehicle.set("controls_enabled", false)
 		racer.vehicle = vehicle
 		if not is_player:

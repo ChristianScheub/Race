@@ -3,7 +3,7 @@ extends RefCounted
 ## Cars and tracks as the game sees them: everything GameData loaded, completed
 ## with stand-ins for the planned ids that have not been delivered yet.
 
-const CAR_ORDER: PackedStringArray = ["lumo", "tarva", "strix", "korvid", "zephra", "axon"]
+const CAR_ORDER: PackedStringArray = ["lumo", "tarva", "strix", "korvid", "zephra", "valden", "axon"]
 const TRACK_ORDER: PackedStringArray = ["harbor_night", "alpine_pass", "desert_loop"]
 const CLASS_ORDER: PackedStringArray = ["C", "B", "A"]
 

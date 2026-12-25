@@ -65,15 +65,15 @@ static func _mountains(tex: Callable, make: Callable, lit: Callable) -> Dictiona
 	var result: Dictionary = {
 		"road": make.call("road", {"albedo_map": tex.call("asphalt_albedo.jpg"),
 				"normal_map": tex.call("asphalt_normal.jpg"), "rough_map": tex.call("asphalt_rough.jpg"),
-				"noise_map": tex.call("noise.jpg"), "wetness": 0.0, "road_half": 5.5,
+				"noise_map": tex.call("noise.jpg"), "wetness": 0.0, "road_half": 5.5, "puddle_patches": 1.0,
 				"centre_paint": Color(0.75, 0.55, 0.05)}),
 		"terrain": make.call("terrain", {"grass_map": tex.call("grass_albedo.jpg"),
 				"grass_normal": tex.call("grass_normal.jpg"), "rock_map": tex.call("rock_albedo.jpg"),
-				"snow_map": tex.call("snow_albedo.jpg"), "noise_map": tex.call("noise.jpg"), "rock_normal": tex.call("rock_normal.jpg")}),
+				"snow_map": tex.call("snow_albedo.jpg"), "noise_map": tex.call("noise.jpg"), "rock_normal": tex.call("rock_normal.jpg"), "rock_grey": 0.55}),
 		"cliff": make.call("terrain", {"grass_map": tex.call("grass_albedo.jpg"),
 				"grass_normal": tex.call("grass_normal.jpg"), "rock_map": tex.call("rock_albedo.jpg"),
 				"snow_map": tex.call("snow_albedo.jpg"), "noise_map": tex.call("noise.jpg"), "rock_normal": tex.call("rock_normal.jpg"), "all_rock": 1.0,
-				"rock_tint": Color(1.1, 1.1, 1.1)}),
+				"rock_tint": Color(1.0, 1.03, 1.08), "rock_grey": 0.65}),
 		"concrete": lit.call("concrete_albedo.jpg", "concrete_normal.jpg", {"roughness": 0.85}),
 		"wood": lit.call("concrete_albedo.jpg", "concrete_normal.jpg", {"roughness": 0.8, "tint": Color(0.45, 0.27, 0.15)}),
 		"steel": lit.call("metal_albedo.jpg", "metal_normal.jpg", {"roughness": 0.38, "metallic": 0.75}),
@@ -107,6 +107,8 @@ static func _mountains(tex: Callable, make: Callable, lit: Callable) -> Dictiona
 					"tint": {"tuft": Color(0.45, 0.52, 0.34), "fir_b": Color(0.7, 0.76, 0.66), "leaf_a": Color(0.82, 0.8, 0.5),
 							"pine_a": Color(0.72, 0.8, 0.7), "fern": Color(0.6, 0.68, 0.42),
 							"bush_a": Color(0.55, 0.62, 0.42), "bush_b": Color(0.62, 0.66, 0.46)}.get(card, Color(0.85, 0.92, 0.72))})
+	if ResourceLoader.exists(folder + "/grove.png"):
+		result["grove"] = make.call("grove", {"albedo_map": tex.call("grove.png"), "tint": Color(0.82, 0.92, 0.74)})
 	for model: String in ["rock_moss_set_01", "boulder_01", "namaqualand_boulder_02", "namaqualand_boulder_05",
 			"concrete_road_barrier", "old_tyre"]:
 		if ResourceLoader.exists("%s/%s_albedo.jpg" % [folder, model]):

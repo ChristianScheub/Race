@@ -191,14 +191,18 @@ static func next_relief(current: int, frame_ms: float) -> int:
 
 
 static func msaa_for(method: String, level: int, given_up: int) -> Viewport.MSAA:
-	# 2x on "medium": enough on a dense phone screen. "low" uses FXAA instead.
-	var medium: Viewport.MSAA = Viewport.MSAA_4X if method == "gl_compatibility" \
-			else Viewport.MSAA_2X
+	# 4x costs little on the tile-based GPUs of phones (Mobile renderer) and is
+	# what keeps rails, wings and lane edges from stair-stepping. With Forward+
+	# "medium" takes 2x, "low" uses FXAA instead.
+	var medium: Viewport.MSAA = Viewport.MSAA_2X if method == "forward_plus" \
+			else Viewport.MSAA_4X
 	var full: Viewport.MSAA = [Viewport.MSAA_DISABLED, medium, Viewport.MSAA_4X,
 			Viewport.MSAA_4X][level]
 	if given_up <= 0 or full == Viewport.MSAA_DISABLED:
 		return full
-	return Viewport.MSAA_DISABLED if level == Quality.MEDIUM else Viewport.MSAA_2X
+	if level == Quality.MEDIUM and method == "forward_plus":
+		return Viewport.MSAA_DISABLED
+	return Viewport.MSAA_2X
 
 
 static func scale_for(given_up: int) -> float:
@@ -341,7 +345,8 @@ func apply_environment(world: WorldEnvironment) -> void:
 	var environment: Environment = authored.duplicate()
 	var extras: bool = screen_effects(_current_method(), quality)
 	environment.glow_enabled = authored.glow_enabled and quality >= Quality.MEDIUM
-	var mood: String = ColorGrade.mood_of(_sun_of(world))
+	var evening: bool = EveningLight.applies(world)
+	var mood: String = "sunset" if evening else ColorGrade.mood_of(_sun_of(world))
 	environment.ssao_enabled = ambient_occlusion(_current_method(), quality, relief)
 	environment.ssao_radius = 2.0
 	environment.ssao_intensity = 4.0
@@ -372,6 +377,11 @@ func apply_environment(world: WorldEnvironment) -> void:
 		environment.volumetric_fog_density = authored.fog_density * 4.0
 		environment.volumetric_fog_albedo = authored.fog_light_color
 	ColorGrade.apply(environment, authored, mood)
+	if evening:
+		EveningLight.apply_environment(environment)
+		var low: DirectionalLight3D = _sun_of(world)
+		if low != null:
+			EveningLight.apply_sun(low)
 	world.environment = environment
 
 

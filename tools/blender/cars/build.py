@@ -21,6 +21,7 @@ sys.path.insert(0, str(HERE))
 
 import concept          # noqa: E402
 import details          # noqa: E402
+import lod              # noqa: E402
 import previews         # noqa: E402
 import shadow           # noqa: E402
 import variants         # noqa: E402
@@ -85,10 +86,15 @@ def main():
     outlines = Path(tempfile.mkdtemp())
     for car_id in args.ids or CARS:
         spec, info = build_scene(car_id)
+        body = bpy.data.objects["Body"]
+        wheels = {n: bpy.data.objects[n] for n in ("Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR")}
+        body = lod.optimise(body, wheels)
         path = export(car_id, spec, info)
         shadow.bake(path.with_name(car_id + "_shadow.png"))
         tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons)
                    for o in bpy.context.scene.objects if o.type == "MESH")
+        far = lod.export_far(body, wheels, path.with_name(car_id + "_far.glb"))
+        print("%s far: %d triangles" % (car_id, far), flush=True)
         print("%s: %d triangles, %.2f MB, %s" % (car_id, tris, path.stat().st_size / 1e6, info),
               flush=True)
         if args.render:
