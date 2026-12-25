@@ -20,10 +20,18 @@ void fragment() {
 			* (1.0 - smoothstep(0.75, 0.95, SCREEN_UV.y));
 	float strength = max(amount * edge, rush * side * 0.9);
 	vec2 stride = from_center * strength * car * 0.0055;
-	vec3 sum = vec3(0.0);
-	for (int i = 0; i < 10; i++) {
-		sum += texture(screen, SCREEN_UV - stride * float(i)).rgb;
+	vec3 sum = texture(screen, SCREEN_UV).rgb;
+	// Only the smeared parts pay for the samples. The offset differs from pixel
+	// to pixel, which turns steps and ghost images into fine grain.
+	if (length(stride / SCREEN_PIXEL_SIZE) > 0.05) {
+		float jitter = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+		sum = vec3(0.0);
+		for (int i = 0; i < 16; i++) {
+			// Same reach as before: nine strides.
+			sum += textureLod(screen, SCREEN_UV - stride * ((float(i) + jitter) * 0.5625), 0.0).rgb;
+		}
+		sum /= 16.0;
 	}
 	float rim = smoothstep(0.35, 0.75, length(from_center)) * boost;
-	COLOR = vec4(sum / 10.0 + vec3(0.02, 0.12, 0.3) * rim * car, 1.0);
+	COLOR = vec4(sum + vec3(0.02, 0.12, 0.3) * rim * car, 1.0);
 }
