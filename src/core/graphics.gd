@@ -341,7 +341,8 @@ func apply_environment(world: WorldEnvironment) -> void:
 	var environment: Environment = authored.duplicate()
 	var extras: bool = screen_effects(_current_method(), quality)
 	environment.glow_enabled = authored.glow_enabled and quality >= Quality.MEDIUM
-	var mood: String = ColorGrade.mood_of(_sun_of(world))
+	var evening: bool = EveningLight.applies(world)
+	var mood: String = "sunset" if evening else ColorGrade.mood_of(_sun_of(world))
 	environment.ssao_enabled = ambient_occlusion(_current_method(), quality, relief)
 	environment.ssao_radius = 2.0
 	environment.ssao_intensity = 4.0
@@ -372,6 +373,11 @@ func apply_environment(world: WorldEnvironment) -> void:
 		environment.volumetric_fog_density = authored.fog_density * 4.0
 		environment.volumetric_fog_albedo = authored.fog_light_color
 	ColorGrade.apply(environment, authored, mood)
+	if evening:
+		EveningLight.apply_environment(environment)
+		var low: DirectionalLight3D = _sun_of(world)
+		if low != null:
+			EveningLight.apply_sun(low)
 	world.environment = environment
 
 

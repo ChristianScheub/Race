@@ -168,3 +168,25 @@ func test_reflections_get_cheaper_before_they_go() -> void:
 	assert_eq(graphics.reflection_level(), 1)
 	graphics.set_quality(before)
 
+
+func test_evening_sun_on_the_alpine_pass_only_and_stable_when_applied_twice() -> void:
+	var graphics: Node = tree.root.get_node("Graphics")
+	var scene: Node = (load("res://assets/tracks/alpine_pass/alpine_pass_env.tscn") as PackedScene).instantiate()
+	add_node(scene)
+	var world: WorldEnvironment = scene.find_children("*", "WorldEnvironment", true, false)[0]
+	var sun: DirectionalLight3D = scene.find_children("*", "DirectionalLight3D", true, false)[0]
+	assert_true(EveningLight.applies(world))
+	graphics.apply_environment(world)
+	var first: Environment = world.environment
+	var direction: Vector3 = sun.transform.basis.z
+	graphics.apply_environment(world)
+	assert_almost(rad_to_deg(asin(sun.transform.basis.z.y)), EveningLight.SUN_ELEVATION_DEG, 0.1)
+	assert_true(direction.is_equal_approx(sun.transform.basis.z))
+	assert_almost(world.environment.tonemap_exposure, first.tonemap_exposure)
+	assert_almost(world.environment.fog_density, first.fog_density)
+	assert_almost(world.environment.sky.sky_material.get_shader_parameter("energy"),
+			first.sky.sky_material.get_shader_parameter("energy"))
+	var plain := WorldEnvironment.new()
+	add_node(plain)
+	assert_false(EveningLight.applies(plain))
+
