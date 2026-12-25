@@ -557,8 +557,8 @@ def bounds():
 
 
 def frame_camera(points, view):
-    """Fits the part into the middle of the lower two thirds: the card crops the
-    sides and writes its words over the top."""
+    """Fits the part into the middle half: the card crops the sides and writes its
+    name over the top quarter and its level over the bottom one."""
     scene = bpy.context.scene
     camera = bpy.data.cameras.new("camera")
     camera.lens = 85
@@ -577,11 +577,11 @@ def frame_camera(points, view):
         seen = [world_to_camera_view(scene, obj, p) for p in points]
         width = max(p.x for p in seen) - min(p.x for p in seen)
         height = max(p.y for p in seen) - min(p.y for p in seen)
-        distance *= max(width / 0.57, height / 0.66)
+        distance *= max(width / 0.57, height / 0.53)
         middle_x = (max(p.x for p in seen) + min(p.x for p in seen)) / 2
         bottom = min(p.y for p in seen)
         camera.shift_x += middle_x - 0.5
-        camera.shift_y += (bottom - 0.05) * SIZE[1] / SIZE[0]
+        camera.shift_y += (bottom - 0.215) * SIZE[1] / SIZE[0]
     camera.dof.use_dof = True
     camera.dof.focus_distance = distance * 0.93
     camera.dof.aperture_fstop = 0.9
