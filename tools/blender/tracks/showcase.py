@@ -73,8 +73,10 @@ def fences(t):
 
 
 def tree_walls(t):
-    """Three staggered ranks of firs on both sides: a broken skyline instead of bare slopes."""
+    """Three staggered ranks of mixed trees on both sides: a broken skyline instead of bare slopes."""
     from alpine import WALL
+    t.card("TreeC", "leaf_a")
+    t.card("TreeD", "pine_a")
     ranks = ((4.5, 11.0, 5.0, 11.0, 4.0), (11.0, 22.0, 9.0, 17.0, 4.5), (22.0, 45.0, 12.0, 21.0, 4.0))
     for near, far, low, high, step in ranks:
         for s in np.arange(0.0, GRASS_END + 40, step):
@@ -87,8 +89,10 @@ def tree_walls(t):
                     continue
                 if any((q[0] - a) ** 2 + (q[2] - b) ** 2 < min(r, 8.0) ** 2 for a, b, r in t.taken):
                     continue
-                name = "TreeA" if t.rng.random() < 0.55 else "TreeB"
-                t.scaled(name, (q[0], t.height(q[0], q[2]) - 0.4, q[2]), t.rng.uniform(0, 6.3), t.rng.uniform(low, high))
+                # firs, pines and broadleaved trees, each in its own range of heights
+                draw = t.rng.random()
+                name, size = (("TreeA", 1.0), ("TreeB", 0.9), ("TreeC", 0.65), ("TreeD", 0.75))[int(np.searchsorted((0.3, 0.5, 0.82), draw))]
+                t.scaled(name, (q[0], t.height(q[0], q[2]) - 0.4, q[2]), t.rng.uniform(0, 6.3), size * t.rng.uniform(low, high))
 
 
 def grass(t):
@@ -149,7 +153,7 @@ def bake_occlusion(t, folder, size=2048):
     scene.collection.objects.link(receiver)
     hidden = []
     for ob in scene.collection.objects:
-        flat_or_leaf = ob.name.startswith(("Ground", "Terrain", "Road", "TreeA", "TreeB", "Shrub", "Tuft", "Meadow", "Barrier", "Kerb", "Fence"))
+        flat_or_leaf = ob.name.startswith(("Ground", "Terrain", "Road", "TreeA", "TreeB", "TreeC", "TreeD", "Shrub", "Tuft", "Meadow", "Barrier", "Kerb", "Fence"))
         if ob is not receiver and flat_or_leaf and not ob.hide_render:
             ob.hide_render = True
             hidden.append(ob)

@@ -17,7 +17,8 @@ SETS = {
                     "textures": ["asphalt_pit_lane", "concrete_floor_worn_001", "rusty_metal_02",
                                  "aerial_grass_rock", "rock_face_03", "snow_02",
                                  "brown_planks_05", "painted_plaster_wall", "grey_roof_tiles", "old_stone_wall"],
-                    "models": ["fir_sapling_medium", "rock_moss_set_01", "boulder_01", "grass_medium_02"]},
+                    "models": ["fir_sapling_medium", "rock_moss_set_01", "boulder_01", "grass_medium_02",
+                               "tree_small_02", "pine_sapling_small"]},
 }
 
 
