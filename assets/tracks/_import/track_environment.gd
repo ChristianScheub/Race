@@ -30,6 +30,9 @@ func _apply_reflections() -> void:
 	var parent := get_parent()
 	if parent == null:
 		return
+	# the forest on the far slopes is left out on the lowest level
+	for node: Node in parent.find_children("Batch_Woods*", "MultiMeshInstance3D", true, false):
+		(node as MultiMeshInstance3D).visible = level > 0
 	for node: Node in parent.find_children("*", "MeshInstance3D", true, false):
 		var mesh := (node as MeshInstance3D).mesh
 		for i: int in mesh.get_surface_count():

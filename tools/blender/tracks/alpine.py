@@ -57,6 +57,8 @@ class Alpine(Harbor):
             self.cards["pine_a"] = impostor.render(sources, "pine_sapling_small", os.path.join(tex, "pine_a.png"), 0)
             for key, model in (("fern", "fern_02"), ("bush_a", "shrub_01"), ("bush_b", "shrub_02")):
                 self.cards[key] = impostor.render(sources, model, os.path.join(tex, key + ".png"), 0, (512, 512))
+        self.cards["grove"] = impostor.grove([os.path.join(tex, n + ".png") for n in ("fir_a", "fir_b")],
+                                             os.path.join(tex, "grove.png"))
         reset()
         self.sources = sources
         self.rng = np.random.default_rng(202)
@@ -261,13 +263,13 @@ class Alpine(Harbor):
             wall.face(q[::-1], "steel")
 
     # ------------------------------------------------------------- nature
-    def card(self, name, key):
-        """Three crossed planes with the rendered tree; 1 m tall, scaled per copy."""
+    def card(self, name, key, planes=3):
+        """Crossed planes with the rendered tree; 1 m tall, scaled per copy."""
         width, frame = self.cards[key]
         w = width / frame / 2
         m = Mesh()
-        for k in range(3):
-            a = k * np.pi / 3
+        for k in range(planes):
+            a = k * np.pi / planes
             dx, dz = np.cos(a) * w, -np.sin(a) * w
             m.face([(-dx, 0, -dz), (dx, 0, dz), (dx, 1, dz), (-dx, 1, -dz)], key, [(0, 0), (1, 0), (1, 1), (0, 1)])
         me = m.data(name)
@@ -325,6 +327,26 @@ class Alpine(Harbor):
         for x, z in self.scatter(1500, box, WALL + 2.0, 30):
             self.scaled("Shrub", (x, self.height(x, z) - 0.15, z), self.rng.uniform(0, 6.3), self.rng.uniform(0.7, 2.2))
 
+    def woods(self):
+        """Forest on the slopes away from the road: cards that each show a group of firs (four
+        triangles a group, batched in large cells, no shadows)."""
+        self.card("Woods", "grove", 2)
+        stands, fine = value_noise(73, 230.0), value_noise(74, 70.0)
+        xs, zs, _ = self.grid  # only where the fine ground is, the far skirt lies differently
+        box = (xs[0] + 20, xs[-1] - 20, zs[0] + 20, zs[-1] - 20)
+        placed = 0
+        for x, z in self.scatter(60000, box, 55.0, 650.0):
+            if stands(x, z) * 0.45 + fine(x, z) * 0.55 < 0.46 + 0.12 * self.rng.uniform():
+                continue
+            y = self.height(x, z)
+            if y > 215 or any((x - a) ** 2 + (z - b) ** 2 < (r + 12) ** 2 for a, b, r in self.taken):
+                continue
+            tall = self.rng.uniform(9, 17)
+            self.scaled("Woods", (x, self.foot(x, z, tall * 0.5) - 0.8, z), self.rng.uniform(0, 6.3), tall)
+            placed += 1
+            if placed >= 6500:
+                break
+
     def rocks(self):
         self.walls = []
         self.scan("boulder_01", 420, "Boulder", sharp=38.0)
@@ -332,7 +354,8 @@ class Alpine(Harbor):
         p = self.track.p
         box = (p[:, 0].min() - 100, p[:, 0].max() + 100, p[:, 2].min() - 80, p[:, 2].max() + 80)
         for x, z in self.scatter(260, box, WALL + 4.0, 70):
-            self.scaled("Boulder", (x, self.foot(x, z, 1.6) - 0.2, z), self.rng.uniform(0, 6.3), self.rng.uniform(0.8, 2.6))
+            size = self.rng.uniform(0.8, 2.6)
+            self.scaled("Boulder", (x, self.foot(x, z, 1.6) - 0.3 * size, z), self.rng.uniform(0, 6.3), size)
         for x, z in self.scatter(120, box, WALL + 6.0, 55):
             self.scaled("Stones", (x, self.foot(x, z, 1.2) - 0.2, z), self.rng.uniform(0, 6.3), self.rng.uniform(0.6, 1.3))
         for k, (f0, f1, side) in enumerate(((0.13, 0.2, -1), (0.37, 0.44, 1), (0.62, 0.66, -1),
@@ -636,6 +659,7 @@ class Alpine(Harbor):
         self.forest()
         showcase.grass(self)
         self.cliff_growth()
+        self.woods()
         self.marks()
         for s, name in ((self.start + 1, "Gantry_start"), (self.finish, "Gantry_finish")):
             self.gantry(s, name, 0)
