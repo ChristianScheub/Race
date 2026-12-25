@@ -142,7 +142,10 @@ def optimise(body, wheels):
     _assign(body, MERGE)
     for wheel_name, parts in spinning.items():
         for mat, part in parts.items():
-            _decimate(part, KEEP.get(mat, 1.0))
+            ratio = KEEP.get(mat, 1.0)
+            if mat == "rim_dark":   # only the big textured barrel of the base rim can be thinned;
+                ratio = max(ratio, min(1.0, 3000 / triangles(part)))    # small rings spike
+            _decimate(part, ratio)
         wheel = _join(list(parts.values()), wheel_name)
         _assign(wheel, {"rim_dark": "tire"}, plain_uv=("rim_dark",))
         wheels[wheel_name] = wheel

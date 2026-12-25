@@ -19,6 +19,7 @@ sys.path.insert(0, HERE)
 
 import concept  # noqa: E402
 import depth  # noqa: E402
+import lod  # noqa: E402
 import details  # noqa: E402
 import sedan  # noqa: E402
 import sources  # noqa: E402
@@ -247,11 +248,15 @@ def main():
     out = args[args.index("--out") + 1] if "--out" in args else os.path.join(
         sedan.ROOT, "docs", "previews", "cars", "valden")
     body, wheels = build()
+    body = lod.optimise(body, wheels)
     tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons)
                for o in [body, *wheels.values()])
     print(f"SALOON {tris} triangles, size {[round(d, 2) for d in body.dimensions]}")
     if "--glb" in args:
-        bpy.ops.export_scene.gltf(filepath=args[args.index("--glb") + 1], export_format="GLB")
+        glb = args[args.index("--glb") + 1]
+        bpy.ops.export_scene.gltf(filepath=glb, export_format="GLB")
+        far = lod.export_far(body, wheels, glb.replace(".glb", "_far.glb"))
+        print(f"SALOON far {far} triangles, body materials {len(body.material_slots)}")
     if "--render" in args:
         import render
         os.makedirs(out, exist_ok=True)
