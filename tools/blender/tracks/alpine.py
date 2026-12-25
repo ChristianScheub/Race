@@ -1,5 +1,6 @@
 """Alpine Pass: a climbing sprint with switchbacks, in the photo look."""
 import json
+import math
 import os
 
 import bpy
@@ -325,8 +326,9 @@ class Alpine(Harbor):
             self.scaled("Shrub", (x, self.height(x, z) - 0.15, z), self.rng.uniform(0, 6.3), self.rng.uniform(0.7, 2.2))
 
     def rocks(self):
-        self.scan("boulder_01", 130, "Boulder")
-        self.scan("rock_moss_set_01", 250, "Stones")
+        self.walls = []
+        self.scan("boulder_01", 420, "Boulder", sharp=38.0)
+        self.scan("rock_moss_set_01", 320, "Stones", sharp=38.0)
         p = self.track.p
         box = (p[:, 0].min() - 100, p[:, 0].max() + 100, p[:, 2].min() - 80, p[:, 2].max() + 80)
         for x, z in self.scatter(260, box, WALL + 4.0, 70):
@@ -336,6 +338,20 @@ class Alpine(Harbor):
         for k, (f0, f1, side) in enumerate(((0.13, 0.2, -1), (0.37, 0.44, 1), (0.62, 0.66, -1),
                                             (0.79, 0.84, -1), (0.79, 0.84, 1))):
             self.cutting(k, self.course * f0, self.course * f1, side)
+
+    def cliff_growth(self):
+        """Scree, grass and bushes where the rock walls meet the ground, growth along their rim."""
+        for side, s0, step, steps, levels, grid, ok in self.walls:
+            for i in range(2, steps - 2):
+                for name, near, far, small, big in (("Stones", 2.9, 3.6, 0.3, 0.7), ("Tuft", 1.3, 2.4, 0.9, 1.7),
+                                                    ("BushA" if i % 3 else "BushB", 1.9, 3.0, 0.4, 0.9)):
+                    if self.rng.uniform() < (0.45 if name.startswith("Bush") else 0.85):
+                        q = self.at(s0 + i * step + self.rng.uniform(-0.6, 0.6), side * (self.wall + self.rng.uniform(near, far)))
+                        self.scaled(name, (q[0], min(q[1], self.foot(q[0], q[2], 0.8)) - 0.1, q[2]),
+                                    self.rng.uniform(0, 6.3), self.rng.uniform(small, big))
+                if ok[i] and self.rng.uniform() < 0.4:  # growth along the rim
+                    top = grid[i, levels] + (grid[i, levels + 1] - grid[i, levels]) * self.rng.uniform(0.05, 0.25)
+                    self.scaled("BushA", (top[0], top[1] - 0.3, top[2]), self.rng.uniform(0, 6.3), self.rng.uniform(0.6, 1.3))
 
     def cutting(self, key, s0, s1, side):
         """A rock face right beside the road: buttresses and clefts, scree and boulders at its foot."""
@@ -352,14 +368,25 @@ class Alpine(Harbor):
             cleft = max(0.0, 1.0 - abs(float(self.mid(s * 17.0, key * 91.0, 2)) - 0.5) * 16.0)
             for j in range(levels + 1):
                 f = j / levels
-                lump = (self.mid(s * 7.0 + j * 9.0, j * 23.0 + key, 4) - 0.45) * 4.5
-                fine = (self.mid(s * 31.0, j * 71.0 + key, 3) - 0.5) * 3.2
-                depth = f * 3.2 + max(lump + fine, -1.2) + cleft * 2.2 * (1.0 - 0.3 * f) + self.rng.uniform(-0.2, 0.2)
-                lift = (self.mid(s * 13.0, j * 41.0, 3) - 0.5) * 1.6 if 0 < j < levels else 0.0
+                lump = (self.mid(s * 7.0 + j * 9.0, j * 23.0 + key, 4) - 0.45) * 2.0
+                # broad buttresses and bays of uneven width under the small relief
+                lump += (float(self.mid(s * 2.1, key * 13.0 + j * 1.5, 3)) - 0.5) * 4.5
+                fine = (self.mid(s * 31.0, j * 71.0 + key, 3) - 0.5) * 1.3
+                # beds of unequal thickness that dip along the wall; here and there a whole block
+                # has broken out of one
+                level = f * tall + (float(self.mid(s * 2.0, key * 7.0, 2)) - 0.5) * 6.0
+                bed = int(np.searchsorted((1.4, 4.9, 6.1, 9.8, 14.6, 16.0), level))
+                ledge = (0.0, 0.8, 0.2, 1.3, 0.4, 1.6, 0.7)[bed]
+                broken = 1.3 if float(self.mid(s * 23.0, bed * 37.0 + key * 5.0, 2)) > 0.6 else 0.0
+                depth = f * 3.2 + max(lump + fine + ledge + broken, -1.2) + cleft * 2.6 * (1.0 - 0.3 * f)
+                lift = (self.mid(s * 13.0, j * 41.0, 3) - 0.5) * 0.7 if 0 < j < levels else 0.0
+                if j == 0:
+                    lift = -3.0  # well into the ground, so no daylight shows under the wall
                 grid[i, j] = base + out * depth + [0, f * tall - 0.8 + lift, 0]
             for j, (back, drop) in enumerate(((7.0, 0.25), (17.0, 1.0)), levels + 1):
-                q = grid[i, levels] + out * back
-                q[1] = grid[i, levels][1] * (1 - drop) + (self.height(q[0], q[2]) - 1.0) * drop + (1.0 - drop) * 0.8
+                rough = float(self.mid(s * 11.0, j * 53.0 + key, 3)) - 0.5
+                q = grid[i, levels] + out * (back + rough * 7.0)
+                q[1] = grid[i, levels][1] * (1 - drop) + (self.height(q[0], q[2]) - 1.0) * drop + (1.0 - drop) * (0.8 + rough * 5.0)
                 grid[i, j] = q
             ok[i] = self.track.nearest(grid[i][:, [0, 2]])[0].min() > self.wall + 0.6
         verts = [B(v) for v in grid.reshape(-1, 3)]
@@ -377,9 +404,11 @@ class Alpine(Harbor):
         me.polygons.foreach_set("use_smooth", np.ones(len(faces), bool))
         me.update()
         add(me, f"Cutting_{key}")
+        self.walls.append((side, s0, step, steps, levels, grid, ok))
         for i in range(3, steps - 3, 2):
             q = self.at(s0 + i * step, side * (self.wall + self.rng.uniform(1.6, 2.6)))
-            self.scaled("Boulder", (q[0], q[1] - 0.3, q[2]), self.rng.uniform(0, 6.3), self.rng.uniform(0.2, 0.75))
+            self.scaled("Boulder", (q[0], min(q[1], self.foot(q[0], q[2], 1.0)) - 0.3, q[2]),
+                        self.rng.uniform(0, 6.3), self.rng.uniform(0.2, 0.75))
             if i % 6 == 3 and ok[i]:
                 # behind the rim and bedded into it, never hanging over the edge
                 top = grid[i, levels] + (grid[i, levels + 1] - grid[i, levels]) * 0.45
@@ -606,6 +635,7 @@ class Alpine(Harbor):
         self.rocks()
         self.forest()
         showcase.grass(self)
+        self.cliff_growth()
         self.marks()
         for s, name in ((self.start + 1, "Gantry_start"), (self.finish, "Gantry_finish")):
             self.gantry(s, name, 0)

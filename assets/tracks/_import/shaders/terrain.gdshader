@@ -15,6 +15,8 @@ uniform float all_rock = 0.0;
 uniform vec3 ground_a : source_color = vec3(0.55, 0.72, 0.5);
 uniform vec3 ground_b : source_color = vec3(0.78, 0.86, 0.66);
 uniform vec3 rock_tint : source_color = vec3(1.0);
+// takes the warm cast out of the rock photo: 0 as taken, 1 pure grey
+uniform float rock_grey = 0.0;
 varying vec3 world;
 varying vec3 world_normal;
 
@@ -34,17 +36,26 @@ void fragment() {
 	float close = 1.0 - smoothstep(12.0, 45.0, distance(CAMERA_POSITION_WORLD, world));
 	vec3 fine = texture(grass_map, world.xz / 1.7).rgb;
 	grass *= mix(1.0, clamp(dot(fine, vec3(0.3, 0.6, 0.1)) * 4.2, 0.55, 1.6), close * 0.8);
-	vec3 weights = pow(abs(n), vec3(4.0));
+	// sheer faces pick their photo side by the true facet: smoothed normals would paint a ledge from
+	// the side and draw the picture out into streaks
+	vec3 facet = normalize(cross(dFdx(world), dFdy(world)));
+	vec3 weights = pow(abs(mix(n, facet, all_rock)), vec3(mix(4.0, 8.0, all_rock)));
 	weights /= weights.x + weights.y + weights.z;
 	// shift the rock photo about so that neither rows nor a grid show on large faces
-	vec3 warp = (texture(noise_map, (world.xz + world.y) / 43.0).rgb - 0.5) * 9.0;
+	// (none on sheer faces: there any shift draws the cracks out into streaks)
+	vec3 warp = (texture(noise_map, (world.xz + world.y) / 43.0).rgb - 0.5) * 9.0 * (1.0 - all_rock);
 	vec3 wp = world + warp;
 	vec3 rock = texture(rock_map, wp.zy / 9.0).rgb * weights.x + texture(rock_map, wp.xz / 9.0).rgb * weights.y
 			+ texture(rock_map, wp.xy / 9.0).rgb * weights.z;
-	vec3 coarse = texture(rock_map, wp.yz / 31.0).rgb * weights.x + texture(rock_map, wp.zx / 37.0).rgb * weights.y
-			+ texture(rock_map, wp.yx / 31.0).rgb * weights.z;
-	rock = mix(rock, coarse, 0.45) * mix(0.75, 1.2, texture(noise_map, vec2(world.x + world.z, world.y * 2.5) / 29.0).g);
+	// the same way up as the fine layer, so their cracks never cross
+	vec3 coarse = texture(rock_map, wp.zy / 31.0).rgb * weights.x + texture(rock_map, wp.xz / 37.0).rgb * weights.y
+			+ texture(rock_map, wp.xy / 31.0).rgb * weights.z;
+	rock = mix(rock, coarse, 0.45)
+			* mix(0.75, 1.2, texture(noise_map, vec2(world.x + world.z, world.y * mix(2.5, 1.0, all_rock)) / 29.0).g);
 	rock *= rock_tint * (0.8 + 0.5 * variation.g);
+	// layers of darker and paler stone, lying almost level
+	float layers = texture(noise_map, vec2((world.x + world.z) / 190.0, world.y / 11.0)).b;
+	rock *= mix(1.0, 0.62 + 0.76 * smoothstep(0.3, 0.7, layers), all_rock);
 	// far away the photos are stretched much larger, so they do not repeat as a pattern
 	float far = smoothstep(120.0, 650.0, length(CAMERA_POSITION_WORLD - world));
 	vec3 turned = world + warp * 14.0;
@@ -53,6 +64,7 @@ void fragment() {
 	broad = mix(broad, texture(rock_map, vec2(turned.x + turned.z, turned.y) / 97.0).rgb, 0.4);
 	rock = mix(rock, broad * rock_tint * (0.75 + 0.6 * variation.b), far);
 	grass = mix(grass, texture(grass_map, world.xz / 190.0).rgb * mix(ground_a, ground_b, variation.g), far);
+	rock = mix(rock, vec3(dot(rock, vec3(0.3, 0.6, 0.1))), rock_grey);
 	// bare earth and stones break up the meadow
 	float bare = smoothstep(0.56, 0.68, texture(noise_map, world.xz / 61.0).b + (detail - 0.5) * 0.3) * (1.0 - all_rock);
 	grass = mix(grass, rock * vec3(1.05, 0.9, 0.7), bare * 0.6);
@@ -92,7 +104,8 @@ void fragment() {
 	bumps = mix(vec3(soft.x, 0.0, soft.y) * 0.8, bumps * 0.8, max(steep, stony)) * (1.0 - far * 0.7);
 	// ripples in the sand
 	bumps.xz += vec2(0.8, 0.6) * cos(dot(world.xz, vec2(0.8, 0.6)) * 9.0 + warp.x * 2.0) * 0.09 * desert * (1.0 - steep) * (1.0 - stony) * (1.0 - far);
-	bumps *= 1.0 + all_rock * 1.3;  // sheer faces need the grain to read as stone
+	// (gently on sheer faces: seen along the wall, fine relief squeezes into upright streaks)
+	bumps *= mix(1.0, 0.35, all_rock);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(n + bumps), 0.0)).xyz);
 	// baked contact shade of rails, stands and houses
 	if (occlusion_rect.z > 0.0) {
