@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cvc34yn5wlbus"
-path.s3tc="res://.godot/imported/asphalt_rough.jpg-5ab5f132e6f60bddc574ae3685512ac2.s3tc.ctex"
-path.etc2="res://.godot/imported/asphalt_rough.jpg-5ab5f132e6f60bddc574ae3685512ac2.etc2.ctex"
+path.bptc="res://.godot/imported/asphalt_rough.jpg-5ab5f132e6f60bddc574ae3685512ac2.bptc.ctex"
+path.astc="res://.godot/imported/asphalt_rough.jpg-5ab5f132e6f60bddc574ae3685512ac2.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tracks/desert_loop/tex/asphalt_rough.jpg"
-dest_files=["res://.godot/imported/asphalt_rough.jpg-5ab5f132e6f60bddc574ae3685512ac2.s3tc.ctex", "res://.godot/imported/asphalt_rough.jpg-5ab5f132e6f60bddc574ae3685512ac2.etc2.ctex"]
+dest_files=["res://.godot/imported/asphalt_rough.jpg-5ab5f132e6f60bddc574ae3685512ac2.bptc.ctex", "res://.godot/imported/asphalt_rough.jpg-5ab5f132e6f60bddc574ae3685512ac2.astc.ctex"]
 
 [params]
 

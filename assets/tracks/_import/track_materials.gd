@@ -81,15 +81,14 @@ static func _mountains(tex: Callable, make: Callable, lit: Callable) -> Dictiona
 		"emit": make.call("emit", {}),
 	}
 	var folder: String = (result["road"] as ShaderMaterial).get_shader_parameter("albedo_map").resource_path.get_base_dir()
-	if ResourceLoader.exists(folder + "/crowd.png"):
+	if ResourceLoader.exists(folder + "/meadow.png"):
 		# the dressed start area: kerbs, spectators, braking marks and baked occlusion
 		result["kerb"] = lit.call("concrete_albedo.jpg", "concrete_normal.jpg",
 				{"roughness": 0.6, "tint": Color(1.7, 1.7, 1.7)})
-		result["flag"] = lit.call("concrete_albedo.jpg", "", {"roughness": 0.9, "foliage": 1.0,
-				"tint": Color(1.8, 1.8, 1.8)})
-		result["crowd"] = lit.call("crowd.png", "", {"roughness": 1.0, "cutout": 0.5, "tint": Color(0.82, 0.82, 0.84)})
+		result["fence"] = lit.call("chainlink.png", "", {"roughness": 0.5, "metallic": 0.5, "cutout": 0.3,
+				"tint": Color(0.34, 0.36, 0.38)})
 		result["meadow"] = lit.call("meadow.png", "", {"roughness": 1.0, "cutout": 0.4, "foliage": 1.0,
-				"tint": Color(0.8, 1.05, 0.5)})
+				"tint": Color(0.5, 0.68, 0.36)})
 		(result["road"] as ShaderMaterial).set_shader_parameter("braking", Vector2(188.0, 262.0))
 	var occlusion := folder.get_base_dir() + "/occlusion.json"
 	if FileAccess.file_exists(occlusion):
@@ -101,7 +100,7 @@ static func _mountains(tex: Callable, make: Callable, lit: Callable) -> Dictiona
 	for card: String in ["fir_a", "fir_b", "quiver", "shrub", "tuft"]:
 		if ResourceLoader.exists("%s/%s.png" % [folder, card]):
 			result[card] = lit.call(card + ".png", "", {"roughness": 1.0, "cutout": 0.45, "foliage": 1.0,
-					"tint": Color(0.55, 0.62, 0.42) if card == "tuft" else Color(0.9, 0.92, 0.85)})
+					"tint": Color(0.45, 0.52, 0.34) if card == "tuft" else Color(0.85, 0.92, 0.72)})
 	for model: String in ["rock_moss_set_01", "boulder_01", "namaqualand_boulder_02", "namaqualand_boulder_05",
 			"concrete_road_barrier", "old_tyre"]:
 		if ResourceLoader.exists("%s/%s_albedo.jpg" % [folder, model]):

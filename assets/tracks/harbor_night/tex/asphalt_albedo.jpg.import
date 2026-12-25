@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://rnmr2ia8te0q"
-path.s3tc="res://.godot/imported/asphalt_albedo.jpg-1a10b63ced972a3a45f46b153c29e777.s3tc.ctex"
-path.etc2="res://.godot/imported/asphalt_albedo.jpg-1a10b63ced972a3a45f46b153c29e777.etc2.ctex"
+path.bptc="res://.godot/imported/asphalt_albedo.jpg-1a10b63ced972a3a45f46b153c29e777.bptc.ctex"
+path.astc="res://.godot/imported/asphalt_albedo.jpg-1a10b63ced972a3a45f46b153c29e777.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tracks/harbor_night/tex/asphalt_albedo.jpg"
-dest_files=["res://.godot/imported/asphalt_albedo.jpg-1a10b63ced972a3a45f46b153c29e777.s3tc.ctex", "res://.godot/imported/asphalt_albedo.jpg-1a10b63ced972a3a45f46b153c29e777.etc2.ctex"]
+dest_files=["res://.godot/imported/asphalt_albedo.jpg-1a10b63ced972a3a45f46b153c29e777.bptc.ctex", "res://.godot/imported/asphalt_albedo.jpg-1a10b63ced972a3a45f46b153c29e777.astc.ctex"]
 
 [params]
 
