@@ -74,3 +74,7 @@ Die Bilder der Tuningteile (`part_*.jpg`) zeigen selbst modellierte Bauteile (`t
 | `shanghai_bund` | Greg Zaal |
 | `goegap` | Greg Zaal |
 | `leibstadt` | Adrian Kubasa |
+
+## Randmodelle (`assets/props/`)
+
+Selbst modelliert (`tools/blender/props/build.py`). Die Fototexturen sind alle CC0 von [Poly Haven](https://polyhaven.com) und werden beim Bauen geladen: `box_profile_metal_sheet`, `rusty_metal_02`, `rubber_tiles`, `painted_concrete`, `weathered_brown_planks`, `distressed_painted_planks`, `worn_corrugated_iron`. Vorschaubilder vor `quarry_01` (CC0).
