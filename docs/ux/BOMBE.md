@@ -49,6 +49,8 @@ Motiv: später Nachmittag, keine Zuschauer (Koordination). Empfehlung: flache, b
 
 ## 2. Auto
 
+**Alle sechs Modelle freigegeben** (PR #58, #65, #73). Offen für den Satz: eigene Front/Leuchtensignatur je Auto, Reifenaufschrift, Lackierungen.
+
 | Rang | Was | Prüfung | Paket |
 |---|---|---|---|
 | 1 | Lack spiegelt Himmel und Umgebung | im 100-%-Ausschnitt Horizontlinie an Seite und Heck erkennbar; nie als schwarze Silhouette | Fahren |
