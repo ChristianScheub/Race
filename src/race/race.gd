@@ -154,7 +154,7 @@ func _spawn_player_parts() -> void:
 	Parts.put(_controls, "button_opacity", Profile.setting("controls_opacity"))
 	Parts.put(_controls, "controls_offset", Vector2(float(Profile.setting("controls_inset")),
 			float(Profile.setting("controls_raise"))))
-	Parts.put(_controls, "tilt_range_deg", 28.0 / float(Profile.setting("tilt_sensitivity")))
+	Parts.put(_controls, "tilt_range_deg", PlayerInput.TILT_RANGE_DEG / float(Profile.setting("tilt_sensitivity")))
 	add_child(_controls)
 	_controls.call("set_track", path.points)
 	# Takes the way the phone is held at the start as straight ahead.

@@ -9,6 +9,20 @@ Stand: 24.12.2026, 21:45 UTC. Gepflegt von der UX-Session. Auftraggeber: „in a
 - Unser Stand: Schaubild `f5a58ac`, Fahr-Bilder `716c396`/`7b957ce`, Auto-Renderbilder. Nichts auf einem Handy gemessen.
 - Sortiert nach Wirkung aufs Bild. Jeder Punkt hat eine Prüfung.
 
+## Erster Test auf einem echten Handy (25.12.2026, Video; Befunde laut Koordination)
+
+Das Video lag der UX-Session nicht vor.
+
+| Befund | Stelle (Anteil der Strecke) |
+|---|---|
+| 16–23 Bilder pro Sekunde (Ziel: mindestens 30) | ganze Fahrt |
+| Zacken im Gelände | 70–75 % |
+| Hintergrundfoto scheint durch, schwarze Ferne | 72–90 % |
+| Galerie fast schwarz | 31–34 % |
+| Straße endet direkt hinter dem Ziel | Ziel |
+
+**Ab jetzt:** Eine Streckenfreigabe braucht Bilder aus dem Spiel entlang der ganzen Strecke (mindestens alle 10 % und an jeder gemeldeten Stelle), mit Bildrate vom Gerät, soweit vorhanden. Bisherige Schaubild-Urteile galten nur für Start und erste Kurve.
+
 ## Korrektur: Spielbilder statt Vorschauskript
 
 „Auto fast schwarz“ und „nur 17 % breit“ stammten aus `tools/blender/tracks/preview.gd` (eigene Kamera, eigener Lack). In den Spielbildern (`claude/driving`, `alpenpass_spiel_*`) ist der Lack rot mit Glanz und das Auto rund 29 % breit: beide Punkte sind dort erfüllt. **Kamera und Lack werden nur noch an Spielbildern bewertet.**
