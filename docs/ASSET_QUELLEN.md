@@ -66,7 +66,7 @@ DejaVu Sans Bold (freie DejaVu-Lizenz), als Pixel in Reifen- und Kennzeichentext
 
 ## Menübilder (`src/ui/art/`)
 
-Gerendert mit `tools/blender/menu/render_cards.py` (Blender Cycles) aus den eigenen Automodellen (Grundlage „Car Concept“, CC BY 4.0, siehe „Autos“) vor diesen HDRIs (4k, nicht im Repo, alle CC0, https://polyhaven.com):
+Die Bilder der Tuningteile (`part_*.jpg`) zeigen selbst modellierte Bauteile (`tools/blender/menu/render_parts.py`, beim Reifen das Rad der Tarva GT) vor der Halle „empty_warehouse_01“. Alles Übrige ist gerendert mit `tools/blender/menu/render_cards.py` (Blender Cycles) aus den eigenen Automodellen (Grundlage „Car Concept“, CC BY 4.0, siehe „Autos“) vor diesen HDRIs (4k, nicht im Repo, alle CC0, https://polyhaven.com):
 
 | HDRI | Autor |
 |---|---|
