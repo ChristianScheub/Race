@@ -11,17 +11,21 @@ signal quality_changed
 enum Quality { LOW, MEDIUM, HIGH, ULTRA }
 
 const QUALITY_NAMES: PackedStringArray = ["Niedrig", "Mittel", "Hoch", "Ultra"]
-const RENDERERS: PackedStringArray = ["auto", "forward_plus", "mobile", "gl_compatibility"]
+## The "mobile" renderer is never chosen: it can deadlock at start-up with the
+## car models (godotengine/godot#123060, fixed only in Godot 4.8).
+const RENDERERS: PackedStringArray = ["auto", "forward_plus", "gl_compatibility"]
 const SETTINGS_PATH: String = "user://graphics.cfg"
 const OVERRIDE_PATH: String = "user://override.cfg"
 const PRESENT_ERROR: String = "Couldn't present to Vulkan queue"
 const CHECK_AFTER_FRAMES: int = 90
-## Emergency brake only: above this average frame time the 3D resolution drops
-## in steps, and it climbs back when there is headroom again.
+## Relief for slow devices: above this average frame time the picture gives up
+## one step at a time, the least visible first (MSAA, then the moving
+## reflection probe, then 3D resolution), and it takes them back with headroom.
 const SLOW_FRAME_MS: float = 35.0
-const FAST_FRAME_MS: float = 30.0
+const FAST_FRAME_MS: float = 22.0
 const MIN_SCALE: float = 0.8
 const SCALE_STEP: float = 0.05
+const MAX_RELIEF: int = 6
 const SCALE_WINDOW_S: float = 3.0
 
 var quality: Quality = Quality.HIGH
@@ -32,6 +36,8 @@ var particles: bool = true
 var show_fps: bool = false
 ## True when a renderer change waits for the next start of the app.
 var restart_required: bool = false
+## Steps of picture quality currently given up to stay fluid (0 = none).
+var relief: int = 0
 
 
 class PresentErrors extends Logger:
@@ -50,6 +56,8 @@ var _frames: int = 0
 var _on_device: bool = false
 var _window_time: float = 0.0
 var _window_frames: int = 0
+var _relief_reversals: int = 0
+var _relief_direction: int = 0
 var _fps_label: Label
 ## Set only in the APK for the emulator test (export preset "Android Emulator"):
 ## the software GPU needs the cheapest picture to get past a few frames a second.
@@ -61,6 +69,8 @@ func _ready() -> void:
 	_config.load(SETTINGS_PATH)
 	quality = clampi(_config.get_value("graphics", "quality", _default_quality()), 0, 3) as Quality
 	renderer_choice = _config.get_value("graphics", "renderer", "auto")
+	if not renderer_choice in RENDERERS:
+		renderer_choice = "auto"
 	motion_blur = _config.get_value("graphics", "motion_blur", quality >= Quality.HIGH)
 	particles = _config.get_value("graphics", "particles", true)
 	set_show_fps(_config.get_value("graphics", "show_fps", false), false)
@@ -73,6 +83,14 @@ func _ready() -> void:
 	if not _on_device:
 		return
 	OS.add_logger(_present_errors)
+	# An earlier version may have switched this installation to "mobile".
+	if override_selects_mobile(FileAccess.get_file_as_string(OVERRIDE_PATH)):
+		DirAccess.remove_absolute(OVERRIDE_PATH)
+		_config.set_value("renderer", "trial", "")
+		_config.set_value("renderer", "trial_started", false)
+		_config.save(SETTINGS_PATH)
+		_restart()
+		return
 	if _config.get_value("renderer", "trial", "") != "":
 		if _config.get_value("renderer", "trial_started", false):
 			# The last start with the new renderer never drew a good picture.
@@ -93,9 +111,7 @@ func _process(delta: float) -> void:
 	_window_frames += 1
 	if _window_time >= SCALE_WINDOW_S:
 		if quality >= Quality.MEDIUM and not _ci_low:
-			var viewport: Viewport = get_viewport()
-			viewport.scaling_3d_scale = next_scale(viewport.scaling_3d_scale,
-					_window_time * 1000.0 / _window_frames)
+			_adapt(_window_time * 1000.0 / _window_frames)
 		_window_time = 0.0
 		_window_frames = 0
 	if _present_errors.count >= 3 and _current_method() != "gl_compatibility":
@@ -112,8 +128,6 @@ func _process(delta: float) -> void:
 			_config.set_value("renderer", "trial", "")
 			_config.set_value("renderer", "trial_started", false)
 			_config.save(SETTINGS_PATH)
-		elif renderer_choice == "auto":
-			_consider_upgrade()
 
 
 func set_quality(value: Quality) -> void:
@@ -155,27 +169,80 @@ func set_show_fps(value: bool, store: bool = true) -> void:
 		_save()
 
 
-## The 3D resolution after a measuring window with this average frame time.
-static func next_scale(current: float, frame_ms: float) -> float:
+## The relief step after a measuring window with this average frame time.
+static func next_relief(current: int, frame_ms: float) -> int:
 	if frame_ms > SLOW_FRAME_MS:
-		return maxf(current - SCALE_STEP, MIN_SCALE)
+		return mini(current + 1, MAX_RELIEF)
 	if frame_ms < FAST_FRAME_MS:
-		return minf(current + SCALE_STEP, 1.0)
+		return maxi(current - 1, 0)
 	return current
 
 
-## "auto" picks Forward+ on strong devices and the mobile renderer elsewhere.
-## Takes effect at the next start (restart_required).
+static func msaa_for(method: String, level: int, given_up: int) -> Viewport.MSAA:
+	# MSAA costs more with Forward+, so "medium" takes 2x there; "low" uses
+	# FXAA instead.
+	var medium: Viewport.MSAA = Viewport.MSAA_2X if method == "forward_plus" else Viewport.MSAA_4X
+	var full: Viewport.MSAA = [Viewport.MSAA_DISABLED, medium, Viewport.MSAA_4X,
+			Viewport.MSAA_4X][level]
+	if given_up <= 0 or full == Viewport.MSAA_DISABLED:
+		return full
+	return Viewport.MSAA_DISABLED if level == Quality.MEDIUM else Viewport.MSAA_2X
+
+
+static func scale_for(given_up: int) -> float:
+	return maxf(1.0 - SCALE_STEP * maxi(given_up - 2, 0), MIN_SCALE)
+
+
+## Whether the reflection probe may be re-rendered as the car moves on.
+func probe_may_move() -> bool:
+	return relief < 2
+
+
+## Takes one step down or up. A device that sits on the edge would otherwise
+## flip forever (and rebuild its buffers each time), so after turning back
+## twice the steps are only taken down.
+func _adapt(frame_ms: float) -> void:
+	var next: int = next_relief(relief, frame_ms)
+	if next == relief:
+		return
+	var direction: int = signi(next - relief)
+	if direction != _relief_direction and _relief_direction != 0:
+		_relief_reversals += 1
+	if direction < 0 and _relief_reversals >= 2:
+		return
+	_relief_direction = direction
+	relief = next
+	_apply_relief(get_viewport())
+
+
+func _apply_relief(viewport: Viewport) -> void:
+	viewport.msaa_3d = msaa_for(_current_method(), quality, relief)
+	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA \
+			if quality == Quality.LOW or (relief > 0 and quality == Quality.MEDIUM) \
+			else Viewport.SCREEN_SPACE_AA_DISABLED
+	viewport.scaling_3d_scale = scale_for(relief)
+
+
+## "auto" is the project default (Forward+). Takes effect at the next start
+## (restart_required).
 func set_renderer_choice(value: String) -> void:
 	assert(value in RENDERERS)
 	renderer_choice = value
 	_save()
-	var method: String = value
-	if value == "auto":
-		method = "forward_plus" if _is_strong_device() else "mobile"
+	var method: String = "forward_plus" if value == "auto" else value
 	if method != _current_method():
 		_start_trial(method)
 	quality_changed.emit()
+
+
+static func override_selects_mobile(override_text: String) -> bool:
+	return override_text.contains("=\"mobile\"")
+
+
+## Screen space reflections and occlusion are too expensive as a phone default:
+## only on "ultra".
+static func screen_effects(method: String, level: int) -> bool:
+	return method == "forward_plus" and level >= Quality.ULTRA
 
 
 ## Adjusts every environment and sun below `root` to the quality level.
@@ -222,16 +289,22 @@ func apply_environment(world: WorldEnvironment) -> void:
 		world.set_meta("authored", world.environment)
 	var authored: Environment = world.get_meta("authored")
 	var environment: Environment = authored.duplicate()
-	var forward_plus: bool = _current_method() == "forward_plus"
+	var extras: bool = screen_effects(_current_method(), quality)
 	environment.glow_enabled = authored.glow_enabled and quality >= Quality.MEDIUM
-	environment.ssao_enabled = forward_plus and quality >= Quality.HIGH
-	environment.ssr_enabled = forward_plus and quality >= Quality.HIGH
-	environment.ssil_enabled = forward_plus and quality >= Quality.ULTRA
-	environment.volumetric_fog_enabled = forward_plus and quality >= Quality.ULTRA \
-			and authored.fog_enabled
+	environment.ssao_enabled = extras
+	environment.ssr_enabled = extras
+	environment.ssil_enabled = extras
+	environment.volumetric_fog_enabled = extras and authored.fog_enabled
 	if environment.volumetric_fog_enabled:
 		environment.volumetric_fog_density = authored.fog_density * 4.0
 		environment.volumetric_fog_albedo = authored.fog_light_color
+	var sun: DirectionalLight3D = null
+	var scene: Node = world.get_parent()
+	if scene != null:
+		var suns: Array[Node] = scene.find_children("*", "DirectionalLight3D", false, false)
+		if not suns.is_empty():
+			sun = suns[0]
+	ColorGrade.apply(environment, authored, ColorGrade.mood_of(sun))
 	world.environment = environment
 
 
@@ -241,21 +314,28 @@ func apply_sun(sun: DirectionalLight3D) -> void:
 		sun.set_meta("authored_distance", sun.directional_shadow_max_distance)
 	sun.shadow_enabled = sun.get_meta("authored_shadow") and quality >= Quality.MEDIUM
 	var distance: float = sun.get_meta("authored_distance")
-	sun.directional_shadow_max_distance = minf(distance, [30.0, 60.0, 120.0, 220.0][quality])
+	# Low suns throw long shadows: they need reach, soft edges and no visible
+	# seam between the cascades.
+	sun.directional_shadow_max_distance = minf(distance, [30.0, 90.0, 140.0, 220.0][quality])
+	sun.directional_shadow_blend_splits = quality >= Quality.HIGH
+	sun.shadow_blur = [0.5, 1.0, 1.3, 1.6][quality]
+	RenderingServer.directional_soft_shadow_filter_set_quality(
+			[RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW,
+			RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][quality])
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS \
 			if quality >= Quality.HIGH else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 
 
 func apply_viewport(viewport: Viewport) -> void:
-	# Native resolution from "medium" on; 4x MSAA is cheap on tile based phone
-	# GPUs. "low" uses FXAA instead.
-	viewport.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_4X, Viewport.MSAA_4X,
-			Viewport.MSAA_4X][quality]
-	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if quality == Quality.LOW \
-			else Viewport.SCREEN_SPACE_AA_DISABLED
+	# Native resolution from "medium" on. A new choice starts without relief.
+	relief = 0
+	_relief_reversals = 0
+	_relief_direction = 0
+	_apply_relief(viewport)
 	viewport.anisotropic_filtering_level = Viewport.ANISOTROPY_16X if quality >= Quality.MEDIUM \
 			else Viewport.ANISOTROPY_4X
-	viewport.scaling_3d_scale = [0.75, 1.0, 1.0, 1.0][quality] if _on_device else 1.0
+	if quality == Quality.LOW and _on_device:
+		viewport.scaling_3d_scale = 0.75
 	# Coarser distant meshes and smaller shadow maps on the low levels.
 	viewport.mesh_lod_threshold = [2.0, 1.0, 1.0, 0.5][quality]
 	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096, 4096][quality], true)
@@ -274,23 +354,11 @@ static func is_strong_gpu(adapter: String, system: String, memory_bytes: int) ->
 	return system == "iOS" and adapter.begins_with("Apple") and memory_bytes > 5_500_000_000
 
 
-func _is_strong_device() -> bool:
-	return _on_device and not _config.get_value("renderer", "forward_plus_broken", false) \
-			and is_strong_gpu(RenderingServer.get_video_adapter_name(), OS.get_name(),
-					OS.get_memory_info().get("physical", 0))
-
-
 func _default_quality() -> int:
 	if not OS.has_feature("mobile"):
 		return Quality.HIGH
 	return Quality.HIGH if is_strong_gpu(RenderingServer.get_video_adapter_name(), OS.get_name(),
 			OS.get_memory_info().get("physical", 0)) else Quality.MEDIUM
-
-
-func _consider_upgrade() -> void:
-	if _current_method() == "mobile" and _is_strong_device() \
-			and not _config.get_value("renderer", "vulkan_broken", false):
-		_start_trial("forward_plus")
 
 
 func _current_method() -> String:

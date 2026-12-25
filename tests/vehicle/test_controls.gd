@@ -62,6 +62,33 @@ func test_car_lights_only_light_the_cars() -> void:
 		assert_eq(light.light_cull_mask, VehicleVisuals.CAR_LAYER)
 
 
+## UX bar T10: the followed car fills 28 to 40 % of a wide phone screen,
+## standing and at speed.
+func test_followed_car_size_on_screen() -> void:
+	flat_ground()
+	var car: Vehicle = await spawn(FAST_CAR)
+	var view := SubViewport.new()
+	view.size = Vector2i(2400, 1080)
+	view.world_3d = tree.root.world_3d
+	add_node(view)
+	var camera := ChaseCamera.new()
+	camera.target = car
+	view.add_child(camera)
+	camera.current = true
+	for speed: float in [0.0, 250.0]:
+		car.speed_kmh = speed
+		for i in 40:
+			await wait_frames(1)
+			car.speed_kmh = speed
+		var half: float = (car.get_specs().track_width + 0.35) * 0.5
+		var rear: float = car.get_specs().wheelbase * 0.5 + 0.75
+		var left: float = camera.unproject_position(car.global_transform * Vector3(-half, 0.6, rear)).x
+		var right: float = camera.unproject_position(car.global_transform * Vector3(half, 0.6, rear)).x
+		var share: float = (right - left) / 2400.0
+		print("      car width on screen at %d km/h: %.0f %%" % [speed, share * 100.0])
+		assert_true(share > 0.28 and share < 0.40, "share %.2f at %d km/h" % [share, speed])
+
+
 ## Sliding backwards or spinning must not produce engine errors in the camera.
 func test_camera_survives_opposite_and_tilted_motion() -> void:
 	flat_ground()
@@ -216,3 +243,10 @@ func test_auto_throttle_and_assist_drive_the_test_track() -> void:
 	print("      %.0f m on the test loop, at most %.1f m off the middle" % [travelled, worst])
 	assert_true(travelled > 450.0, "only %f m" % travelled)
 	assert_true(worst < TestTrack.ROAD_WIDTH * 0.5, "left the road by %f" % worst)
+
+
+func test_side_blur_starts_only_at_high_speed() -> void:
+	var camera: GDScript = load("res://src/camera/chase_camera.gd")
+	assert_almost(camera.rush_for(150.0), 0.0)
+	assert_true(camera.rush_for(190.0) > 0.0 and camera.rush_for(190.0) < 1.0)
+	assert_almost(camera.rush_for(230.0), 1.0)

@@ -9,7 +9,17 @@ Stand: 24.12.2026, 21:45 UTC. Gepflegt von der UX-Session. Auftraggeber: „in a
 - Unser Stand: Schaubild `f5a58ac`, Fahr-Bilder `716c396`/`7b957ce`, Auto-Renderbilder. Nichts auf einem Handy gemessen.
 - Sortiert nach Wirkung aufs Bild. Jeder Punkt hat eine Prüfung.
 
+## Korrektur: Spielbilder statt Vorschauskript
+
+„Auto fast schwarz“ und „nur 17 % breit“ stammten aus `tools/blender/tracks/preview.gd` (eigene Kamera, eigener Lack). In den Spielbildern (`claude/driving`, `alpenpass_spiel_*`) ist der Lack rot mit Glanz und das Auto rund 29 % breit: beide Punkte sind dort erfüllt. **Kamera und Lack werden nur noch an Spielbildern bewertet.**
+
+Offen aus den Spielbildern, nach Wirkung: (1) bei 229 km/h kein Tempogefühl, das Bild wirkt wie im Stand (T1 nicht erfüllt, Fahren); (2) der Hang füllt das Bild als Sandwand, kaum Himmel (Strecken); (3) flaches Licht ohne tiefe Sonne (Strecken); (4) Lack spiegelt noch keine erkennbare Umgebung (Fahren).
+
+**T1 (Tempogefühl): Randunschärfe freigegeben** (PR #64). Rest: Stufen und Doppelbilder am Rand (Fahren). Wirkung in Bewegung ungeprüft. Die Farbkorrektur ist ebenfalls in Ordnung.
+
 ## 0. Die Straße (Auftraggeber: „Welten“ bei Auflösung und Schärfe)
+
+**Stand PR #48: Schärfe am Alpenpass freigegeben** (100-%-Ausschnitt aus dem Spiel). Offen: neutraleres Grau; Flimmern in Fahrt und Stufe „Mittel“ ungeprüft. Punkt 3 traf den Alpenpass nicht (keine Lightmap). Die Tabelle zeigt den Ausgangsbefund.
 
 Befunde aus `assets/tracks/_import/shaders/road.gdshader` und den Import-Dateien auf `main`. Die Wirkung der Änderungen ist noch nicht erprobt.
 
@@ -76,10 +86,10 @@ Verglichen mit einem Real-Racing-3-Rennbild.
 
 | Rang | Was | Prüfung | Paket |
 |---|---|---|---|
-| 1 | Serien, Kapitel und Rennen als große Bildkarten mit eigenen Renderbildern | keine reine Textkachel mehr | Menüs, Autos |
-| 2 | Hauptmenü als Übersicht: große Karte „Kampagne“ mit Auto in Szene, daneben Serien, schnelles Rennen, Garage | Bildschirmfoto neben Vorbild | Menüs |
+| 1 | ~~Serien, Kapitel und Rennen als Bildkarten~~ freigegeben (PR #63). Rest: engere Ausschnitte, mehr Bildvielfalt, später Streckenbilder aus dem Spiel | – | Menüs |
+| 2 | ~~Hauptmenü als Übersicht~~ freigegeben (PR #59) | – | – |
 | 3 | Tuningteile als Karten mit Detailbild und „2 von 3 eingebaut“, Werte mit Einheiten (km/h, s, m) oben | Bildschirmfoto | Menüs, Autos |
-| 4 | Fortschritt: Prozentband, Autozahl, Medaillenleiste | auf jeder Serienkarte | Menüs |
+| 4 | ~~Fortschritt und Medaillen auf den Karten~~ erledigt (PR #63) | – | – |
 | 5 | Feste Kopfleiste mit Guthaben, unscharfe 3D-Szene als Hintergrund | alle Menüseiten | Menüs |
 
 ## Zurückgestellt, bis das Schaubild überzeugt

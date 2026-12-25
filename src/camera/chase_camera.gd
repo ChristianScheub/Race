@@ -16,6 +16,8 @@ var target: Node3D:
 	set(value):
 		target = value
 		_snap = true
+		if target != null:
+			VehicleVisuals.set_full_detail.call_deferred(target)
 
 ## Camera shake; the settings menu may switch it off.
 var shake_enabled: bool = true
@@ -35,6 +37,8 @@ var _boost: float = 0.0
 var _was_nitro: bool = false
 var _probe: ReflectionProbe
 var _car_lights: Array[DirectionalLight3D] = []
+var _flare: LensFlare
+var _sun: DirectionalLight3D
 
 
 func _ready() -> void:
@@ -48,6 +52,8 @@ func _ready() -> void:
 	Graphics.quality_changed.connect(_update_probe)
 	_update_probe()
 	_add_car_lights.call_deferred()
+	_flare = LensFlare.new()
+	add_child(_flare)
 
 
 ## Photographer's lights that only touch the cars: a soft fill from behind the
@@ -56,7 +62,9 @@ func _ready() -> void:
 func _add_car_lights() -> void:
 	var sun_energy: float = 0.0
 	for node: Node in get_tree().root.find_children("*", "DirectionalLight3D", true, false):
-		sun_energy = maxf(sun_energy, (node as DirectionalLight3D).light_energy)
+		if (node as DirectionalLight3D).light_energy > sun_energy:
+			sun_energy = (node as DirectionalLight3D).light_energy
+			_sun = node
 	var strength: float = clampf(1.15 - sun_energy, 0.1, 1.0)
 	# pitch, yaw relative to the camera, energy, colour
 	for setup: Array in [[-25.0, 30.0, 0.9, Color("#cfd8ff")], [-30.0, 195.0, 1.6, Color("#ffd9b0")]]:
@@ -147,16 +155,24 @@ func _process(delta: float) -> void:
 		at += Vector3(sin(_time * 47.0), sin(_time * 61.0 + 1.7), 0.0) * shake
 	if _probe != null:
 		var spot: Vector3 = car.origin + Vector3.UP * 1.4
-		if _snap or _probe.global_position.distance_to(spot) > (5.0 if Graphics.quality >= Graphics.Quality.HIGH else 11.0):
+		var step: float = 5.0 if Graphics.quality >= Graphics.Quality.HIGH else 11.0
+		if _snap or (Graphics.probe_may_move() and _probe.global_position.distance_to(spot) > step):
 			_probe.global_position = spot
 	_impact = move_toward(_impact, 0.0, delta * 2.5)
 	look_at_from_position(at, look, Vector3.UP)
-	# Barely any blur in normal driving, so the track stays crisp; it is the
-	# nitro that smears the edges.
-	_blur.amount = speed_factor * 0.2 + _boost * 0.8 if motion_blur_enabled else 0.0
+	# The road stays sharp: only nitro smears towards the edges, and at high
+	# speed just the outer sides of the picture.
+	_blur.amount = _boost * 0.8 if motion_blur_enabled else 0.0
+	_blur.rush = rush_for(speed) if motion_blur_enabled else 0.0
 	_blur.boost = _boost
 	_keep_car_sharp(car)
+	_flare.update(self, _sun if is_instance_valid(_sun) else null, delta)
 	_snap = false
+
+
+## Strength of the side blur at this speed, 0..1.
+static func rush_for(kmh: float) -> float:
+	return smoothstep(170.0, 215.0, kmh)
 
 
 func _keep_car_sharp(car: Transform3D) -> void:
