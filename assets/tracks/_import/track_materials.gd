@@ -73,7 +73,7 @@ static func _mountains(tex: Callable, make: Callable, lit: Callable) -> Dictiona
 		"cliff": make.call("terrain", {"grass_map": tex.call("grass_albedo.jpg"),
 				"grass_normal": tex.call("grass_normal.jpg"), "rock_map": tex.call("rock_albedo.jpg"),
 				"snow_map": tex.call("snow_albedo.jpg"), "noise_map": tex.call("noise.jpg"), "rock_normal": tex.call("rock_normal.jpg"), "all_rock": 1.0,
-				"rock_tint": Color(1.25, 1.22, 1.18)}),
+				"rock_tint": Color(0.72, 0.72, 0.72)}),
 		"concrete": lit.call("concrete_albedo.jpg", "concrete_normal.jpg", {"roughness": 0.85}),
 		"wood": lit.call("concrete_albedo.jpg", "concrete_normal.jpg", {"roughness": 0.8, "tint": Color(0.45, 0.27, 0.15)}),
 		"steel": lit.call("metal_albedo.jpg", "metal_normal.jpg", {"roughness": 0.38, "metallic": 0.75}),
@@ -97,10 +97,11 @@ static func _mountains(tex: Callable, make: Callable, lit: Callable) -> Dictiona
 			var material := result[key] as ShaderMaterial
 			material.set_shader_parameter("occlusion_map", tex.call("occlusion.png"))
 			material.set_shader_parameter("occlusion_rect", Vector4(rect[0], rect[1], rect[2], rect[3]))
-	for card: String in ["fir_a", "fir_b", "quiver", "shrub", "tuft"]:
+	for card: String in ["fir_a", "fir_b", "quiver", "shrub", "tuft", "leaf_a", "pine_a"]:
 		if ResourceLoader.exists("%s/%s.png" % [folder, card]):
 			result[card] = lit.call(card + ".png", "", {"roughness": 1.0, "cutout": 0.45, "foliage": 1.0,
-					"tint": Color(0.45, 0.52, 0.34) if card == "tuft" else Color(0.85, 0.92, 0.72)})
+					"tint": {"tuft": Color(0.45, 0.52, 0.34), "fir_b": Color(0.7, 0.76, 0.66), "leaf_a": Color(0.82, 0.8, 0.5),
+							"pine_a": Color(0.72, 0.8, 0.7)}.get(card, Color(0.85, 0.92, 0.72))})
 	for model: String in ["rock_moss_set_01", "boulder_01", "namaqualand_boulder_02", "namaqualand_boulder_05",
 			"concrete_road_barrier", "old_tyre"]:
 		if ResourceLoader.exists("%s/%s_albedo.jpg" % [folder, model]):
