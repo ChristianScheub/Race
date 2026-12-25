@@ -7,8 +7,10 @@ and orientation for the game, materials, wheels, interior and driver, lamp insid
 the invented Valden mark. Not part of the game yet.
 """
 
+import json
 import os
 import sys
+from pathlib import Path
 
 import bpy
 import bmesh  # noqa: I001 - only importable after bpy
@@ -23,12 +25,17 @@ import depth  # noqa: E402
 import lod  # noqa: E402
 import details  # noqa: E402
 import sedan  # noqa: E402
+import shadow  # noqa: E402
 import sources  # noqa: E402
 import textures  # noqa: E402
 import variants  # noqa: E402
 from kit import Kit, Surface, material  # noqa: E402
 
 LENGTH_M = 4.85
+GAME_DATA = {"id": "valden", "name": "Valden S 30", "class": "B",
+             "model": "res://assets/cars/valden/valden.glb", "mass_kg": 1750,
+             "top_speed_kmh": 250, "accel_0_100_s": 5.3, "handling": 0.74, "braking": 0.76,
+             "nitro": 0.55, "price": 52000, "default_color": "#8a9096"}
 ROLES = {   # source object -> material
     "Object_70": "paint", "Object_74": "trim_gloss", "Object_80": "glass",
     "Object_90": "trim_gloss", "Object_92": "trim_mechanical", "Object_76": "trim_mechanical",
@@ -401,6 +408,22 @@ def build():
     return body, wheels
 
 
+def install(body, wheels):
+    """Put the car into the game: models, contact shadow and data file."""
+    root = Path(sedan.ROOT)
+    out = root / "assets" / "cars" / "valden"
+    out.mkdir(parents=True, exist_ok=True)
+    bpy.ops.export_scene.gltf(filepath=str(out / "valden.glb"), export_format="GLB",
+                              export_yup=True, export_animations=False, export_normals=True,
+                              export_texcoords=True)
+    print("SALOON far", lod.export_far(body, wheels, out / "valden_far.glb"))
+    fl, rl, fr = (wheels[n].location for n in ("Wheel_FL", "Wheel_RL", "Wheel_FR"))
+    data = dict(GAME_DATA, wheelbase_m=round(fl.y - rl.y, 3), track_width_m=round(fr.x - fl.x, 3),
+                wheel_radius_m=round(fl.z, 3))
+    (root / "data" / "cars" / "valden.json").write_text(json.dumps(data, indent=2) + "\n")
+    shadow.bake(out / "valden_shadow.png")
+
+
 def main():
     args = sys.argv[1:]
     out = args[args.index("--out") + 1] if "--out" in args else os.path.join(
@@ -415,6 +438,8 @@ def main():
         bpy.ops.export_scene.gltf(filepath=glb, export_format="GLB")
         far = lod.export_far(body, wheels, glb.replace(".glb", "_far.glb"))
         print(f"SALOON far {far} triangles, body materials {len(body.material_slots)}")
+    if "--install" in args:
+        install(body, wheels)
     if "--render" in args:
         import render
         os.makedirs(out, exist_ok=True)
