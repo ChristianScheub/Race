@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://btf4nvpnb3f0k"
-path.s3tc="res://.godot/imported/asphalt_normal.jpg-a2dc89293bb0cb3cbd58c59fd09374c9.s3tc.ctex"
-path.etc2="res://.godot/imported/asphalt_normal.jpg-a2dc89293bb0cb3cbd58c59fd09374c9.etc2.ctex"
+path.bptc="res://.godot/imported/asphalt_normal.jpg-a2dc89293bb0cb3cbd58c59fd09374c9.bptc.ctex"
+path.astc="res://.godot/imported/asphalt_normal.jpg-a2dc89293bb0cb3cbd58c59fd09374c9.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tracks/desert_loop/tex/asphalt_normal.jpg"
-dest_files=["res://.godot/imported/asphalt_normal.jpg-a2dc89293bb0cb3cbd58c59fd09374c9.s3tc.ctex", "res://.godot/imported/asphalt_normal.jpg-a2dc89293bb0cb3cbd58c59fd09374c9.etc2.ctex"]
+dest_files=["res://.godot/imported/asphalt_normal.jpg-a2dc89293bb0cb3cbd58c59fd09374c9.bptc.ctex", "res://.godot/imported/asphalt_normal.jpg-a2dc89293bb0cb3cbd58c59fd09374c9.astc.ctex"]
 
 [params]
 

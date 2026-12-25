@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://sy22jglik6ck"
-path.s3tc="res://.godot/imported/asphalt_normal.jpg-0f5f5c1ccf3a3609a30016d89f8f0c5e.s3tc.ctex"
-path.etc2="res://.godot/imported/asphalt_normal.jpg-0f5f5c1ccf3a3609a30016d89f8f0c5e.etc2.ctex"
+path.bptc="res://.godot/imported/asphalt_normal.jpg-0f5f5c1ccf3a3609a30016d89f8f0c5e.bptc.ctex"
+path.astc="res://.godot/imported/asphalt_normal.jpg-0f5f5c1ccf3a3609a30016d89f8f0c5e.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tracks/harbor_night/tex/asphalt_normal.jpg"
-dest_files=["res://.godot/imported/asphalt_normal.jpg-0f5f5c1ccf3a3609a30016d89f8f0c5e.s3tc.ctex", "res://.godot/imported/asphalt_normal.jpg-0f5f5c1ccf3a3609a30016d89f8f0c5e.etc2.ctex"]
+dest_files=["res://.godot/imported/asphalt_normal.jpg-0f5f5c1ccf3a3609a30016d89f8f0c5e.bptc.ctex", "res://.godot/imported/asphalt_normal.jpg-0f5f5c1ccf3a3609a30016d89f8f0c5e.astc.ctex"]
 
 [params]
 
