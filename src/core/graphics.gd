@@ -7,6 +7,8 @@ extends Node
 ## a scene with its own environment and lights.
 
 signal quality_changed
+## A step of picture quality was given up or taken back to hold the frame rate.
+signal relief_changed
 
 enum Quality { LOW, MEDIUM, HIGH, ULTRA }
 
@@ -31,6 +33,11 @@ const FAST_FRAME_MS: float = 17.2
 const MIN_SCALE: float = 0.65
 const SCALE_STEP: float = 0.05
 const MAX_RELIEF: int = 9
+## Steps above the 1080 lines towards the screen's own resolution, taken while
+## frames arrive at the display rate.
+const SHARP_STEPS: int = 4
+## Longer windows are loading hitches and say nothing about the picture.
+const HITCH_MS: float = 200.0
 const SKY_BOOST: float = 1.4
 const SCALE_WINDOW_S: float = 2.0
 
@@ -179,7 +186,7 @@ static func next_relief(current: int, frame_ms: float) -> int:
 	if frame_ms > SLOW_FRAME_MS:
 		return mini(current + 1, MAX_RELIEF)
 	if frame_ms < FAST_FRAME_MS:
-		return maxi(current - 1, 0)
+		return maxi(current - 1, -SHARP_STEPS)
 	return current
 
 
@@ -203,6 +210,21 @@ static func native_scale(lines: float) -> float:
 	return 1.0 if lines <= MAX_LINES else MAX_LINES / lines
 
 
+## The share of the screen's resolution after `given_up` steps: negative steps
+## climb from the 1080-line share `base` towards native.
+static func scale_at(base: float, given_up: int) -> float:
+	if given_up >= 0:
+		return base * scale_for(given_up)
+	return lerpf(base, 1.0, minf(float(-given_up) / SHARP_STEPS, 1.0))
+
+
+## Road reflections and water (tracks): 0 off, 1 the cheap form, 2 full.
+func reflection_level() -> int:
+	if quality == Quality.LOW or relief >= 5:
+		return 0
+	return 1 if quality == Quality.MEDIUM or relief >= 2 else 2
+
+
 ## Whether the reflection probe may be re-rendered as the car moves on.
 func probe_may_move() -> bool:
 	return relief < 2
@@ -212,6 +234,8 @@ func probe_may_move() -> bool:
 ## flip forever (and rebuild its buffers each time), so after turning back
 ## twice the steps are only taken down.
 func _adapt(frame_ms: float) -> void:
+	if frame_ms > HITCH_MS:
+		return
 	var next: int = next_relief(relief, frame_ms)
 	if next == relief:
 		return
@@ -223,6 +247,7 @@ func _adapt(frame_ms: float) -> void:
 	_relief_direction = direction
 	relief = next
 	_apply_relief(get_viewport())
+	relief_changed.emit()
 
 
 func _apply_relief(viewport: Viewport) -> void:
@@ -236,7 +261,7 @@ func _apply_relief(viewport: Viewport) -> void:
 				DisplayServer.window_get_size().y)))
 		if quality == Quality.LOW:
 			base *= 0.75
-	viewport.scaling_3d_scale = base * scale_for(relief)
+	viewport.scaling_3d_scale = scale_at(base, relief)
 	var atlas: int = [1024, 2048, 4096, 4096][quality]
 	RenderingServer.directional_shadow_atlas_set_size(
 			atlas if relief < 3 else mini(atlas, 1024), true)
@@ -261,7 +286,7 @@ func set_renderer_choice(value: String) -> void:
 ## Ambient occlusion grounds walls, stands and houses: from "high" on. It is the
 ## first thing a slow device gives up again, together with MSAA.
 static func ambient_occlusion(method: String, level: int, given_up: int) -> bool:
-	return method == "forward_plus" and level >= Quality.HIGH and given_up == 0
+	return method == "forward_plus" and level >= Quality.HIGH and given_up <= 0
 
 
 ## Screen space reflections and indirect light are too expensive as a phone
