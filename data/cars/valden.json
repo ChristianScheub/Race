@@ -1,0 +1,17 @@
+{
+  "id": "valden",
+  "name": "Valden S 30",
+  "class": "B",
+  "model": "res://assets/cars/valden/valden.glb",
+  "mass_kg": 1750,
+  "top_speed_kmh": 250,
+  "accel_0_100_s": 5.3,
+  "handling": 0.74,
+  "braking": 0.76,
+  "nitro": 0.55,
+  "price": 52000,
+  "default_color": "#8a9096",
+  "wheelbase_m": 3.022,
+  "track_width_m": 1.576,
+  "wheel_radius_m": 0.369
+}
