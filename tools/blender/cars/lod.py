@@ -1,7 +1,7 @@
 """Phone budgets for a finished car: fewer materials and triangles, plus a far model.
 
 Main model: at most 150k triangles, 15 body materials and 3 wheel materials. Far model
-(<id>_far.glb, shown from about 25 m): at most 10k triangles and the materials paint, glass,
+(<id>_far.glb, shown from about 25 m): about 10k triangles and the materials paint, glass,
 trim, rim, light_front and light_rear only, without interior or lamp covers.
 """
 
@@ -25,12 +25,11 @@ MERGE = {name: "trim" for name in (
     "trim_interior2", "trim_diffuser", "trim_carbon", "trim_driver_suit")}
 MERGE.update({"trim_mirror": "trim_chrome", "trim_hardware": "trim_chrome",
               "trim_driver_visor": "trim_gloss", "trim_lamp": "trim_gloss",
-              "trim_lamp_red": "trim_gloss", "trim_driver_stripe": "trim_leather",
-              "rim_caliper": "trim_leather"})
+              "trim_lamp_red": "trim_gloss", "trim_driver_stripe": "trim_leather"})
 # dropped from the far model altogether
 FAR_DROP = ("trim_driver", "trim_interior", "trim_leather", "trim_panel", "trim_floor",
             "trim_dash", "trim_hardware", "trim_lens", "trim_lamp", "rim_caliper")
-FAR_BODY = {"paint": 5200, "glass": 900, "trim": 900, "gloss": 1200, "light_front": 250,
+FAR_BODY = {"paint": 4200, "glass": 700, "trim": 800, "gloss": 900, "light_front": 250,
             "light_rear": 250}
 
 
@@ -140,6 +139,8 @@ def optimise(body, wheels):
         spinning[wheel_name] = split
     body = _join(body_parts, name)
     _assign(body, MERGE)
+    if len(body.material_slots) > 15:   # the helmet can share the chrome before a light does
+        _assign(body, {"trim_driver_helmet": "trim_chrome"})
     for wheel_name, parts in spinning.items():
         for mat, part in parts.items():
             ratio = KEEP.get(mat, 1.0)
@@ -173,7 +174,11 @@ def _prune(ob, smallest, ceiling=None):
                     todo.append(other)
         size = max(max(v.co[i] for v in island) - min(v.co[i] for v in island) for i in range(3))
         low = min(v.co.z for v in island)
-        if size < smallest or (ceiling is not None and low > ceiling):
+        if _is_wing([v.co for v in island]):    # rebuilt from hulls, not crushed
+            doomed += island
+            continue
+        inside = ceiling is not None and low > ceiling and max(v.co.y for v in island) > -1.2
+        if size < smallest or inside:       # whatever is high up at the tail is a wing
             doomed += island
     bmesh.ops.delete(bm, geom=doomed, context="VERTS")
     bm.to_mesh(ob.data)
@@ -219,6 +224,108 @@ def _far_wheel(wheel, name, trim, rim, sides=18):
     return ob
 
 
+def _islands(me, faces):
+    """Groups of connected faces, as lists of vertex positions."""
+    parent = {}
+
+    def root(i):
+        while parent.setdefault(i, i) != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for p in faces:
+        for i in p.vertices[1:]:
+            parent[root(i)] = root(p.vertices[0])
+    groups = {}
+    for i in list(parent):
+        groups.setdefault(root(i), []).append(me.vertices[i].co)
+    return list(groups.values())
+
+
+def _faces_of(body, prefix):
+    slots = [s.material.name for s in body.material_slots]
+    wanted = {i for i, n in enumerate(slots) if n.startswith(prefix)}
+    return [p for p in body.data.polygons if p.material_index in wanted]
+
+
+def _box(points):
+    return ([min(p[i] for p in points) for i in range(3)],
+            [max(p[i] for p in points) for i in range(3)])
+
+
+def _solid(name, verts, faces, mat):
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    me.materials.append(mat)
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+def _is_wing(points):
+    """A loose part high above the tail: wing blade, end plate or upright."""
+    lo, hi = _box(points)
+    return hi[1] < -1.2 and lo[2] > 0.75 and max(b - a for a, b in zip(lo, hi)) > 0.08
+
+
+def _far_wing(body, materials):
+    """Each wing part as its convex hull: a few faces, and the outline stays."""
+    parts = []
+    for prefix, mat in materials:
+        faces = [p for p in _faces_of(body, prefix) if p.center.y < -1.0 and p.center.z > 0.75]
+        for points in _islands(body.data, faces):
+            if not _is_wing(points):
+                continue
+            bm = bmesh.new()
+            for point in points:
+                bm.verts.new(point)
+            hull = bmesh.ops.convex_hull(bm, input=bm.verts)
+            bmesh.ops.delete(bm, geom=[g for g in hull["geom_interior"]
+                                       if isinstance(g, bmesh.types.BMVert)], context="VERTS")
+            bmesh.ops.dissolve_limit(bm, angle_limit=0.12, verts=bm.verts, edges=bm.edges)
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+            me = bpy.data.meshes.new("wing")
+            bm.to_mesh(me)
+            bm.free()
+            me.materials.append(mat)
+            ob = bpy.data.objects.new("wing", me)
+            bpy.context.scene.collection.objects.link(ob)
+            parts.append(ob)
+    return parts
+
+
+def _far_rear(body, plate_mat, pipe_mat, sides=8):
+    """What the eye misses first on a distant tail: the bright plate and the pipe ends."""
+    parts = []
+    plate = [body.data.vertices[i].co for p in _faces_of(body, "trim_plate") if p.center.y < 0
+             for i in p.vertices]
+    if plate:
+        lo, hi = _box(plate)
+        y = lo[1] - 0.006
+        parts.append(_solid("plate", [(lo[0], y, lo[2]), (hi[0], y, lo[2]), (hi[0], y, hi[2]),
+                                      (lo[0], y, hi[2])], [(0, 1, 2, 3)], plate_mat))
+    tail = min(v.co.y for v in body.data.vertices)
+    low = [p for p in _faces_of(body, "trim_chrome")
+           if p.center.y < tail + 0.4 and p.center.z < 0.45]
+    pipes = []
+    for points in _islands(body.data, low):
+        lo, hi = _box(points)
+        if hi[0] - lo[0] > 0.25 or hi[2] - lo[2] < 0.03:      # trim strips, not pipes
+            continue
+        centre = [(a + b) / 2 for a, b in zip(lo, hi)]
+        if not any(abs(centre[0] - c[0]) < 0.05 and abs(centre[2] - c[2]) < 0.05 for c, _ in pipes):
+            pipes.append((centre, (lo, hi)))
+    for centre, (lo, hi) in pipes:
+        rx, rz = (hi[0] - lo[0]) / 2, (hi[2] - lo[2]) / 2
+        verts = [(centre[0] + rx * math.cos(k / sides * math.tau), y,
+                  centre[2] + rz * math.sin(k / sides * math.tau))
+                 for y in (lo[1], lo[1] + 0.12) for k in range(sides)]
+        faces = [(k, (k + 1) % sides, (k + 1) % sides + sides, k + sides) for k in range(sides)]
+        parts.append(_solid("pipe", verts, faces, pipe_mat))
+    return parts
+
+
 def export_far(body, wheels, path):
     """Write the far model, built from copies; the main model is left as it is."""
     scene = bpy.context.scene
@@ -249,6 +356,8 @@ def export_far(body, wheels, path):
             _prune(part, 0.35, 0.72)
         elif target == "gloss":
             _prune(part, 0.6)
+        elif target == "paint":
+            _prune(part, 0.0)
         name = "trim" if target == "gloss" else target
         part.data.materials.clear()
         part.data.materials.append(plain.get(name) or bpy.data.materials[name])
@@ -256,6 +365,11 @@ def export_far(body, wheels, path):
             p.material_index = 0
         _decimate(part, FAR_BODY[target] / max(1, triangles(part)))
         groups.append(part)
+    # "light_front" is the bright surface among the allowed far materials
+    groups += _far_rear(originals[0], bpy.data.materials["light_front"],
+                        bpy.data.materials["light_front"])
+    groups += _far_wing(originals[0], (("trim", bpy.data.materials["trim"]),
+                                       ("paint", bpy.data.materials["paint"])))
     joined = _join(groups, "Body")
     _assign(joined, {})
     joined.name = "Body"
@@ -267,7 +381,7 @@ def export_far(body, wheels, path):
     renamed, stand_ins = [], []
     for name, colour, metallic, roughness, alpha in (
             ("paint", (0.3, 0.3, 0.3), 0.8, 0.3, 1.0), ("glass", (0.01, 0.014, 0.018), 0.0, 0.05, 0.85),
-            ("trim", (0.004, 0.004, 0.005), 0.0, 0.75, 1.0), ("rim", (0.12, 0.13, 0.14), 1.0, 0.35, 1.0),
+            ("trim", (0.004, 0.004, 0.005), 0.0, 0.75, 1.0), ("rim", (0.16, 0.17, 0.18), 1.0, 0.35, 1.0),
             ("light_front", (0.6, 0.65, 0.7), 0.0, 0.2, 1.0),
             ("light_rear", (0.25, 0.0, 0.0), 0.0, 0.2, 1.0)):
         real = bpy.data.materials["far_glass" if name == "glass" else name]
