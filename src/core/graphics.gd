@@ -325,9 +325,17 @@ func apply_environment(world: WorldEnvironment) -> void:
 	# Distance takes on the colour of the sky, so that far and near belong to
 	# the same picture. Nights keep their own fog.
 	if quality >= Quality.MEDIUM and authored.fog_enabled and mood != "night":
-		environment.fog_density = maxf(authored.fog_density, 0.00035)
-		environment.fog_aerial_perspective = 0.5
+		environment.fog_density = maxf(authored.fog_density, 0.001 if mood == "day" else 0.00035)
+		environment.fog_aerial_perspective = 0.7 if mood == "day" else 0.5
 		environment.fog_sun_scatter = 0.12
+	# Daylight as in the photo test (tools/spike/photo): AgX with its contrast
+	# raised, shadows lifted so that trees and walls keep their detail.
+	if mood == "day":
+		environment.tonemap_mode = Environment.TONE_MAPPER_AGX
+		environment.tonemap_agx_contrast = 1.45
+		environment.tonemap_exposure = authored.tonemap_exposure * 1.3
+		environment.ambient_light_energy = authored.ambient_light_energy * 1.6
+		environment.glow_hdr_threshold = 1.6
 	# A finer copy of the sky for ambient light and reflections.
 	if quality >= Quality.HIGH and environment.sky != null:
 		environment.sky.radiance_size = Sky.RADIANCE_SIZE_256
