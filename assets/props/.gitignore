@@ -1,0 +1,4 @@
+# written by the Godot import; the models carry their textures
+*.import
+*.jpg
+*.png

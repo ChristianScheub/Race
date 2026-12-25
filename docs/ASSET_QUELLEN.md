@@ -89,3 +89,7 @@ Wird von `fetch.sh` geladen und liegt nicht im Repo; die Bilder in `docs/preview
 |---|---|---|
 | HDRI | Tief Etz (`tief_etz`, 4k und 8k) | Adrian Kubasa |
 | Asphalt | Asphalt 02 (`asphalt_02`, 4k) | Rob Tuytel |
+
+## Randmodelle (`assets/props/`)
+
+Selbst modelliert (`tools/blender/props/build.py`). Die Fototexturen sind alle CC0 von [Poly Haven](https://polyhaven.com) und werden beim Bauen geladen: `box_profile_metal_sheet`, `rusty_metal_02`, `rubber_tiles`, `painted_concrete`, `weathered_brown_planks`, `distressed_painted_planks`, `worn_corrugated_iron`. Vorschaubilder vor `quarry_01` (CC0).
