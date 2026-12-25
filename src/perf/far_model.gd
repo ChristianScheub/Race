@@ -8,6 +8,9 @@ extends RefCounted
 ## so the margin only keeps a car at the border from flickering.
 const DISTANCE: float = 45.0
 const MARGIN: float = 2.0
+## The light model draws the number plate with the headlight material, which
+## reads as a white bar. The plate of the full model is mostly dark with orange.
+const PLATE: Color = Color("#5a4636")
 
 
 static func path_for(car: Dictionary) -> String:
@@ -45,6 +48,10 @@ static func attach(vehicle: Node, car: Dictionary, path: String = "") -> Node3D:
 				instance.set_surface_override_material(surface, visuals.paint)
 			elif material.resource_name == "light_rear" and tail != null:
 				instance.set_surface_override_material(surface, tail)
+			elif material.resource_name == "light_front" and material is BaseMaterial3D:
+				var plate := material.duplicate() as BaseMaterial3D
+				plate.albedo_color = PLATE
+				instance.set_surface_override_material(surface, plate)
 	visuals.add_child(far)
 	return far
 
