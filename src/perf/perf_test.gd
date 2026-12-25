@@ -151,14 +151,16 @@ func _report() -> PackedStringArray:
 		"%.0f fps im Mittel   ·   schlechtestes 1 %%: %.0f fps" % [result["fps"], result["low"]],
 		"3D %d×%d (%d %% von %d×%d)" % [roundi(window.x * scale), roundi(window.y * scale),
 				roundi(scale * 100.0), roundi(window.x), roundi(window.y)],
-		"%s · Stufe %s · Entlastung %d bis %d (unter 0 = schärfer)" % [
+		"%s · Stufe %s · Automatik: %d gespart, %d schärfer" % [
 				RenderingServer.get_current_rendering_method(),
-				Graphics.QUALITY_NAMES[Graphics.quality], _relief_least, _relief_most],
+				Graphics.QUALITY_NAMES[Graphics.quality], maxi(_relief_most, 0),
+				maxi(-_relief_least, 0)],
 		"Zeichenaufrufe laut Godot %d (höchstens %d)" % [roundi(float(_draws) / frames), _draws_most],
 		"Dreiecke %d Tsd. (höchstens %d Tsd.)" % [roundi(_triangles / 1000.0 / frames),
 				roundi(_triangles_most / 1000.0)],
-		"je Bild: GPU %.1f ms · Renderer-CPU %.1f ms · Skripte %.1f ms · Physik %.1f ms" % [
-				_gpu_ms / frames, _cpu_ms / frames, _script_ms / frames, _physics_ms / frames],
+		("je Bild: GPU %.1f ms · Renderer-CPU %.1f ms · Skripte %.1f ms · Physik %.1f ms" % [
+				_gpu_ms / frames, _cpu_ms / frames, _script_ms / frames,
+				_physics_ms / frames]).replace(".", ","),
 		"Ruckler über %d ms: %d · Texturen %d MB · %s" % [roundi(STUTTER_MS), result["stutters"],
 				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)
 				/ 1000000, RenderingServer.get_video_adapter_name()],
