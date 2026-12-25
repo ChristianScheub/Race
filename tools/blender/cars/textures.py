@@ -33,8 +33,8 @@ def arc_text(img, text, radius, centre_deg, size, fill):
 
 def tire_lettering(mode, fill):
     img = Image.new(mode, (1024, 1024), 0)
-    arc_text(img, "AXON  SPORT", 458, 270, 46, fill)
-    arc_text(img, "AXON  SPORT", 458, 90, 46, fill)
+    arc_text(img, "PICCO  SPORT", 458, 270, 46, fill)
+    arc_text(img, "PICCO  SPORT", 458, 90, 46, fill)
     arc_text(img, "255/40 R19  100Y", 424, 0, 30, fill)
     arc_text(img, "TUBELESS  RADIAL", 424, 180, 28, fill)
     return img
