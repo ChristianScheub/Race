@@ -178,6 +178,7 @@ class Alpine(Harbor):
         xs, zs = np.arange(lo[0], hi[0] + 7, 7.0), np.arange(lo[1], hi[1] + 7, 7.0)
         gx, gz, h, dist = self.heights(xs, zs, 0.55)
         self.grid = (xs, zs, h)
+        self.skirt(gx, gz, h)
         cd = (dist[:-1, :-1] + dist[1:, 1:]) / 2
         near = cd < 45
         self.grid_object("Ground-col", gx, gz, h, near)
@@ -187,6 +188,23 @@ class Alpine(Harbor):
                 part = ~near[i:i + block, j:j + block]
                 self.grid_object(f"Terrain_{i}_{j}", gx[i:i + block + 1, j:j + block + 1],
                                  gz[i:i + block + 1, j:j + block + 1], h[i:i + block + 1, j:j + block + 1], part)
+    def skirt(self, gx, gz, h):
+        """Coarse ground from the edge of the terrain out to the horizon. It only ever falls, so it
+        closes the world below the horizon without raising model hills into the sky photo."""
+        lo_x, hi_x, lo_z, hi_z = gx[0, 0], gx[0, -1], gz[0, 0], gz[-1, 0]
+        step, reach = 30.0, 1500.0
+        xs = np.concatenate([np.arange(lo_x - reach, lo_x, step * 3), np.arange(lo_x, hi_x, step), [hi_x],
+                             np.arange(hi_x + step, hi_x + reach, step * 3)])
+        zs = np.concatenate([np.arange(lo_z - reach, lo_z, step * 3), np.arange(lo_z, hi_z, step), [hi_z],
+                             np.arange(hi_z + step, hi_z + reach, step * 3)])
+        fx, fz = np.meshgrid(xs, zs)
+        ix = np.clip(np.searchsorted(gx[0], fx), 0, gx.shape[1] - 1)
+        iz = np.clip(np.searchsorted(gz[:, 0], fz), 0, gz.shape[0] - 1)
+        out = np.hypot(np.maximum(np.maximum(lo_x - fx, fx - hi_x), 0), np.maximum(np.maximum(lo_z - fz, fz - hi_z), 0))
+        fh = h[iz, ix] - 0.4 - 0.015 * out
+        inside = (fx[:-1, :-1] >= lo_x) & (fx[1:, 1:] <= hi_x) & (fz[:-1, :-1] >= lo_z) & (fz[1:, 1:] <= hi_z)
+        self.grid_object("Skirt", fx, fz, fh, ~inside)
+
     def height(self, x, z):
         xs, zs, h = self.grid
         fx = np.clip((x - xs[0]) / (xs[1] - xs[0]), 0, len(xs) - 1.001)
