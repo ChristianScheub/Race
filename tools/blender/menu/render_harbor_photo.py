@@ -106,8 +106,8 @@ class Containers:
         self.side = corrugated(LENGTH - 0.3, HEIGHT - 0.3)
         self.end = corrugated(WIDTH - 0.3, HEIGHT - 0.3)
 
-    def put(self, x, y, turn, level, paint):
-        base = Matrix.Translation((x, y, level * HEIGHT)) @ Matrix.Rotation(turn, 4, "Z")
+    def put(self, x, y, turn, level, paint, z=None):
+        base = Matrix.Translation((x, y, level * HEIGHT if z is None else z)) @ Matrix.Rotation(turn, 4, "Z")
 
         def add(mesh, mat, matrix):
             obj = bpy.data.objects.new("container", mesh)
@@ -169,6 +169,86 @@ def crane(x, y, turn, mat, lamp):
         flood(p(dx, -6.6, 33.2), (0, -1, -1.2), 1400, (1.0, 0.82, 0.55), 1.0)
 
 
+def hull(mat, points, low, high, name="hull"):
+    """A prism over the (x, y) outline, from height low to high."""
+    bm = bmesh.new()
+    bottom = [bm.verts.new((x, y, low)) for x, y in points]
+    top = [bm.verts.new((x, y, high)) for x, y in points]
+    for i in range(len(points)):
+        j = (i + 1) % len(points)
+        bm.faces.new((bottom[i], bottom[j], top[j], top[i]))
+    bm.faces.new(top)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    return link(mesh, mat, name)
+
+
+def ship(boxes, x, stern, windows, lamp_red):
+    """A feeder ship seen from the quay: dark hull, red waterline, deck cargo
+    and a lit bridge at the stern."""
+    black = material("hull", (0.012, 0.016, 0.026), 0.5, 0.32, grime=0.5)
+    red = material("waterline", (0.22, 0.014, 0.01), 0.2, 0.4, grime=0.5)
+    white = material("bridge", (0.5, 0.5, 0.48), 0.1, 0.4, grime=0.3)
+    rail = material("rail", (0.3, 0.3, 0.3), 0.8, 0.35)
+    bow = stern + 82.0
+    outline = [(x - 7, stern), (x + 7, stern), (x + 7, bow - 16), (x, bow), (x - 7, bow - 16)]
+    hull(red, outline, -1.6, -0.2)
+    hull(black, outline, -0.2, 4.6)
+    for y in range(int(stern) + 2, int(bow) - 18, 2):
+        beam((x - 7, y, 4.6), (x - 7, y, 5.6), 0.08, rail)
+    beam((x - 7, stern, 5.6), (x - 7, bow - 16, 5.6), 0.08, rail)
+    for y in range(int(stern) + 4, int(bow) - 18, 3):  # portholes and deck lamps
+        box((0.1, 0.35, 0.35), (x - 7.05, y, 2.6), windows[0])
+        if y % 4 == 0:
+            box((0.2, 0.2, 0.2), (x - 7.0, y, 5.75), windows[1])
+    for i in range(4):
+        for level in range(random.choice((1, 2, 2, 3))):
+            base = Matrix.Translation((x - 1.5, stern + 24.0 + i * 13.0, 4.6 + level * HEIGHT))
+            boxes.put(base.translation.x, base.translation.y, math.pi / 2, 0, random.choice(boxes.paints), base.translation.z)
+    for k, (depth, width, low, high) in enumerate(((13.0, 12.0, 4.6, 8.0), (11.0, 11.0, 8.0, 11.0), (9.0, 13.0, 11.0, 13.6))):
+        box((width, depth, high - low), (x, stern + 9.0, (low + high) / 2), white)
+        for n in range(int(depth / 1.15)):
+            if k == 2 or random.random() < 0.6:
+                box((0.08, 0.75, 0.75), (x - width / 2 - 0.05, stern + 9.0 - depth / 2 + 0.8 + n * 1.15, low + 1.7),
+                    windows[0 if k < 2 else 1])
+    box((2.4, 3.0, 3.6), (x + 1.0, stern + 6.0, 15.4), red)
+    for y, z in ((stern + 9.0, 17.5), (bow - 8.0, 12.0)):
+        beam((x, y, 13.0 if y < bow - 20 else 4.6), (x, y, z), 0.2, rail)
+        box((0.35, 0.35, 0.35), (x, y, z + 0.2), lamp_red)
+    for y in (stern + 16.0, stern + 46.0, stern + 66.0):
+        flood(Vector((x - 6.0, y, 9.5)), (-0.5, 0.0, -1.0), 500, (1.0, 0.74, 0.45), 0.5)
+        beam((x - 6.0, y, 4.6), (x - 6.0, y, 9.5), 0.15, rail)
+
+
+def warehouse(angle, distance, facade, roof, lamp, lit):
+    """A long shed with a pitched roof and rows of windows facing the centre."""
+    w, h, depth = random.uniform(26, 48), random.uniform(7, 13), 14.0
+    base = Matrix.Translation((math.cos(angle) * distance, math.sin(angle) * distance, -1.6)) \
+        @ Matrix.Rotation(angle, 4, "Z")
+    link(cube_mesh((depth, w, h), (0, 0, h / 2)), facade, matrix=base)
+    link(cube_mesh((depth * 0.62, w + 0.6, 0.5), (-depth * 0.27, 0, h + 1.5)), roof,
+         matrix=base @ Matrix.Rotation(0.0, 4, "Z"))
+    link(cube_mesh((depth * 0.45, w, 1.6), (0, 0, h + 0.8)), roof, matrix=base)
+    floors = int(h // 3.2)
+    for floor in range(floors):
+        on = random.random() < lit
+        for n in range(int(w // 2.6)):
+            if on and random.random() < 0.82:
+                link(cube_mesh((0.12, 1.5, 1.1), (-depth / 2 - 0.08, -w / 2 + 1.8 + n * 2.6, 2.0 + floor * 3.2)),
+                     lamp, matrix=base)
+    for n in range(3):  # wall lamps light the front
+        at = base @ Vector((-depth / 2 - 1.2, -w / 2 + (n + 0.5) * w / 3, h - 0.6))
+        light = bpy.data.lights.new("wall", "POINT")
+        light.energy = 260.0
+        light.color = (1.0, 0.66, 0.36)
+        light.shadow_soft_size = 0.3
+        obj = bpy.data.objects.new("wall", light)
+        bpy.context.collection.objects.link(obj)
+        obj.location = at
+
+
 def flood(at, toward, power, color, size):
     light = bpy.data.lights.new("flood", "AREA")
     light.size = size
@@ -189,7 +269,7 @@ def mast(x, y, color, mat):
     inward = Vector((-x, -y, 0)).normalized()
     head = Vector((x, y, 14)) + inward * 1.2
     beam((x, y, 14), head, 0.14, mat)
-    flood(head, inward * 0.6 + Vector((0, 0, -1)), 2300, color, 0.7)
+    flood(head, inward * 0.6 + Vector((0, 0, -1)), 1100, color, 0.7)
 
 
 def ground(asphalt):
@@ -224,8 +304,8 @@ def ground(asphalt):
     wet = new("ShaderNodeMapRange")
     wet.inputs["From Min"].default_value = 0.47
     wet.inputs["From Max"].default_value = 0.56
-    wet.inputs["To Min"].default_value = 0.34
-    wet.inputs["To Max"].default_value = 0.035
+    wet.inputs["To Min"].default_value = 0.52
+    wet.inputs["To Max"].default_value = 0.2
     join(noise.outputs["Fac"], wet.inputs["Value"])
     join(wet.outputs["Result"], shader.inputs["Roughness"])
     normal = new("ShaderNodeNormalMap")
@@ -300,6 +380,9 @@ def build(asphalt):
     # Stacks around the open apron: (x, y, turned, height).
     stacks = []
     for i in range(-3, 2):
+        if i == 1:
+            stacks.append((i * 12.6 - 3.0, -27.0, 0.0, 3))
+            continue
         stacks.append((i * 12.6 - 1.0, 23.0 + random.uniform(-0.6, 0.6), 0.0, random.choice((2, 2, 3, 4))))
         stacks.append((i * 12.6 - 4.0, 36.0, 0.0, random.choice((3, 4, 5))))
         stacks.append((i * 12.6 + 2.0, -27.0 + random.uniform(-0.8, 0.8), 0.0, random.choice((2, 3, 4))))
@@ -316,7 +399,7 @@ def build(asphalt):
     crane(34.0, 92.0, math.radians(8), yellow, red)
     crane(48.0, 178.0, math.radians(-12), yellow, red)
     crane(-70.0, 120.0, math.radians(100), steel, red)
-    for x, y, color in ((-17.0, 17.0, (1.0, 0.62, 0.3)), (14.0, 20.0, (0.75, 0.86, 1.0)),
+    for x, y, color in ((-17.0, 17.0, (1.0, 0.62, 0.3)), 
                         (15.0, -14.0, (1.0, 0.62, 0.3)), (-18.0, -18.0, (0.75, 0.86, 1.0)),
                         (15.0, 52.0, (1.0, 0.62, 0.3)), (15.0, 90.0, (1.0, 0.62, 0.3))):
         mast(x, y, color, steel)
@@ -325,22 +408,32 @@ def build(asphalt):
     box((0.35, 260, 0.22), (17.8, 0, 0.11), yellow_edge)
     for i in range(-10, 14):
         link(cube_mesh((0.42, 0.42, 0.5), (0, 0, 0.25)), steel, matrix=Matrix.Translation((17.2, i * 7.0, 0)))
-    # The far shore: warehouses, towers and their windows.
-    dark = material("far", (0.015, 0.017, 0.022), 0.0, 0.8)
-    windows = [material("window%d" % i, (0, 0, 0), emission=c, strength=s) for i, (c, s) in enumerate(
-        (((1.0, 0.68, 0.36), 9.0), ((0.72, 0.84, 1.0), 7.0), ((1.0, 0.45, 0.16), 14.0), ((0.5, 1.0, 0.8), 5.0)))]
-    for _ in range(170):
-        angle = random.uniform(-1.25, 1.55)
-        distance = random.uniform(230.0, 380.0)
+    # The far shore: sheds with rows of windows, a few slim towers behind.
+    facade = material("facade", (0.22, 0.17, 0.13), 0.0, 0.7, grime=0.4)
+    roof = material("roof", (0.04, 0.042, 0.05), 0.5, 0.45)
+    dark = material("far", (0.035, 0.04, 0.055), 0.3, 0.35)
+    windows = [material("window%d" % i, (0, 0, 0), emission=c, strength=e) for i, (c, e) in enumerate(
+        (((1.0, 0.66, 0.32), 5.0), ((0.75, 0.86, 1.0), 4.0), ((1.0, 0.5, 0.2), 7.0)))]
+    for i in range(22):
+        warehouse(-1.3 + i * 0.135 + random.uniform(-0.03, 0.03), random.uniform(195.0, 240.0), facade, roof,
+                  windows[0 if i % 3 else 2], random.choice((0.3, 0.6, 0.9)))
+    for _ in range(14):
+        angle = random.uniform(-1.2, 1.5)
+        distance = random.uniform(330.0, 420.0)
         x, y = math.cos(angle) * distance, math.sin(angle) * distance
-        w, h = random.uniform(8, 26), random.choice((random.uniform(5, 16), random.uniform(5, 16), random.uniform(25, 60)))
-        box((w, w, h), (x, y, h / 2 - 1.5), dark, angle)
-        lamp = random.choice(windows)
-        for _ in range(int(w * h / 14)):
-            u, v = random.uniform(-0.46, 0.46), random.uniform(0.05, 0.95)
-            turn = Matrix.Rotation(angle, 3, "Z")
-            box((0.25, random.uniform(0.7, 1.6), 0.55), Vector((x, y, v * h - 1.5)) + turn @ Vector((-w / 2 - 0.1, u * w, 0)),
-                lamp, angle)
+        w, h = random.uniform(12, 20), random.uniform(30, 70)
+        turn = Matrix.Rotation(angle, 3, "Z")
+        box((w, w, h), (x, y, h / 2 - 1.6), dark, angle)
+        lamp = random.choice(windows[:2])
+        for floor in range(int(h // 4)):
+            for n in range(int(w // 2.4)):
+                if random.random() < 0.34:
+                    box((0.2, 1.6, 1.4), Vector((x, y, floor * 4 + 1.0)) + turn @ Vector((-w / 2 - 0.1, -w / 2 + 1.4 + n * 2.4, 0)),
+                        lamp, angle)
+    boat_red = material("masthead", (0, 0, 0), emission=(1.0, 0.04, 0.02), strength=30.0)
+    ship(boxes, 66.0, 6.0, windows, boat_red)
+    crane(150.0, 112.0, math.radians(-36), yellow, red)
+    crane(178.0, 58.0, math.radians(-18), yellow, red)
     for _ in range(90):  # lamps along the water
         angle = random.uniform(-1.3, 1.6)
         distance = random.uniform(200.0, 232.0)

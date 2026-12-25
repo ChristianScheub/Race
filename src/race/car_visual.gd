@@ -4,14 +4,9 @@ extends RefCounted
 ## the cars package with the chosen paint, or a smooth stand-in body.
 
 
-## Godot 4.7 can deadlock on a first start when the Mobile renderer compiles the
-## shaders of the car models (godot#123060). So they are never used with that
-## renderer, however it was chosen (project, fallback, override.cfg, settings).
-## The project setting race/glb_car_models switches them off altogether.
-static func uses_model(car: Dictionary,
-		renderer: String = RenderingServer.get_current_rendering_method()) -> bool:
-	return renderer != "mobile" \
-			and bool(ProjectSettings.get_setting("race/glb_car_models", true)) \
+## The project setting race/glb_car_models switches the models off altogether.
+static func uses_model(car: Dictionary) -> bool:
+	return bool(ProjectSettings.get_setting("race/glb_car_models", true)) \
 			and ResourceLoader.exists(str(car.get("model", "")))
 
 
