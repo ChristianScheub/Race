@@ -74,3 +74,12 @@ Die Bilder der Tuningteile (`part_*.jpg`) zeigen selbst modellierte Bauteile (`t
 | `shanghai_bund` | Greg Zaal |
 | `goegap` | Greg Zaal |
 | `leibstadt` | Adrian Kubasa |
+
+## Foto-Versuch (`tools/spike/photo/`, nicht im Spiel)
+
+Wird von `fetch.sh` geladen und liegt nicht im Repo; die Bilder in `docs/previews/photo/` sind daraus gerendert. Alles CC0, https://polyhaven.com.
+
+| Was | Name | Autor |
+|---|---|---|
+| HDRI | Tief Etz (`tief_etz`, 4k und 8k) | Adrian Kubasa |
+| Asphalt | Asphalt 02 (`asphalt_02`, 4k) | Rob Tuytel |

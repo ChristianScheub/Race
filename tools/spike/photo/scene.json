@@ -1,0 +1,13 @@
+{
+  "hdri": "tief_etz",
+  "hdri_yaw": 0.645,
+  "hdri_height_m": 1.6,
+  "dome_radius_m": 60.0,
+  "irradiance_over_pi": [0.881, 1.177, 1.513],
+  "asphalt_tile_m": 3.0,
+  "exposure_ev": 0.35,
+  "asphalt_detail": 0.8,
+  "car": {"id": "axon", "heading_deg": 13.0, "paint_srgb": [0.62, 0.02, 0.05]},
+  "camera": {"position": [0.55, 1.42, 5.7], "yaw_deg": 3.5, "pitch_deg": -7.0, "vfov_deg": 32.0},
+  "size": [2400, 1080]
+}
