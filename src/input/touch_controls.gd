@@ -9,8 +9,12 @@ const GAP: float = 20.0
 const SIZE: float = 168.0
 ## Touches slightly outside the drawn circle still count.
 const HIT_GROW: float = 14.0
+## The drawn circle at rest, as a share of the area that takes touches; the
+## handbrake is the quietest.
+const DRAWN: float = 0.86
+const DRAWN_DRIFT: float = 0.76
 const FONT := preload("res://src/ui/fonts/BarlowCondensed-Bold.ttf")
-const PANEL := Color(0.035, 0.045, 0.07, 0.72)
+const PANEL := Color(0.035, 0.045, 0.07, 0.42)
 const ACCENT := Color("#f0600f")
 const NITRO_COLOR := Color("#22b8ff")
 const WORDS: Dictionary = {"throttle": "GAS", "brake": "BREMSE", "nitro": "NITRO"}
@@ -177,27 +181,27 @@ func _draw_buttons() -> void:
 	for id: String in _buttons:
 		var spot: Vector3 = _buttons[id]
 		var centre := Vector2(spot.x, spot.y)
-		var radius: float = spot.z
 		var down: bool = is_down(id)
 		var accent: Color = NITRO_COLOR if id == "nitro" else ACCENT
+		# Smaller than the area it answers to, so that less of the road is covered.
+		var radius: float = spot.z * (DRAWN_DRIFT if id == "drift" else DRAWN)
 		if down:
 			radius *= 0.95
-		# Filled, like the panels of the race HUD; solid accent while pressed.
-		_canvas.draw_circle(centre + Vector2(0.0, 4.0), radius, Color(0, 0, 0, 0.3), true, -1.0, true)
+		# Faint at rest; solid accent while pressed.
 		_canvas.draw_circle(centre, radius, accent if down else PANEL, true, -1.0, true)
-		_canvas.draw_circle(centre, radius - 2.5,
-				Color(1, 1, 1, 0.9) if down else Color(accent, 0.75), false, 4.0, true)
+		_canvas.draw_circle(centre, radius - 1.5,
+				Color(1, 1, 1, 0.9) if down else Color(accent, 0.55), false, 2.0, true)
 		var word: String = WORDS.get(id, "")
 		var icon_at: Vector2 = centre - Vector2(0.0, radius * 0.14) if word != "" else centre
-		_draw_icon(id, icon_at, radius * 0.36)
+		_draw_icon(id, icon_at, radius * 0.34)
 		if word != "":
 			var size: int = int(radius * 0.3)
-			_canvas.draw_string(FONT, centre + Vector2(-radius, radius * 0.6), word,
-					HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0, size, Color.WHITE)
+			_canvas.draw_string(FONT, centre + Vector2(-radius, radius * 0.62), word,
+					HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0, size, Color(1, 1, 1, 0.85))
 		if id == "nitro":
 			var colour := NITRO_COLOR if nitro_charge >= 0.25 else Color(0.55, 0.6, 0.65)
-			_canvas.draw_arc(centre, radius - 10.0, -PI * 0.5, -PI * 0.5 + TAU * nitro_charge,
-					64, Color.WHITE if down else colour, 9.0, true)
+			_canvas.draw_arc(centre, radius - 8.0, -PI * 0.5, -PI * 0.5 + TAU * nitro_charge,
+					64, Color.WHITE if down else colour, 7.0, true)
 
 
 func _draw_icon(id: String, c: Vector2, s: float) -> void:

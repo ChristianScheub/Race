@@ -191,14 +191,18 @@ static func next_relief(current: int, frame_ms: float) -> int:
 
 
 static func msaa_for(method: String, level: int, given_up: int) -> Viewport.MSAA:
-	# 2x on "medium": enough on a dense phone screen. "low" uses FXAA instead.
-	var medium: Viewport.MSAA = Viewport.MSAA_4X if method == "gl_compatibility" \
-			else Viewport.MSAA_2X
+	# 4x costs little on the tile-based GPUs of phones (Mobile renderer) and is
+	# what keeps rails, wings and lane edges from stair-stepping. With Forward+
+	# "medium" takes 2x, "low" uses FXAA instead.
+	var medium: Viewport.MSAA = Viewport.MSAA_2X if method == "forward_plus" \
+			else Viewport.MSAA_4X
 	var full: Viewport.MSAA = [Viewport.MSAA_DISABLED, medium, Viewport.MSAA_4X,
 			Viewport.MSAA_4X][level]
 	if given_up <= 0 or full == Viewport.MSAA_DISABLED:
 		return full
-	return Viewport.MSAA_DISABLED if level == Quality.MEDIUM else Viewport.MSAA_2X
+	if level == Quality.MEDIUM and method == "forward_plus":
+		return Viewport.MSAA_DISABLED
+	return Viewport.MSAA_2X
 
 
 static func scale_for(given_up: int) -> float:
