@@ -93,11 +93,16 @@ void fragment() {
 	vec3 big = texture(noise_map, p / 47.0).rgb;
 	vec3 mid = texture(noise_map, p / 13.0).rgb;
 	float puddle = smoothstep(0.49, 0.525, big.r * 0.65 + mid.g * 0.35) * wetness;
-	// standing water on an otherwise dry road; the sky mirrors in it
+	// standing water on an otherwise dry road: a dark pool inside a wider soft rim of damp asphalt
 	float pool = 0.0;
+	float damp = 0.0;
 	if (puddle_patches > 0.0 && reflections > 0) {
-		float low = big.g * 0.55 + mid.r * 0.45 + 0.07 * smoothstep(1.5, road_half, abs(across));
-		pool = smoothstep(0.615, 0.65, low) * puddle_patches * (1.0 - smoothstep(road_half - 0.1, road_half + 0.3, abs(across)));
+		// a third, much larger and turned sample decides where any water stayed, so nothing repeats
+		float low = big.g * 0.55 + mid.r * 0.45 + 0.07 * smoothstep(1.5, road_half, abs(across))
+				+ 0.22 * (texture(noise_map, vec2(p.y, -p.x) / 173.0).b - 0.55);
+		float on_road = puddle_patches * (1.0 - smoothstep(road_half - 0.1, road_half + 0.3, abs(across)));
+		damp = smoothstep(0.56, 0.65, low) * on_road;
+		pool = smoothstep(0.63, 0.655, low) * on_road;
 	}
 	float rubber = (exp(-pow((abs(across) - 2.2) / 0.55, 2.0)) + exp(-pow((abs(across) - 4.3) / 0.55, 2.0)))
 			* smoothstep(0.3, 0.65, texture(noise_map, vec2(across / 3.0, along / 41.0)).g);
@@ -132,13 +137,13 @@ void fragment() {
 	float pebble = dot(texture(albedo_map, turned / 0.31).rgb, vec3(0.33)) * 5.5;
 	vec3 stones = vec3(0.17, 0.155, 0.13) * clamp(pebble * pebble, 0.45, 1.7) * mix(0.7, 1.25, mid.g);
 	colour = mix(colour, stones, gravel);
-	// a damp rim around each leftover puddle
-	colour *= 1.0 - 0.75 * pool;
+	// wet asphalt is darker than dry, the water itself darkest
+	colour *= mix(1.0, 0.65, damp) * mix(1.0, 0.6, pool);
 	ALBEDO = colour;
 	ROUGHNESS = mix(clamp(texture(rough_map, p / 3.6).r * mix(0.35, 0.65, mid.r), 0.12, 0.55), 0.03, puddle);
-	ROUGHNESS = mix(mix(0.85, ROUGHNESS, wetness), 0.06, pool);
-	// (a shallow puddle shows the dark road through: the sky in it stays well below white)
-	SPECULAR = mix(0.55, 0.22, pool);
+	ROUGHNESS = mix(mix(mix(0.85, ROUGHNESS, wetness), 0.45, damp), 0.07, pool);
+	// (low on the leftover puddles: the sky shows in them only faintly and at flat angles)
+	SPECULAR = mix(mix(0.55, 0.14, damp), 0.27, pool);
 	vec3 grain = texture(normal_map, p / 3.6).rgb;
 	NORMAL_MAP = mix(grain, vec3(0.5, 0.5, 1.0), max(max(puddle, pool) * 0.95, 0.45 * wetness));
 	NORMAL_MAP_DEPTH = mix(1.5, 1.0, wetness);
