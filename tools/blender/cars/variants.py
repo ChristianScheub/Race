@@ -102,7 +102,7 @@ def paint_roof(body):
     bm = bmesh.new()
     bm.from_mesh(body.data)
     # cut along the borders first, so the painted area ends in straight lines
-    for axis, value in ((0, -0.5), (0, 0.5), (1, 0.1), (2, 0.9)):
+    for axis, value in ((0, -0.5), (0, 0.5), (1, -0.5), (1, 0.1), (2, 0.9)):
         faces = [f for f in bm.faces if f.material_index in dark
                  and f.calc_center_median().z > 0.8 and f.calc_center_median().y < 0.4]
         geom = faces + list({e for f in faces for e in f.edges}) \
@@ -113,7 +113,7 @@ def paint_roof(body):
     for f in bm.faces:
         c = f.calc_center_median()
         if f.material_index in dark and abs(f.normal.z) > 0.5 and abs(c.x) < 0.5 \
-                and c.z > 0.9 and c.y < 0.1:
+                and c.z > 0.9 and -0.5 < c.y < 0.1:    # the roof, not the rear window
             f.material_index = paint
     bm.to_mesh(body.data)
     bm.free()
@@ -268,14 +268,11 @@ def wing(kit, height, span, chord, y_offset=0.14, mat="carbon", legs=0.55):
 
 def roof_spoiler(kit, half_w):
     """Short painted lip where the roof of a hatchback ends."""
-    y = None
+    paint = [m.name for m in kit.body.data.materials].index("paint")
     z_top = max(v.co.z for v in kit.body.data.vertices)
-    for k in range(200):
-        yy = -1.8 + k * 0.01
-        hit, _ = _top(kit, 0.0, yy)
-        if hit is not None and hit.z > z_top - 0.13:
-            y = yy
-            break
+    # the rearmost painted roof face, just before the rear window starts
+    y = min(f.center.y for f in kit.body.data.polygons
+            if f.material_index == paint and abs(f.center.x) < 0.1 and f.center.z > z_top - 0.16)
     verts, n = [], 4
     for i in range(17):
         x = half_w * (-1 + i / 8)
