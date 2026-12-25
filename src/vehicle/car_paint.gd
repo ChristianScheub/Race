@@ -35,9 +35,9 @@ static func set_color(material: ShaderMaterial, color: Color) -> void:
 	# Very light paints burn out and very dark ones lose their shape if they are
 	# as metallic as the mid tones.
 	var value: float = color.get_luminance()
-	var metallic: float = 0.6
+	var metallic: float = 0.75
 	if value > 0.6:
 		metallic = 0.3
 	elif value < 0.08:
-		metallic = 0.45
+		metallic = 0.5
 	material.set_shader_parameter("metallic", metallic)
