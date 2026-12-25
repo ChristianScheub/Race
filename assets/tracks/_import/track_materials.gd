@@ -65,7 +65,7 @@ static func _mountains(tex: Callable, make: Callable, lit: Callable) -> Dictiona
 	var result: Dictionary = {
 		"road": make.call("road", {"albedo_map": tex.call("asphalt_albedo.jpg"),
 				"normal_map": tex.call("asphalt_normal.jpg"), "rough_map": tex.call("asphalt_rough.jpg"),
-				"noise_map": tex.call("noise.jpg"), "wetness": 0.0, "road_half": 5.5,
+				"noise_map": tex.call("noise.jpg"), "wetness": 0.0, "road_half": 5.5, "puddle_patches": 1.0,
 				"centre_paint": Color(0.75, 0.55, 0.05)}),
 		"terrain": make.call("terrain", {"grass_map": tex.call("grass_albedo.jpg"),
 				"grass_normal": tex.call("grass_normal.jpg"), "rock_map": tex.call("rock_albedo.jpg"),
