@@ -11,6 +11,11 @@ const FIRST_STAGE_RATE: float = 4.5
 const SECOND_STAGE_RATE: float = 1.8
 const RETURN_RATE: float = 8.0
 ## Slip angle from which the countersteer help starts.
+const TILT_RANGE_DEG: float = 15.0
+## Above 1: finer around the middle, full lock at the same angle.
+const TILT_PROGRESSION: float = 1.3
+## Tilting steers finely already, so the line assist holds back.
+const TILT_ASSIST_SHARE: float = 0.4
 const COUNTERSTEER_FROM_DEG: float = 6.0
 
 var vehicle: Vehicle
@@ -41,7 +46,7 @@ var controls_offset := Vector2.ZERO:
 		if _touch != null:
 			_touch.inset = value
 ## Degrees of roll for full lock (tilt steering).
-var tilt_range_deg: float = 28.0
+var tilt_range_deg: float = TILT_RANGE_DEG
 ## Flips tilt steering, for devices that report the sensor the other way round.
 var tilt_inverted: bool = false
 ## Settings menus may hide the touch buttons (e.g. while paused).
@@ -200,6 +205,8 @@ func assisted_steer(player: float) -> float:
 	var help: float = clampf(angle / maxf(full_lock, 0.02), -1.0, 1.0)
 	# The stronger the player steers, the less the assist interferes.
 	var weight: float = clampf(steering_assist, 0.0, 1.0) * (1.0 - 0.7 * absf(player))
+	if scheme == "tilt":
+		weight *= TILT_ASSIST_SHARE
 	return clampf(lerpf(player, help, weight), -1.0, 1.0)
 
 
@@ -262,5 +269,11 @@ func _tilt_steer() -> float:
 	var angle: float = _roll_deg() - _tilt_zero
 	if tilt_inverted:
 		angle = -angle
-	var magnitude: float = maxf(absf(angle) - TILT_DEAD_ZONE_DEG, 0.0)
-	return clampf(magnitude / (tilt_range_deg - TILT_DEAD_ZONE_DEG), 0.0, 1.0) * signf(angle)
+	return tilt_curve(angle, tilt_range_deg)
+
+
+## Steering for a roll angle against the calibrated middle, -1..1.
+static func tilt_curve(angle_deg: float, range_deg: float) -> float:
+	var magnitude: float = maxf(absf(angle_deg) - TILT_DEAD_ZONE_DEG, 0.0)
+	var share: float = clampf(magnitude / (range_deg - TILT_DEAD_ZONE_DEG), 0.0, 1.0)
+	return pow(share, TILT_PROGRESSION) * signf(angle_deg)

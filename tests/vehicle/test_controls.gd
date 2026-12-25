@@ -250,3 +250,20 @@ func test_side_blur_starts_only_at_high_speed() -> void:
 	assert_almost(camera.rush_for(150.0), 0.0)
 	assert_true(camera.rush_for(190.0) > 0.0 and camera.rush_for(190.0) < 1.0)
 	assert_almost(camera.rush_for(230.0), 1.0)
+
+
+func test_tilt_reaches_full_lock_at_fifteen_degrees_and_is_finer_in_the_middle() -> void:
+	assert_almost(PlayerInput.tilt_curve(15.0, PlayerInput.TILT_RANGE_DEG), 1.0)
+	assert_almost(PlayerInput.tilt_curve(-20.0, PlayerInput.TILT_RANGE_DEG), -1.0)
+	var half: float = PlayerInput.tilt_curve(7.5, PlayerInput.TILT_RANGE_DEG)
+	assert_true(half > 0.3 and half < 0.5, "half tilt steers less than half: %.2f" % half)
+
+
+func test_camera_never_ends_up_inside_the_car() -> void:
+	var camera: GDScript = load("res://src/camera/chase_camera.gd")
+	var car := Vector3(10.0, 0.5, -3.0)
+	for flat: float in [0.0, 1.0, 3.0, 7.0]:
+		var at: Vector3 = camera.keep_outside(car + Vector3(0.0, 1.2, flat), car)
+		assert_true(at.distance_to(car) >= 4.49 or flat >= 4.5, "at %.0f m" % flat)
+		assert_almost(at.z - car.z, flat)
+
