@@ -98,3 +98,7 @@ Wird von `fetch.sh` geladen und liegt nicht im Repo; die Bilder in `docs/preview
 ## Randmodelle (`assets/props/`)
 
 Selbst modelliert (`tools/blender/props/build.py`). Die Fototexturen sind alle CC0 von [Poly Haven](https://polyhaven.com) und werden beim Bauen geladen: `box_profile_metal_sheet`, `rusty_metal_02`, `rubber_tiles`, `painted_concrete`, `weathered_brown_planks`, `distressed_painted_planks`, `worn_corrugated_iron`. Vorschaubilder vor `quarry_01` (CC0).
+
+## Limousine „Valden“ (Muster, noch nicht im Spiel)
+
+Grundlage: [„Generic Electric sedan vector“](https://sketchfab.com/3d-models/95f32d0d23bf4db48b1b28843385685f) von **Antonis_zks**, Lizenz [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), bezogen aus [Objaverse](https://huggingface.co/datasets/allenai/objaverse) (`glbs/000-013/95f32d0d23bf4db48b1b28843385685f.glb`). Geändert durch `tools/blender/cars/saloon.py`: Ausrichtung und Maße, Materialien, andere Räder, Innenraum und Fahrer, Leuchteneinsätze, Kennzeichen, erfundenes Emblem. Kommt das Auto ins Spiel, gehört der Autor in den Credits-Bildschirm.
