@@ -129,6 +129,15 @@ func test_mobile_renderer_is_never_chosen() -> void:
 			"[rendering]\n\nrenderer/rendering_method=\"gl_compatibility\"\n"))
 
 
+func test_fallback_to_mobile_switches_to_opengl_once() -> void:
+	var graphics: GDScript = load("res://src/core/graphics.gd")
+	assert_true(graphics.needs_opengl("mobile", ""))
+	assert_false(graphics.needs_opengl("forward_plus", ""))
+	assert_false(graphics.needs_opengl("gl_compatibility", ""))
+	assert_false(graphics.needs_opengl("mobile",
+			"[rendering]\n\nrenderer/rendering_method=\"gl_compatibility\"\n"))
+
+
 func test_screen_effects_only_on_ultra() -> void:
 	var graphics: GDScript = load("res://src/core/graphics.gd")
 	assert_false(graphics.screen_effects("forward_plus", 2))
