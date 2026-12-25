@@ -10,7 +10,7 @@ Stand: 24.12.2026. Alle Entscheidungen trifft die koordinierende Session, der Au
 - Ein eigenes Spiel: eigener Name, erfundene Marken, eigene Strecken. Keine echten Marken, Logos oder nachgebauten Fahrzeuge.
 - Der Auftraggeber arbeitet selbst nicht mit.
 
-## Engine: Godot 4.7.2
+## Engine: Godot 4.8
 
 | Kriterium | Godot 4.7 | Unity 6.7 | Unreal 5.8 |
 |---|---|---|---|
@@ -21,7 +21,7 @@ Stand: 24.12.2026. Alle Entscheidungen trifft die koordinierende Session, der Au
 
 Godot gewinnt, weil alles ohne Konto, ohne Kosten und vollautomatisch geht. Der Preis dafür: die Grafikobergrenze liegt unter Unity und Unreal.
 
-- Renderer: Forward+ (Vulkan bzw. Metal), OpenGL (`gl_compatibility`) als Rückfall
+- Renderer: auf Handys `mobile`, am Rechner Forward+, OpenGL (`gl_compatibility`) als Rückfall
 - Sprache: GDScript mit statischen Typen
 - Physik: Jolt (in Godot enthalten)
 - Querformat; Bildraten siehe Grafikziel
@@ -32,7 +32,7 @@ Kein stilisierter oder Low-Poly-Look. Ein Bildschirmfoto soll auf den ersten Bli
 
 - hochwertige freie Modelle (CC0, CC-BY) als Basis, in Blender angepasst; Fotomaterialien und Foto-HDRIs
 - Klarlack-Lack mit Flocken, Reflexionen, gebackenes Licht, nasse Straße, Glow, Farbkorrektur, Bewegungsunschärfe, Partikel
-- Forward+, OpenGL als Rückfall; der `mobile`-Renderer wird nicht benutzt (er kann beim Start hängen, godot#123060)
+- Handys: `mobile`-Renderer (godot#123060 ist in 4.8 behoben), OpenGL als Rückfall
 - Grafik hat Vorrang: Mittelklasse mindestens 30 fps, Topgeräte 60 fps
 
 Jedes UI- und Blender-Asset braucht die Freigabe der UX-Session.

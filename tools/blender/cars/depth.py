@@ -18,9 +18,16 @@ def _inside(x, z, outline):
     return hit
 
 
-def recess(body, outline, side, depth, lining):
+def recess(body, outline, side, depth, lining, axis="y", beyond=1.2):
     """Cut ``outline`` (x, z) out of the nose (side=1) or tail (-1) and give the
-    opening walls and a floor ``depth`` metres further in."""
+    opening walls and a floor ``depth`` metres further in. With axis="x" the outline is (y, z)
+    on a flank instead."""
+    u, v_, d = (0, 2, 1) if axis == "y" else (1, 2, 0)
+
+    def vec(a, b, c=0.0):
+        out = Vector((0.0, 0.0, 0.0))
+        out[u], out[v_], out[d] = a, b, c
+        return out
     slots = [s.material.name for s in body.material_slots]
     if lining.name not in slots:
         body.data.materials.append(lining)
@@ -34,9 +41,9 @@ def recess(body, outline, side, depth, lining):
         out = []
         for f in bm.faces:
             c = f.calc_center_median()
-            if c.y * side > 1.2 and any(
-                    min(xs) - 0.12 < v.co.x < max(xs) + 0.12
-                    and min(zs) - 0.12 < v.co.z < max(zs) + 0.12 for v in f.verts):
+            if c[d] * side > beyond and any(
+                    min(xs) - 0.12 < v.co[u] < max(xs) + 0.12
+                    and min(zs) - 0.12 < v.co[v_] < max(zs) + 0.12 for v in f.verts):
                 out.append(f)
         return out
 
@@ -44,21 +51,21 @@ def recess(body, outline, side, depth, lining):
         faces = near()
         geom = list(faces) + list({e for f in faces for e in f.edges}) \
             + list({v for f in faces for v in f.verts})
-        normal = Vector((bz - az, 0.0, ax - bx)).normalized()
-        bmesh.ops.bisect_plane(bm, geom=geom, plane_co=Vector((ax, 0.0, az)), plane_no=normal)
+        normal = vec(bz - az, ax - bx).normalized()
+        bmesh.ops.bisect_plane(bm, geom=geom, plane_co=vec(ax, az), plane_no=normal)
     bm.faces.ensure_lookup_table()
     inside = [f for f in near()
-              if _inside(f.calc_center_median().x, f.calc_center_median().z, outline)]
+              if _inside(f.calc_center_median()[u], f.calc_center_median()[v_], outline)]
     # only the outer skin: the faces closest to the viewer
-    front = max(f.calc_center_median().y * side for f in inside)
-    inside = [f for f in inside if f.calc_center_median().y * side > front - 0.16]
+    front = max(f.calc_center_median()[d] * side for f in inside)
+    inside = [f for f in inside if f.calc_center_median()[d] * side > front - 0.16]
     edges = {e for f in inside for e in f.edges}
     rim = [e for e in edges if sum(1 for f in e.link_faces if f in inside) == 1]
     bmesh.ops.delete(bm, geom=inside, context="FACES_ONLY")
     rim = [e for e in rim if e.is_valid]
     walls = bmesh.ops.extrude_edge_only(bm, edges=rim)["geom"]
     moved = [g for g in walls if isinstance(g, bmesh.types.BMVert)]
-    bmesh.ops.translate(bm, verts=moved, vec=Vector((0.0, -side * depth, 0.0)))
+    bmesh.ops.translate(bm, verts=moved, vec=vec(0.0, 0.0, -side * depth))
     for f in {f for v in moved for f in v.link_faces}:
         f.material_index = dark
         f.smooth = False
@@ -66,6 +73,15 @@ def recess(body, outline, side, depth, lining):
     for f in bmesh.ops.holes_fill(bm, edges=bottom, sides=0)["faces"]:
         f.material_index = dark
         f.smooth = False
+    # Godot culls back faces: walls must look into the opening, the floor out of it
+    bm.normal_update()
+    mid = vec(sum(xs) / len(xs), sum(zs) / len(zs))
+    for f in {f for v in moved if v.is_valid for f in v.link_faces}:
+        c = f.calc_center_median()
+        want = vec(0.0, 0.0, side) if all(v in moved for v in f.verts) \
+            else vec(mid[u] - c[u], mid[v_] - c[v_])
+        if f.normal.dot(want) < 0:
+            f.normal_flip()
     loose = [e for e in bm.edges if not e.link_faces]
     bmesh.ops.delete(bm, geom=loose, context="EDGES")
     bm.to_mesh(body.data)

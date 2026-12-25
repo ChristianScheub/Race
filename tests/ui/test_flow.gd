@@ -203,6 +203,11 @@ func _field_round(track: Dictionary, rivals: Array) -> void:
 	for racer: Racer in race.rules.racers:
 		var share: float = racer.progress / race.rules.finish_distance
 		assert_true(racer.finished or share > 0.7, "%s on %s only at %.0f %%" % [racer.name, track["id"], share * 100.0])
+		if racer.finished:
+			# Rolled out after the finish: still on the road and much slower.
+			var beside: float = race.path.project(racer.vehicle.global_position)["lateral"]
+			print("      rest %s %s: %.0f km/h, %.1f m" % [track["id"], racer.name, racer.vehicle.speed_kmh, beside])
+			assert_true(absf(beside) <= race.path.width * 0.5, "%s left the road after the finish" % racer.name)
 		print("      %s %s: %.0f %%, %d resets" % [track["id"], racer.name, share * 100.0, racer.driver.resets])
 		assert_true(racer.driver.resets <= 2, "%s needed %d resets" % [racer.name, racer.driver.resets])
 	race.queue_free()

@@ -207,8 +207,9 @@ class View extends Control:
 	func _draw_nitro(player: Racer, mid: float) -> void:
 		var charge: float = clampf(float(player.vehicle.get("nitro_charge")), 0.0, 1.0)
 		var width: float = minf(size.x * 0.18, 240.0)
-		var rect := Rect2(mid - width * 0.5, area.position.y - 10.0, width, 10.0)
 		var ready: bool = charge >= 0.99
+		# A full tank is told by size, pulse and a bolt, not by colour alone.
+		var rect := Rect2(mid - width * 0.5, area.position.y - 10.0, width, 18.0 if ready else 10.0)
 		var color: Color = Color("#35d3ff")
 		if ready:
 			color = color.lerp(Color.WHITE, 0.5 + 0.5 * sin(clock * 7.0))
@@ -225,8 +226,20 @@ class View extends Control:
 				draw_colored_polygon(PackedVector2Array([Vector2(x + 4, rect.position.y),
 						Vector2(x + 4 + w, rect.position.y), Vector2(x + w, rect.end.y), Vector2(x, rect.end.y)]), color)
 		if ready:
-			_text(Vector2(mid - 200.0, rect.end.y + 22.0), "NITRO BEREIT", 18, color, HORIZONTAL_ALIGNMENT_CENTER,
+			var size_px: int = 26 + roundi(2.0 * sin(clock * 7.0))
+			_text(Vector2(mid - 200.0, rect.end.y + 30.0), "NITRO BEREIT", size_px, color, HORIZONTAL_ALIGNMENT_CENTER,
 					400.0, UiTheme.FONT_HEAD)
+			var half: float = UiTheme.FONT_HEAD.get_string_size("NITRO BEREIT", HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x * 0.5
+			for side: float in [-1.0, 1.0]:
+				_draw_bolt(Vector2(mid + side * (half + 20.0), rect.end.y + 20.0), color)
+
+	func _draw_bolt(at: Vector2, color: Color) -> void:
+		var shape := PackedVector2Array([at + Vector2(3, -14), at + Vector2(-8, 2), at + Vector2(-1, 2),
+				at + Vector2(-4, 14), at + Vector2(8, -3), at + Vector2(1, -3)])
+		var rim: PackedVector2Array = shape.duplicate()
+		rim.append(shape[0])
+		draw_polyline(rim, Color(0, 0, 0, 0.6), 5.0, true)
+		draw_colored_polygon(shape, color)
 
 	func _draw_extras(rules: RaceRules, player: Racer, mid: float) -> void:
 		var y: float = area.position.y + 72.0
@@ -264,6 +277,7 @@ class View extends Control:
 			line.append(line[0])
 		draw_polyline(line, Color(0, 0, 0, 0.45), 7.0, true)
 		draw_polyline(line, Color(1, 1, 1, 0.75), 3.0, true)
+		_draw_flag(_outline[_finish_index(rules)])
 		var low: Vector2 = _outline[0]
 		for racer: Racer in rules.racers:
 			if racer.eliminated > 0:
@@ -281,6 +295,23 @@ class View extends Control:
 		var side: Vector2 = ahead.orthogonal()
 		draw_colored_polygon(PackedVector2Array([here + ahead * 13.0, here - ahead * 8.0 + side * 9.0,
 				here - ahead * 8.0 - side * 9.0]), UiTheme.ACCENT)
+
+	## The finish: the start line of a circuit, the far end of a sprint.
+	func _finish_index(rules: RaceRules) -> int:
+		var checkpoints: Array = (race.get("track") as Dictionary)["checkpoints"]
+		var index: int = int(checkpoints[0] if rules.path.closed else checkpoints[checkpoints.size() - 1])
+		return clampi(index, 0, _outline.size() - 1)
+
+	## A chequered flag on a pole: told from the cars by shape, not by colour.
+	func _draw_flag(at: Vector2) -> void:
+		var top: Vector2 = at + Vector2(0.0, -26.0)
+		draw_line(at, top, Color(0, 0, 0, 0.7), 5.0, true)
+		draw_line(at, top, Color.WHITE, 2.0, true)
+		draw_rect(Rect2(top - Vector2(0.0, 2.0), Vector2(28.0, 18.0)), Color(0, 0, 0, 0.85))
+		for row in 2:
+			for column in 3:
+				var cell := Rect2(top + Vector2(2.0 + 8.0 * column, 7.0 * row), Vector2(8.0, 7.0))
+				draw_rect(cell, Color.WHITE if (row + column) % 2 == 0 else Color(0.05, 0.05, 0.05))
 
 	## Place numbers above opponents in sight.
 	func _draw_tags(rules: RaceRules, player: Racer) -> void:
@@ -310,5 +341,8 @@ class View extends Control:
 			if taken.any(func(other: Rect2) -> bool: return other.intersects(sign_rect.grow(14.0))):
 				continue
 			taken.append(sign_rect)
+			# Names stand over bright road and sky: a second, wider shadow.
+			draw_string_outline(UiTheme.FONT_HEAD, Vector2(screen.x - width * 0.5, screen.y - 9.0), text,
+					HORIZONTAL_ALIGNMENT_CENTER, width, 24, 10, Color(0, 0, 0, 0.4))
 			_text(Vector2(screen.x - width * 0.5, screen.y - 9.0), text, 24, UiTheme.INK,
 					HORIZONTAL_ALIGNMENT_CENTER, width, UiTheme.FONT_HEAD)
