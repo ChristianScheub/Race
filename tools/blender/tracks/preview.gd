@@ -77,14 +77,20 @@ func _run() -> void:
 		if view == "top":
 			await _top(camera, environment, line, args)
 			continue
-		var v: Array = views[view]
+		var v: Array
+		if view.begins_with("p") and view.substr(1).is_valid_int():
+			# follow camera with the car at that share of the race (percent, may pass 100)
+			var at := 70.0 + float(view.substr(1)) / 100.0 * float(data["length_m"])
+			v = [at - 7.4, 2.4, 2.15, 13.4, 2.4, 65.0]
+		else:
+			v = views[view]
 		camera.keep_aspect = Camera3D.KEEP_HEIGHT
-		if view == "chase":
+		if view == "chase" or view.begins_with("p"):
 			_car(point.call(v[0] + 7.4, v[1]), point.call(v[0] + 11.0, v[1]))
 			camera.keep_aspect = Camera3D.KEEP_WIDTH  # as in the game: 65 degrees across
 		camera.fov = v[5]
 		var eye: Vector3 = point.call(v[0], v[1]) + Vector3(0, v[2], 0)
-		var target: Vector3 = point.call(v[0] + v[3], v[4]) + Vector3(0, 0.75 if view == "chase" else 1.4, 0)
+		var target: Vector3 = point.call(v[0] + v[3], v[4]) + Vector3(0, 0.75 if view == "chase" or view.begins_with("p") else 1.4, 0)
 		camera.look_at_from_position(eye, target)
 		for i: int in 10:
 			await process_frame
@@ -119,7 +125,10 @@ func _top(camera: Camera3D, environment: Node, line: PackedVector3Array, args: P
 func _car(at: Vector3, ahead: Vector3) -> void:
 	if not ResourceLoader.exists("res://assets/cars/axon/axon.glb"):
 		return
+	if root.has_node("Car"):
+		root.get_node("Car").free()
 	var car := (load("res://assets/cars/axon/axon.glb") as PackedScene).instantiate() as Node3D
+	car.name = "Car"
 	root.add_child(car)
 	car.look_at_from_position(at, ahead)
 	for node: Node in car.find_children("*", "MeshInstance3D", true, false):

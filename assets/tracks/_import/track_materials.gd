@@ -73,7 +73,7 @@ static func _mountains(tex: Callable, make: Callable, lit: Callable) -> Dictiona
 		"cliff": make.call("terrain", {"grass_map": tex.call("grass_albedo.jpg"),
 				"grass_normal": tex.call("grass_normal.jpg"), "rock_map": tex.call("rock_albedo.jpg"),
 				"snow_map": tex.call("snow_albedo.jpg"), "noise_map": tex.call("noise.jpg"), "rock_normal": tex.call("rock_normal.jpg"), "all_rock": 1.0,
-				"rock_tint": Color(0.72, 0.72, 0.72)}),
+				"rock_tint": Color(1.1, 1.1, 1.1)}),
 		"concrete": lit.call("concrete_albedo.jpg", "concrete_normal.jpg", {"roughness": 0.85}),
 		"wood": lit.call("concrete_albedo.jpg", "concrete_normal.jpg", {"roughness": 0.8, "tint": Color(0.45, 0.27, 0.15)}),
 		"steel": lit.call("metal_albedo.jpg", "metal_normal.jpg", {"roughness": 0.38, "metallic": 0.75}),
@@ -85,6 +85,10 @@ static func _mountains(tex: Callable, make: Callable, lit: Callable) -> Dictiona
 		# the dressed start area: kerbs, spectators, braking marks and baked occlusion
 		result["kerb"] = lit.call("concrete_albedo.jpg", "concrete_normal.jpg",
 				{"roughness": 0.6, "tint": Color(1.7, 1.7, 1.7)})
+		# inside the avalanche gallery: a fill light, or it is a black hole on phones
+		for pair: Array in [["tunnel", "concrete"], ["tunnelstone", "stone"]]:
+			result[pair[0]] = lit.call(pair[1] + "_albedo.jpg", pair[1] + "_normal.jpg",
+					{"roughness": 0.85, "emission_map": tex.call(pair[1] + "_albedo.jpg"), "emission_strength": 0.32})
 		result["fence"] = lit.call("chainlink.png", "", {"roughness": 0.5, "metallic": 0.5, "cutout": 0.3,
 				"tint": Color(0.34, 0.36, 0.38)})
 		result["meadow"] = lit.call("meadow.png", "", {"roughness": 1.0, "cutout": 0.4, "foliage": 1.0,
@@ -97,11 +101,12 @@ static func _mountains(tex: Callable, make: Callable, lit: Callable) -> Dictiona
 			var material := result[key] as ShaderMaterial
 			material.set_shader_parameter("occlusion_map", tex.call("occlusion.png"))
 			material.set_shader_parameter("occlusion_rect", Vector4(rect[0], rect[1], rect[2], rect[3]))
-	for card: String in ["fir_a", "fir_b", "quiver", "shrub", "tuft", "leaf_a", "pine_a"]:
+	for card: String in ["fir_a", "fir_b", "quiver", "shrub", "tuft", "leaf_a", "pine_a", "fern", "bush_a", "bush_b"]:
 		if ResourceLoader.exists("%s/%s.png" % [folder, card]):
 			result[card] = lit.call(card + ".png", "", {"roughness": 1.0, "cutout": 0.45, "foliage": 1.0,
 					"tint": {"tuft": Color(0.45, 0.52, 0.34), "fir_b": Color(0.7, 0.76, 0.66), "leaf_a": Color(0.82, 0.8, 0.5),
-							"pine_a": Color(0.72, 0.8, 0.7)}.get(card, Color(0.85, 0.92, 0.72))})
+							"pine_a": Color(0.72, 0.8, 0.7), "fern": Color(0.6, 0.68, 0.42),
+							"bush_a": Color(0.55, 0.62, 0.42), "bush_b": Color(0.62, 0.66, 0.46)}.get(card, Color(0.85, 0.92, 0.72))})
 	for model: String in ["rock_moss_set_01", "boulder_01", "namaqualand_boulder_02", "namaqualand_boulder_05",
 			"concrete_road_barrier", "old_tyre"]:
 		if ResourceLoader.exists("%s/%s_albedo.jpg" % [folder, model]):

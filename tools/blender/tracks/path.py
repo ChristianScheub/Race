@@ -54,7 +54,7 @@ def _fillet_polyline(verts, closed):
 class Track:
     """Centreline sampled every ~2.5 m; every second sample is a JSON centreline point."""
 
-    def __init__(self, verts, closed, heights, start_offset=0.0, smooth_m=60.0):
+    def __init__(self, verts, closed, heights, start_offset=0.0, smooth_m=60.0, runout=0.0):
         poly = _fillet_polyline(verts, closed)
         if closed:
             poly = np.vstack([poly, poly[:1]])
@@ -79,6 +79,18 @@ class Track:
             padded = np.pad(y, pad, mode="wrap" if closed else "edge")
             y = np.convolve(padded, np.ones(win) / win, mode="valid")
         self.p = np.stack([x, y, z], axis=1)
+        self.course = float(total)
+        if runout > 0.0:
+            # a sprint keeps going straight on past its last vertex, so that cars can roll out
+            extra = int(np.ceil(runout / (2 * self.step))) * 2
+            ahead = self.p[-1] - self.p[-4]
+            ahead[1] = 0.0
+            ahead /= np.linalg.norm(ahead)
+            more = self.p[-1] + ahead * (np.arange(1, extra + 1) * self.step)[:, None]
+            self.p = np.vstack([self.p, more])
+            count += extra
+            si = np.arange(count) * self.step
+            self.length = float(si[-1])
         self.n = count
         self.s = si
         if closed:
