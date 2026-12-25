@@ -5,7 +5,7 @@ extends RefCounted
 
 const SCENE: String = "alpine_pass_env.tscn"
 const SUN_ELEVATION_DEG: float = 16.0
-const SUN_COLOR := Color(1.0, 0.68, 0.42)
+const SUN_COLOR := Color(1.0, 0.77, 0.56)
 const SUN_ENERGY: float = 3.2
 const SKY_FACTOR: float = 1.19
 
@@ -35,16 +35,16 @@ static func apply_environment(environment: Environment) -> void:
 	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
 	environment.tonemap_exposure = 1.05
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.36, 0.46, 0.66)
+	environment.ambient_light_color = Color(0.45, 0.5, 0.56)
 	environment.ambient_light_energy = 1.1
 	environment.fog_enabled = true
-	environment.fog_light_color = Color(0.93, 0.7, 0.52)
-	environment.fog_density = 0.0016
-	environment.fog_sun_scatter = 0.35
+	environment.fog_light_color = Color(0.8, 0.74, 0.68)
+	environment.fog_density = 0.0008
+	environment.fog_sun_scatter = 0.2
 	environment.fog_aerial_perspective = 0.45
 	environment.glow_intensity = 0.5
 	environment.glow_hdr_threshold = 1.1
-	environment.adjustment_color_correction = ColorGrade.texture("sunset")
+	environment.adjustment_color_correction = ColorGrade.texture("day")
 	if environment.sky == null:
 		return
 	var material := environment.sky.sky_material as ShaderMaterial
