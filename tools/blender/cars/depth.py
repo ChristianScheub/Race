@@ -66,6 +66,15 @@ def recess(body, outline, side, depth, lining):
     for f in bmesh.ops.holes_fill(bm, edges=bottom, sides=0)["faces"]:
         f.material_index = dark
         f.smooth = False
+    # Godot culls back faces: walls must look into the opening, the floor out of it
+    bm.normal_update()
+    mid = Vector((sum(xs) / len(xs), 0.0, sum(zs) / len(zs)))
+    for f in {f for v in moved if v.is_valid for f in v.link_faces}:
+        c = f.calc_center_median()
+        want = Vector((0.0, side, 0.0)) if all(v in moved for v in f.verts) \
+            else Vector((mid.x - c.x, 0.0, mid.z - c.z))
+        if f.normal.dot(want) < 0:
+            f.normal_flip()
     loose = [e for e in bm.edges if not e.link_faces]
     bmesh.ops.delete(bm, geom=loose, context="EDGES")
     bm.to_mesh(body.data)

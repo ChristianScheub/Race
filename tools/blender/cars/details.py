@@ -7,7 +7,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 import depth
-from kit import Kit, Surface
+from kit import Kit, Surface, material
 
 
 def mirrored(points):
@@ -67,22 +67,26 @@ STYLE = {"exhaust": (-0.50, -0.365, 0.365, 0.50), "exhaust_r": 0.056, "squash": 
 
 def rear(kit, style):
     m = kit.mats
+    matte = material("trim_diffuser", (0.006, 0.006, 0.007), 0.0, 0.9)
     # diffuser: floor plate and curved fins below the lower panel
     hit, _ = kit.surface.end(0.0, 0.27, -1)
     tail = hit.y
     kit.prism([(-0.66, tail + 0.04), (0.66, tail + 0.04), (0.58, tail + 0.42),
-               (-0.58, tail + 0.42)], 0.018, "z", 0.205, m["carbon"], bevel=0.005)
+               (-0.58, tail + 0.42)], 0.018, "z", 0.205, matte, bevel=0.005)
     # a closed tub: short fins between floor, lid and side walls
+    kit.box((0.0, tail + 0.30, 0.195), (1.32, 0.02, 0.12), matte)    # closes the back
     kit.prism([(-0.67, tail + 0.04), (0.67, tail + 0.04), (0.59, tail + 0.42),
-               (-0.59, tail + 0.42)], 0.016, "z", 0.135, m["carbon"], bevel=0.005)
+               (-0.59, tail + 0.42)], 0.016, "z", 0.135, matte, bevel=0.005)
     for x in style["fins"]:
         kit.prism([(tail + 0.06, 0.14), (tail + 0.40, 0.14), (tail + 0.40, 0.20),
-                   (tail + 0.06, 0.20)], 0.017, "x", x, m["carbon"], bevel=0.005)
+                   (tail + 0.06, 0.20)], 0.017, "x", x, matte, bevel=0.005)
     for x in (-0.66, 0.66):
         kit.prism([(tail + 0.04, 0.128), (tail + 0.42, 0.128), (tail + 0.42, 0.25),
-                   (tail + 0.06, 0.27)], 0.024, "x", x, m["carbon"], bevel=0.008)
+                   (tail + 0.06, 0.27)], 0.024, "x", x, matte, bevel=0.008)
 
     # exhaust tips with real depth, sitting in openings
+    # fully metallic near-black reflects no sky, so the pipes read as holes
+    void = material("trim_void", (0.003, 0.003, 0.003), 1.0, 1.0)
     r, squash = style["exhaust_r"], style["squash"]
     depths = {x: kit.surface.end(x, 0.305, -1)[0].y for x in style["exhaust"]}
     for sign in (1, -1):
@@ -95,7 +99,7 @@ def rear(kit, style):
                                               (x1, z0 + 0.024), (x1 - 0.02, z1), (x0 + 0.02, z1))]
         if sign < 0:
             outline.reverse()
-        depth.recess(kit.body, outline, -1, 0.07, kit.mats["black"])
+        depth.recess(kit.body, outline, -1, 0.13, void)    # deeper than the pipes
         kit.bead(outline, -1, kit.mats["carbon"], 0.016, 0.006, closed=True)
     kit.surface = Surface(kit.body)
     for x in style["exhaust"]:
@@ -103,8 +107,9 @@ def rear(kit, style):
         kit.lathe(base, (0, -1, 0), [(-0.06, r), (0.042, r + 0.006), (0.052, r + 0.002),
                                      (0.052, r - 0.006), (0.040, r - 0.009)], m["chrome"],
                   squash=squash)
-        kit.lathe(base, (0, -1, 0), [(0.040, r - 0.009), (-0.045, r - 0.016), (-0.046, 0.0)],
-                  m["black"], squash=squash)
+        inner = kit.lathe(base, (0, -1, 0), [(0.040, r - 0.009), (-0.045, r - 0.016),
+                                             (-0.046, 0.0)], void, squash=squash)
+        inner.data.flip_normals()
 
     # outlet grilles under the lamps
     for sign in (1, -1) if style["vents"] else ():
@@ -176,23 +181,50 @@ def lamp_insides(kit, lamp_name, housing, light, side):
                           kit.mats["lens"], n=20)
                 kit.lathe(c, (0, side, 0), [(0.0105, 0.0045), (0.012, 0.0)], mat, n=12)
         else:
-            kit.sweep(upper, mat, 0.014)
-            kit.sweep(lower[1:-1], mat, 0.009)
+            kit.sweep(upper, mat, 0.010)
+            kit.sweep(lower[1:-1], mat, 0.006)
+            for k in range(2, len(upper) - 2, 3):    # dividers between the light guides
+                a, b = (v + Vector((0.0, side * 0.012, 0.0)) for v in (upper[k], lower[k]))
+                kit.sweep([a + (a - b) * 0.25, a.lerp(b, 0.5), b + (b - a) * 0.25],
+                          kit.mats["black"], 0.0045)
+
+
+def restore_normals(body, pristine):
+    """Cutting openings garbles the imported custom normals; take them from the uncut copy."""
+    paint = [s.material.name for s in body.material_slots].index("paint")
+    group = body.vertex_groups.new(name="paint_normals")
+    group.add(list({i for p in body.data.polygons if p.material_index == paint
+                    for i in p.vertices}), 1.0, "REPLACE")
+    mod = body.modifiers.new("normals", "DATA_TRANSFER")
+    mod.object = pristine
+    mod.use_loop_data = True
+    mod.data_types_loops = {"CUSTOM_NORMAL"}
+    mod.loop_mapping = "POLYINTERP_NEAREST"
+    mod.vertex_group = group.name
+    bpy.context.view_layer.objects.active = body
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    body.vertex_groups.remove(body.vertex_groups["paint_normals"])
+    bpy.data.objects.remove(pristine)
 
 
 def apply(body, style=None):
+    pristine = bpy.data.objects.new("pristine", body.data.copy())
+    pristine.matrix_world = body.matrix_world
+    bpy.context.scene.collection.objects.link(pristine)
     kit = Kit(body)
     lamp_insides(kit, "light_front", "lens", "light_front", 1)
     lamp_insides(kit, "light_rear", "lens_red", "light_rear", -1)
     kit.surface = Surface(body)
     # thin red strips vanish in daylight from the chase camera
     glow = bpy.data.materials["light_rear"].node_tree.nodes["Principled BSDF"]
-    glow.inputs["Emission Strength"].default_value = 4.0
+    glow.inputs["Emission Strength"].default_value = 1.6
+    glow.inputs["Emission Color"].default_value = (1.0, 0.004, 0.0, 1.0)
     front(kit)
     rear(kit, {**STYLE, **(style or {})})
+    restore_normals(body, pristine)
     depth.lamp_glass(kit, "trim_lamp", depth.glass_material(
         "trim_lens", (0.55, 0.62, 0.70), 0.16))
     depth.lamp_glass(kit, "trim_lamp_red", depth.glass_material(
-        "trim_lens_red", (0.35, 0.01, 0.01), 0.22))
+        "trim_lens_red", (0.25, 0.0, 0.0), 0.35))
     depth.driver(kit)
     kit.finish()
