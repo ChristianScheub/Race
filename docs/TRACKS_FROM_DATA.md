@@ -90,7 +90,7 @@ Tiles: UTM 32N (EPSG:25832), `<E>` odd km, `<N>` even km. Baden-Württemberg onl
 
 ## 6. Plan
 
-Keep the order: **first one convincing spot, then many places, then length.** After stages 1 and 2, show the owner photo and engine image side by side.
+Keep the order: **first one convincing spot, then many places, then length.** After stages 1, 1b and 2, show the owner photo and engine image side by side.
 
 ### Stage 0: reproduce the probe
 Run `route.py` and `build.py` locally with the commands from the README.
@@ -103,6 +103,35 @@ Run `route.py` and `build.py` locally with the commands from the README.
 4. **Clutter:** fences, walls, hedges, unbranded parked cars and bins by rule.
 
 *Done when* the owner judges the image to be clearly closer to the photo.
+
+### Stage 1b: night and rain version of the same spot
+Techniques requested by the owner. They form one look: a wet road at night, lit by lamps and signs. Darkness hides what is
+still weak in the data (trees, facades, missing detail), and light and reflections carry the image. So this is probably the
+cheapest way to a convincing picture, but it does **not** repair the daylight version. All of it is shader and light work done
+once and applied to every house, so it needs no work per kilometre.
+
+Phone limits are taken from the Godot 4.8 class reference; the game uses the **Mobile** renderer on phones.
+
+| Technique | Purpose | On the phone | In the game so far |
+|---|---|---|---|
+| Normal mapping | grain in the asphalt, plaster, tiles | yes | yes |
+| Metallic/roughness | metal looks like metal, wet looks wet | yes | yes |
+| Interior mapping | a room behind every window, from one shader | yes, plain shader maths | no |
+| Ambient occlusion | dark gaps and contact shadows | **no SSAO on Mobile**: bake it per chunk | SSAO, desktop only |
+| Procedural night sky | clouds, glow above the town | yes, render it to a small sky map | no |
+| Emissive materials | signs, windows and lamps switch on | yes | yes (harbour) |
+| Area lights | long light patches from signs and shop windows | limited and expensive: `AreaLight3D` for one or two nearby, else baked | no |
+| Planar reflection | wet road as a mirror | **no SSR on Mobile**; a mirrored second render is expensive | `road.gdshader` computes lamp reflections from known positions, reuse that |
+| Volumetric fog | light cones, haze between houses | **not on Mobile**: depth fog plus soft transparent cones at lamps | desktop only (`src/core/graphics.gd`) |
+| Rain on the lens | drops and streaks on the camera | yes, one screen shader; must be switchable | no |
+| HDR bloom | lights glow | yes, looks different because of the lower range | yes |
+| Film tone mapping | bright signs keep their colour | yes | yes |
+
+Order by expected effect: wet road with lamp reflections, emissive windows with interior mapping, bloom and tone mapping,
+fog, rain on the lens, area lights last. Signs only with invented names (rule in `CLAUDE.md`). Village streets have street lamps
+and lit windows, not neon; keep strong neon for the city part in Stuttgart.
+
+*Done when* the owner prefers the night image and it is clear whether the B14 is first built as a night, rain or day track.
 
 ### Stage 2: real photos as surfaces
 The biggest lever towards photorealism, and still **untested**.
