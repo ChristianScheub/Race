@@ -1,0 +1,148 @@
+# Generating real roads automatically from open data
+
+As of 2026-12-26. Handover for any person or agent (Claude, Codex, …) continuing this work.
+The code is in `tools/road_from_data/`. Nothing of it is in the game yet.
+
+## 1. What the owner wants
+
+- Drive the **B14 from Schwäbisch Hall town centre to Stuttgart Neckartor / main station**, also selectable as a quick race like the Alpine pass.
+- Towns must look like the real ones when driving through. **Uniform facades are rejected.** Small deviations on single houses are fine.
+- **As photorealistic as possible.** The owner explicitly says the picture of the current probe (below) is not good enough.
+- **Fully automatic:** programs generate everything. No language model per house or per kilometre, no hand placement. The owner's token budget is small.
+- Nothing that costs money.
+- Build the whole road and put it into the game only once one spot looks convincing.
+
+## 2. Status at a glance
+
+| Part | Result |
+|---|---|
+| House shapes, roofs, terrain | **good**, official data, available for the whole route |
+| Positions of trees, hedges, lamps, traffic lights, signs | **good to medium**, automatic; poles up to a few metres off |
+| Road line | **good**, `route.py` returns the B14 in one piece |
+| Look in the engine | **not good enough**, resembles an older game |
+| Reading facades from photos (colour, windows, shutters) | **poor**, 1 of 10 houses clearly recognisable |
+| Placing photos exactly on houses | **unsolved**, roof edges mostly still 1–3 m too high |
+| Continuous track, phone performance, game integration | **not started** |
+
+![Driver view of the probe](previews/road_from_data/probe_driver_view.jpg)
+
+## 3. The B14 in numbers
+
+Measured with `route.py` and the LoD2 tiles, Schwäbisch Hall (49.1115, 9.7370) to Neckartor (48.7885, 9.1925):
+
+- **67.0 km**, 46 tiles of 2 km along the road, 49 with a 250 m margin.
+- **697 buildings within 25 m** and **1,606 within 50 m** of the centre line, garages and sheds included.
+- LoD2 for all 46 tiles: 217 MB. With aerial photos about 320 MB per tile, so roughly 15 GB in total (extrapolated from two tiles). Download, process and delete tile by tile.
+- The line starts 451 m from the town centre because the B14 does not run through it. That piece needs its own line.
+- 67 km take almost 27 minutes at 150 km/h. For a quick race, offer **stages**.
+
+## 4. Data sources
+
+| Source | Content | Access | Licence and credit |
+|---|---|---|---|
+| LGL LoD2 | building shape, height, roof form; no facades | `https://opengeodata.lgl-bw.de/data/lod2/LoD2_32_<E>_<N>_2_bw.zip` | dl-de/by-2-0, "© LGL, www.lgl-bw.de" |
+| LGL DOP20 | aerial photo, 20 cm | `…/data/dop20/dop20rgb_32_<E>_<N>_2_bw.zip` | as above |
+| LGL DGM1 | terrain, 1 m | `…/data/dgm/dgm1_32_<E>_<N>_2_bw.zip` | as above |
+| LGL DOM1 | surface with trees and roofs, 1 m | `…/data/dom1/dom1_32_<E>_<N>_2_bw.zip` | as above |
+| Overture Maps | road lines with road numbers | public S3 bucket, see `route.py` | ODbL, "© OpenStreetMap contributors, Overture Maps Foundation" |
+| Mapillary | street photos, camera poses, segmentation, signs and lamps | `https://graph.mapillary.com`, free token | CC BY-SA 4.0, credit the contributor |
+| Poly Haven | textures, skies, models | `api.polyhaven.com`, `dl.polyhaven.org` | CC0 |
+
+Tiles: UTM 32N (EPSG:25832), `<E>` odd km, `<N>` even km. Baden-Württemberg only, which covers the whole route.
+
+**Mapillary, lessons learned**
+- Token (`MLY|…`, the "Access Token", not the "Client Secret") only through the environment variable `MAPILLARY_TOKEN`. **Never commit it.**
+- It works as the `access_token` query parameter. An unusable token can return an **empty list** with HTTP 200 instead of an error.
+- Image URLs expire; fetch them again by photo id. Images come from changing `*.fbcdn.net` hosts.
+- Sulzbach an der Murr alone has 10,826 photos from 53 drives (2017–2026). **Bright and sharp: May 2026 and September 2025.** The facade probe used almost only one rainy drive from December 2023 because it aligned best. That hurt the result.
+- `map_features` returns positions: in the area around Sulzbach 183 traffic signs, 51 street lights, 42 traffic lights.
+
+**Do not use**
+- **Google Photorealistic 3D Tiles, Maps, Earth or Street View**, not even as a template. Shipping them offline is not intended, there are restrictions for new projects from the EEA (<https://developers.google.com/maps/comms/eea/map-tiles>), and the Godot plugin did not support phones when we checked. The data is also blurry from the driver's view.
+- `overpass-api.de` was unreachable from the cloud environment. `route.py` replaces it; the Overpass download inside `build.py` has **never run successfully**.
+
+## 5. What was built
+
+`tools/road_from_data/` (usage in its [README](../tools/road_from_data/README.md)):
+
+- `route.py`: start, end, road number → one continuous centre line.
+- `build.py` and modules: start and end coordinate → 3D scene, Godot image from the driver's view, comparison with a real photo.
+- `photo_align/`: research code that aligns photos to house shapes and measures facade attributes without a language model.
+
+**Probe 1, facades from photos (10 houses, Sulzbach an der Murr)**
+- Aligning whole drives to building outlines raised the median overlap from 0.42 to 0.72, with a typical shift of 6 m. The chosen photo shows the right house for 7 of 10.
+- Aligning each road window on its own picked the wrong house once (over 40 m off). Always align whole drives.
+- A **height error of mostly 1–3 m** remains. Fixing the camera at 1.6 m did not help. Agreement between drives does not reveal the error. Cause unknown.
+- Attributes without a language model, compared with a language model's reading (not verified ground truth): storeys from LoD2 7/8; wall hue 12/14 but brightness only 2/14 (exposure not corrected); existing shutters missed; 36 windows found instead of 62. About 37 CPU seconds per house.
+
+**Probe 2, look in the engine (one spot, 18 m of road, 45 m detail radius)**
+- One run takes 65 to 80 s on 4 CPU cores without a graphics card once the data is downloaded.
+- Per frame 1.02 M triangles plus 1.39 M for shadows, 402 draw calls. About 80 % of the triangles are plants. Probably too much for 60 fps on a Pixel 8 Pro; not measured on any device.
+- Densities, colours and rules were tuned by eye **at this spot only**. No second place was tested.
+- The image above is a fully unattended run with the README command. Two known faults show in it: the house is **grey, but really blue**, because the automatically chosen photo is a rainy one with an inaccurate camera pose (with a hand-picked photo and corrected pose it came out blue); and the **asphalt is too bright and cracked**, because the colours were tuned on an older version of the game's road texture. The tool should get its own road textures.
+
+**Why it does not look real**, most important first:
+1. Trees are invented shapes in one bright green.
+2. Flat light, oversaturated colours, hardly any contact shadows.
+3. Surfaces without dirt, cracks, patches or colour variation.
+4. Missing clutter: fences, parked cars, bins, cables, driveways.
+5. Facades come from a kit instead of real images.
+
+## 6. Plan
+
+Keep the order: **first one convincing spot, then many places, then length.** After stages 1 and 2, show the owner photo and engine image side by side.
+
+### Stage 0: reproduce the probe
+Run `route.py` and `build.py` locally with the commands from the README.
+*Done when* `drive.jpg` matches the image above.
+
+### Stage 1: better look at the same spot
+1. **Trees:** free scanned models (CC0/CC-BY). Real model up close, flat images from several directions (impostors) beyond about 25 m. Size from DOM1 − DGM1, colour from the aerial photo. This also saves most of the triangles.
+2. **Light:** matching sky and sun, ambient occlusion baked into the vertices per chunk, haze in the distance, muted colours. Check the exposure against the comparison photo.
+3. **Surfaces:** blend large-scale colour variation from the aerial photo into asphalt, pavement and grass; cracks, patches, manhole covers; dirt at plinths and below window sills.
+4. **Clutter:** fences, walls, hedges, unbranded parked cars and bins by rule.
+
+*Done when* the owner judges the image to be clearly closer to the photo.
+
+### Stage 2: real photos as surfaces
+The biggest lever towards photorealism, and still **untested**.
+1. **Roofs and ground first**, because the aerial photo is already in the right place: correct its colour and overlay fine structure. Used raw it is too coarse from the driver's view.
+2. **Fix the height error.** Hypotheses to check: lens distortion, camera pitch, roof overhang in LoD2, outlines hidden by trees. Metric: distance of eaves and ridge edges between LoD2 and photo, per house.
+3. **Walls:** rectify many photos per wall from different drives, mask cars and plants with the Mapillary segmentation, equalise exposure, then take the median across drives. Cars vanish because they are not parked in the same place on every drive. Permanent obstacles remain a problem.
+4. **Fallback per wall:** no good photo → kit facade with measured colour. Windows always as recessed geometry with glass.
+5. Make company logos and readable advertising unrecognisable (rule in `CLAUDE.md`).
+
+*Done when* edges fit within 0.5 m for at least 70 % of the houses within 25 m and the image is visibly better than stage 1. **Otherwise drop wall photos** and stay with the kit and measured colours.
+
+### Stage 3: other places without re-tuning
+Run the same programs unchanged at three or more very different places: village street (Oppenweiler), forest and slope (Mainhardt Forest), city (Stuttgart Neckartor). Then improve the rules in general, never for a single house.
+
+### Stage 4: continuous track
+- Split `route.json` into chunks of about 250 m, each with its own origin and levels of detail, seamless at the edges.
+- Download tile → generate chunks → delete raw data. Must be interruptible and resumable.
+- Special handling for bridges, underpasses, tunnels, junctions and the multi-lane section before Stuttgart. `build.py` only knows **one fixed road width**, and terrain models like DGM1 contain no bridges.
+
+### Stage 5: phone
+- Keep only a few chunks loaded. Over 67 km the world origin has to move with the car, otherwise limited number precision makes the image jitter.
+- Budgets in `ARCHITEKTUR.md`. The Alpine pass takes 44.9 MB for 3.1 km; the B14 cannot be stored that way. Store repeated parts once plus placements only, or ship the track as an extra download.
+- Example for wall photos: 512 × 512 in ASTC 6×6 is about 0.15 MB. Two per house for 697 houses are about 220 MB, so use full resolution for prominent houses only.
+- Measure on a real device.
+
+### Stage 6: game integration
+Stages as entries in `data/tracks/*.json` (format like `alpine_pass.json`), quick race, opponents, minimap, credits, tests.
+
+### Side path, unchecked
+**Gaussian splatting** from the Mapillary drives can look like a photo. It needs a graphics card for training, almost all photos face forward, weather and season vary, and the storage for 67 km on a phone is doubtful. At most a short experiment at one spot.
+
+## 7. Working with few tokens
+
+- Write programs and run them. The two probes cost about 400,000 tokens together, almost all for writing, looking and fixing. Generating itself costs none.
+- Measure quality **by program**: outline overlap, edge distance, colour distance to the photo, triangles, runtime, file size.
+- To look at results, build one contact sheet with many small images instead of opening each image.
+- Keep parameters in a file, not in the code. No exceptions for single houses.
+
+## 8. Legal
+
+- The credits from section 4 belong in `docs/ASSET_QUELLEN.md` and on the credits screen as soon as data goes into the game.
+- **Open before any release:** Mapillary photos are CC BY-**SA**. Wall textures made from them would have to be shared under the same licence, and the licence forbids technical protection measures. Whether that fits the App Store is not settled. Keep such textures separate so they can be removed.
+- No photos of private houses and no residential addresses in the repo. Keep comparison images local; refer to photos by id.

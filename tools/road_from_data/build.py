@@ -282,7 +282,7 @@ def main():
     shutil.copy(mats["road"]["shader"], proj + "/road.gdshader")
     cmd = [a.godot, "--path", proj, "--rendering-driver", "vulkan", "--audio-driver", "Dummy", "--resolution", "320x180",
            "--", scene_dir, out]
-    if not os.environ.get("DISPLAY"):
+    if sys.platform.startswith("linux") and not os.environ.get("DISPLAY"):
         cmd = ["xvfb-run", "-a", "-s", "-screen 0 1920x1080x24"] + cmd
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
     print("\n".join(l for l in r.stdout.splitlines() + r.stderr.splitlines() if l.startswith(("STAT", "SCRIPT", "ERROR", "  at")))[:4000])

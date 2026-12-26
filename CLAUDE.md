@@ -1,34 +1,35 @@
-# Regeln für alle Sessions in diesem Repo
+# Rules for all sessions in this repo
 
-Lies zuerst `docs/KONZEPT.md`, `docs/ARCHITEKTUR.md` und dein Paket in `docs/ARBEITSPAKETE.md`.
+First read `docs/KONZEPT.md`, `docs/ARCHITEKTUR.md` and your package in `docs/ARBEITSPAKETE.md`.
+For tracks generated from real roads, read `docs/TRACKS_FROM_DATA.md` instead of a package.
 
-## Verbindlich
+## Mandatory
 
-- **Nie auf den Auftraggeber warten.** Keine Rückfragen an ihn (auch kein `AskUserQuestion`), selbst entscheiden und die Entscheidung festhalten. Bei Sperren einen anderen Weg nehmen und der Koordination melden.
-- Nichts Kostenpflichtiges. Erlaubt sind Modelle, Texturen, HDRIs und Töne unter **CC0 oder CC-BY**; Quelle, Autor und Lizenz in `docs/ASSET_QUELLEN.md`, CC-BY auch im Credits-Bildschirm. Keine Rips aus Spielen, keine fremden Add-ons.
-- Ziel ist maximaler Fotorealismus, siehe `docs/KONZEPT.md`. Low-Poly-Optik wird abgelehnt.
-- Keine echten Automarken, Logos oder nachgebauten Fahrzeuge und Strecken.
-- Das Repo ist öffentlich: keine Schlüssel, Token oder persönlichen Daten.
-- Nur in den Verzeichnissen deines Pakets arbeiten. Schnittstellen nicht ohne Absprache ändern.
-- Kein Git LFS. Binärdateien klein halten (Budgets in `ARCHITEKTUR.md`).
+- **Never wait for the owner.** Do not ask questions (no `AskUserQuestion` either); decide yourself and record the decision. If something is blocked, take another route and tell the coordination session.
+- Nothing that costs money. Allowed are models, textures, HDRIs and sounds under **CC0 or CC-BY**; record source, author and licence in `docs/ASSET_QUELLEN.md`, and CC-BY also on the credits screen. No rips from games, no third-party add-ons.
+- The goal is maximum photorealism, see `docs/KONZEPT.md`. A low-poly look is rejected.
+- No real car brands, logos, or replicas of real vehicles or race tracks. Exception requested by the owner: public roads generated from open geodata, with the sources and licences listed in `docs/TRACKS_FROM_DATA.md`.
+- The repo is public: no keys, tokens or personal data.
+- Work only in the directories of your package. Do not change interfaces without agreement.
+- No Git LFS. Keep binaries small (budgets in `ARCHITEKTUR.md`).
+- **Write everything in the repo in English**: code, comments, commits, pull requests and documents. Older German documents may stay until they are reworked. In-game texts follow the game's own languages.
 
-## Werkzeuge
+## Tools
 
 - Godot 4.8: `https://github.com/godotengine/godot-builds/releases/download/4.8-stable/`
-- Blender: `pip install bpy` (Python 3.13) oder `apt-get install blender`
-- Tests (sobald vorhanden): `godot --headless --path . --script res://tests/run_tests.gd`
+- Blender: `pip install bpy` (Python 3.13) or `apt-get install blender`
+- Tests: `godot --headless --path . --script res://tests/run_tests.gd`
 
-## UX-Freigabe (Pflicht für alle UI- und Blender-Assets)
+## UX approval (required for all UI and Blender assets)
 
-1. Vorschaubilder bzw. Bildschirmfotos in den eigenen Branch unter `docs/previews/<bereich>/` legen und pushen.
-2. Der UX-Session per `send_message` Branch und Dateipfade schicken.
-3. Nachbessern, bis `UX-Freigabe: JA` vorliegt. Das Urteil steht auch als Kommentar im Pull Request.
-4. Fertig ist ein Paket erst mit Freigabe. Zwischenstände darf die Koordination mit offenen UX-Punkten zusammenführen, damit es früh eine spielbare App gibt; die Punkte bleiben offen.
+1. Put preview images or screenshots into your own branch under `docs/previews/<area>/` and push.
+2. Send branch and file paths to the UX session with `send_message`.
+3. Improve until it answers `UX-Freigabe: JA`. The verdict is also posted as a comment on the pull request.
+4. A package is finished only with that approval. The coordination session may merge intermediate states with open UX points so that a playable app exists early; the points stay open.
 
-## Ablauf
+## Workflow
 
-- Eigener Branch `claude/<thema>`, Pull Request gegen `main`. Nicht selbst zusammenführen: die Koordination führt per Squash zusammen.
-- Große Binärdateien erst im fertigen Stand committen, nicht jede Zwischenfassung.
-- Commits und Code auf Englisch, Dokumente für den Auftraggeber auf Deutsch.
-- Vor dem Pull Request selbst prüfen: Tests laufen, Bildschirmfotos oder Vorschauen angesehen.
-- Im Pull Request ehrlich nennen, was nicht geprüft ist.
+- Own branch `claude/<topic>`, pull request against `main`. Do not merge yourself: the coordination session squash-merges.
+- Commit large binaries only in their final state, not every intermediate version.
+- Before the pull request, check it yourself: tests run, screenshots or previews looked at.
+- State honestly in the pull request what has not been checked.

@@ -3,7 +3,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 LGL = "© LGL, www.lgl-bw.de"
-ASSETS = "Texturen/Himmel: Poly Haven (CC0)"
+ASSETS = "Textures/sky: Poly Haven (CC0)"
 
 
 def font(size, bold=False):
@@ -52,11 +52,11 @@ def lens(render, cam, photo, width=900):
 
 def run(out, photo_path, cam, photo, creator):
     drv = Image.open(out + "/driver_raw.png").convert("RGB").resize((1800, 900), Image.LANCZOS)
-    banner([drv], ["Fahrersicht in der Spiel-Engine – alles aus freien Daten erzeugt"],
-           LGL + "  ·  " + ASSETS + "  ·  Fahrzeug: Spiel-Asset (Basis „Car Concept“, CC BY 4.0)").save(out + "/fahrt.jpg", quality=90)
+    banner([drv], ["Driver view in the game engine, generated from open data"],
+           LGL + "  ·  " + ASSETS + '  ·  Car: game asset (based on "Car Concept", CC BY 4.0)').save(out + "/drive.jpg", quality=90)
     if photo_path:
         real = Image.open(photo_path).convert("RGB").resize((900, int(900 * cam.h / cam.w)), Image.LANCZOS)
         engine = lens(np.asarray(Image.open(out + "/photo_raw.png").convert("RGB")), cam, photo)
         crop = (0, int(real.height * 0.08), 900, int(real.height * 0.87))  # windscreen and bonnet of the camera car
-        banner([real.crop(crop), engine.crop(crop)], ["Echtes Foto", "Aus Daten erzeugt, gleicher Standort und gleiche Linse"],
-               "Foto: %s / Mapillary, CC BY-SA 4.0  ·  %s  ·  %s" % (creator, LGL, ASSETS)).save(out + "/vergleich.jpg", quality=90)
+        banner([real.crop(crop), engine.crop(crop)], ["Real photo", "Generated from data, same position and lens"],
+               "Photo: %s / Mapillary, CC BY-SA 4.0  ·  %s  ·  %s" % (creator, LGL, ASSETS)).save(out + "/comparison.jpg", quality=90)

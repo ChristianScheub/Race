@@ -7,7 +7,7 @@ Stand: 24.12.2026. Alle Entscheidungen trifft die koordinierende Session, der Au
 - Nichts, was Geld kostet: keine gekauften Assets, keine bezahlten Lizenzen oder Dienste.
 - Automodelle und Strecken werden mit Blender gebaut, auch auf Basis freier Modelle und Materialien (Quellen in `docs/ASSET_QUELLEN.md`).
 - Builds (APK und IPA) laufen automatisch über GitHub Actions.
-- Ein eigenes Spiel: eigener Name, erfundene Marken, eigene Strecken. Keine echten Marken, Logos oder nachgebauten Fahrzeuge.
+- Ein eigenes Spiel: eigener Name, erfundene Marken, eigene Strecken. Keine echten Marken, Logos oder nachgebauten Fahrzeuge. Exception: public roads generated from open geodata, see `docs/TRACKS_FROM_DATA.md`.
 - Der Auftraggeber arbeitet selbst nicht mit.
 
 ## Engine: Godot 4.8
