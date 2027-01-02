@@ -29,6 +29,7 @@ var _loading: Label
 var _race_config: Dictionary = {}
 var _event_id: String = ""
 var _story_id: String = ""
+var _loader: RaceLoader
 
 
 func _ready() -> void:
@@ -145,7 +146,7 @@ func _tell(cards: Array, car_id: String, then: Callable) -> void:
 
 
 func start_race(config: Dictionary, event_id: String, story_id: String = "") -> void:
-	if race != null:
+	if race != null or _loader != null:
 		return
 	_story_id = story_id
 	_race_config = config.duplicate()
@@ -157,19 +158,27 @@ func start_race(config: Dictionary, event_id: String, story_id: String = "") -> 
 	_introduce(config)
 	# Let the picture appear before the heavy work starts; it stays on the
 	# screen while the race loads.
+	print("RACE_LOADING ms=%d" % Time.get_ticks_msec())
+	_loader = RaceLoader.new(config, Catalog.track(str(config.get("track_id", ""))), Graphics.quality)
 	for i in INTRO_FRAMES:
 		await get_tree().process_frame
+	while not _loader.is_done():
+		_loading.text = "%s\nLADEN  %d %%" % [_loading.text.get_slice("\n", 0), int(_loader.progress() * 100.0)]
+		await get_tree().process_frame
+	if not is_inside_tree():
+		return  # closed while loading
 	if showroom != null:
 		remove_child(showroom)
 		showroom.queue_free()
 		showroom = null
-	print("RACE_LOADING ms=%d" % Time.get_ticks_msec())
 	race = (load("res://scenes/race/race.tscn") as PackedScene).instantiate()
 	race.set("config", _race_config.duplicate())
+	race.set("prepared_line", _loader.line)
 	race.connect("finished", _on_race_finished)
 	race.connect("restart_requested", restart_race)
 	race.connect("quit_requested", _on_race_quit)
 	add_child(race)
+	_loader = null
 	_loading.visible = false
 	_shade.color = Color(0, 0, 0, 0)
 
@@ -266,6 +275,11 @@ func leave_results() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if race == null and event.is_action_pressed("ui_cancel"):
 		back()
+
+
+func _exit_tree() -> void:
+	if _loader != null:
+		_loader.cancel()
 
 
 func _notification(what: int) -> void:

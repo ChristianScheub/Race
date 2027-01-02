@@ -236,14 +236,14 @@ func test_quick_race_stays_where_the_start_test_taps() -> void:
 func test_start_to_race_takes_two_taps() -> void:
 	await _press("quick_race")
 	await _press("start")
-	await wait_frames(4)
+	await _wait_for_race()
 	assert_true(_app.race != null)
 
 
 func test_start_signal_disappears() -> void:
 	await _press("quick_race")
 	await _press("start")
-	await wait_frames(4)
+	await _wait_for_race()
 	await wait_physics_frames(int(Engine.physics_ticks_per_second * 4.5))
 	assert_true(_app.race.countdown <= -0.8, "LOS! would stay on screen")
 
@@ -251,7 +251,7 @@ func test_start_signal_disappears() -> void:
 func test_career_race_pays_and_garage_spends() -> void:
 	await _press("career")
 	await _press("start")
-	await wait_frames(4)
+	await _wait_for_race()
 	assert_true(_app.race != null)
 	var race: Node = _app.race
 	# Let the AI drive the player's car and hurry to the end of the race.
@@ -341,7 +341,7 @@ func test_story_prologue_runs_with_its_cards() -> void:
 	await _press("start")
 	assert_eq(_app.screen_name, "dialog")
 	await _press("continue")
-	await wait_frames(4)
+	await _wait_for_race()
 	assert_true(_app.race != null, "race after the last card")
 	assert_eq(_app.race.config["mode"], "time_trial")
 
@@ -366,7 +366,7 @@ func test_garage_tuning_changes_the_car_that_is_raced() -> void:
 	await _press("BackButton")
 	await _press("quick_race")
 	await _press("start")
-	await wait_frames(4)
+	await _wait_for_race()
 	assert_true(_app.race.player.vehicle.get_node_or_null("Underglow") != null)
 
 

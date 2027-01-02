@@ -16,6 +16,8 @@ const AI_NAMES: PackedStringArray = ["Mara", "Jonas", "Kaito", "Lea", "Tarek", "
 const AI_COLORS: PackedStringArray = ["#1d4ed8", "#f59e0b", "#0f766e", "#e8e8ea", "#7c3aed", "#111418", "#15803d"]
 
 var config: Dictionary = {}
+## The racing line if the app has already worked it out (see RaceLoader).
+var prepared_line: RacingLine
 var track: Dictionary = {}
 var path: TrackPath
 var rules: RaceRules
@@ -126,7 +128,11 @@ func _spawn_field() -> void:
 	var opponents: int = config["opponents"]
 	var rivals: Array[Dictionary] = Catalog.cars().filter(
 			func(car: Dictionary) -> bool: return car["class"] == own["class"])
-	_line = RacingLine.new(path)
+	if prepared_line != null and prepared_line.path.size() == path.size():
+		_line = prepared_line
+		_line.belongs_to(path)
+	else:
+		_line = RacingLine.new(path)
 	var grid: Array = track["start_grid"]
 	var cast: Dictionary = Campaign.drivers()
 	var rivals_named: Array = config["rivals"]
