@@ -14,6 +14,10 @@ extends RefCounted
 ##      lamp: heading = from the pole towards the road (the arm reaches there);
 ##      guard_rail, fence, hedge: segment centred on the position, running along
 ##        the heading (lengths: guard_rail 4 m, fence 2 m, hedge 2 m);
+##      petrol_station: heading = from the forecourt towards the road (footprint 20 x 17 m);
+##      mark_arrow, mark_stop, mark_yield, mark_hatch, island: origin on the road, heading = driving
+##        direction; mark_arrow: item.text "0".."4" = straight, left, right, straight+right, +left;
+##      sign_way: item.text "left|Name 6", "right|Name" or "ahead|Name" per line, one plate each;
 ##      car_parked: heading = where the car's front points; power_pole: line direction;
 ##  - scale 1 = natural size: tree_broad 12 m, tree_conifer 14 m, bush 2 m,
 ##    grass a 1.2 m patch;
@@ -31,9 +35,10 @@ const SLOTS: PackedStringArray = ["road", "sideroad", "pavement", "kerb", "groun
 		"plaster", "stone", "brick", "timber", "cladding", "roof_tile", "roof_flat",
 		"glass", "frame", "door", "metal", "concrete"]
 const KINDS: PackedStringArray = ["tree_broad", "tree_conifer", "bush", "hedge", "grass",
-		"lamp", "traffic_light", "sign", "sign_plate", "sign_round", "sign_triangle", "sign_rect", "sign_town",
+		"lamp", "traffic_light", "sign", "sign_plate", "sign_way_plate", "sign_round", "sign_triangle", "sign_rect", "sign_town",
 		"sign_town_end", "sign_way",
-		"guard_rail", "fence", "car_parked", "bin", "power_pole", "delineator"]
+		"guard_rail", "fence", "car_parked", "bin", "power_pole", "delineator", "petrol_station",
+		"mark_arrow", "mark_stop", "mark_yield", "mark_hatch", "island"]
 
 static var _materials: Dictionary = {}
 static var _meshes: Dictionary = {}
@@ -79,17 +84,22 @@ static func add_instances(parent: Node3D, instances: Array, _chunk: float = 0.0)
 	# a post with several signs becomes one instance per plate
 	var plates: Array = []
 	for item: Dictionary in instances:
-		if item["kind"] in Props.VALUE_SIGNS:
+		if item["kind"] in Props.VALUE_SIGNS or item["kind"] == "sign_way":
 			plates.append_array(Props.plates_of(item))
 		else:
 			plates.append(item)
+			if item["kind"] == "petrol_station":
+				plates.append(_customer(item))
 	for item: Dictionary in plates:
 		var kind: String = item["kind"]
 		var at: Vector3 = item["position"]
 		var size: float = float(item.get("scale", 1.0))
 		var pick: int = posmod(hash(Vector3i((at * 10.0).round())), variants(kind))
+		# which arrow is painted and which sign stands where is the generator's choice
 		if item.has("variant"):
 			pick = posmod(int(item["variant"]), variants(kind))
+		elif kind == "mark_arrow":
+			pick = clampi(int(str(item.get("text", "0"))), 0, variants(kind) - 1)
 		# one kind of garden fence along a plot, not a mix of all of them
 		if kind == "fence":
 			pick = posmod(hash(Vector2i((Vector2(at.x, at.z) / 40.0).floor())), variants(kind))
@@ -103,10 +113,24 @@ static func add_instances(parent: Node3D, instances: Array, _chunk: float = 0.0)
 		basis *= Basis(Vector3.RIGHT, deg_to_rad(float(item.get("pitch", 0.0))))
 		basis = basis.scaled_local(Vector3.ONE * size)
 		batch.items.append([kind, pick, Transform3D(basis, at), item.get("tint", Color.WHITE),
-				Props.LAMP_HEAD if kind == "lamp" else null])
+				Props.LAMP_HEAD if kind == "lamp" else (Props.Station.LAMP_HEAD if kind == "petrol_station" else null)])
 		if Props.PLATES.has(kind) and item.has("text"):
-			parent.add_child(Props.plate_label(kind, item["text"], Transform3D(basis, at)))
+			parent.add_child(Props.plate_label(kind, item["text"], Transform3D(basis, at),
+					pick if kind.begins_with("sign_way") else -1))
+		if kind == "petrol_station":
+			for label: Label3D in Props.station_lettering(Transform3D(basis, at)):
+				parent.add_child(label)
 	parent.add_child(batch)
+
+
+## A car at one of the pumps, so that no station stands deserted.
+static func _customer(station: Dictionary) -> Dictionary:
+	var turn := Basis(Vector3.UP, deg_to_rad(float(station.get("yaw", 0.0))))
+	var at: Vector3 = station["position"]
+	var paints: Array[Color] = [Color(0.3, 0.31, 0.33), Color(0.02, 0.05, 0.13), Color(0.2, 0.015, 0.015),
+			Color(0.55, 0.55, 0.55)]
+	return {"kind": "car_parked", "position": at + turn * Vector3(1.6, 0.05, -1.4), "yaw": station.get("yaw", 0.0) + 90.0,
+			"tint": paints[posmod(hash(Vector3i(at.round())), paints.size())]}
 
 
 ## 0 low .. 3 ultra. Without a call the kit follows the Graphics autoload and its relief steps.

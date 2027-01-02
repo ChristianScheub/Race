@@ -38,3 +38,25 @@ func test_unknown_values_are_skipped() -> void:
 	assert_eq(plates[0]["variant"], Props.face_of(LIMIT))
 	assert_eq(_plates("complementary--distance--g1").size(), 0, "nothing known, no sign")
 	assert_eq(_plates("").size(), 0, "no text, no sign")
+
+
+func test_direction_plates_need_a_direction() -> void:
+	var item := {"kind": "sign_way", "position": Vector3.ZERO, "text": "left|Backnang 6\nOppenweiler\nright|Murrhardt 11"}
+	var plates := Props.plates_of(item)
+	assert_eq(plates.size(), 2, "the line without a direction gives no plate")
+	assert_eq(plates[0]["text"], "Murrhardt 11", "the last line is lowest")
+	assert_true(plates[1]["position"].y > plates[0]["position"].y, "the first line is on top")
+	item["text"] = "Backnang"
+	assert_eq(Props.plates_of(item).size(), 0, "no direction, no plate")
+
+
+func test_station_triangles() -> void:
+	var mesh: Mesh = Props.mesh("petrol_station", 0, 0)
+	var far: Mesh = Props.mesh("petrol_station", 1, 0)
+	var count := func(m: Mesh) -> int:
+		var total := 0
+		for s: int in m.get_surface_count():
+			total += (m.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+		return total
+	print("      petrol station triangles: near %d, far %d" % [count.call(mesh), count.call(far)])
+	assert_true(count.call(mesh) < 12000, "near station within budget")
