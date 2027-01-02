@@ -72,7 +72,7 @@
 "DEBW_00100048Xps": {"wall_color": [0.75, 0.74, 0.7], "wall_confidence": 0.0, "roof_color": [0.253, 0.271, 0.268], "storeys": 1, "material": "plaster", "source": "rule"},
 "DEBW_001000gSJfU": {"wall_color": [0.6, 0.61, 0.62], "wall_confidence": 0.0, "roof_color": [0.137, 0.119, 0.097], "storeys": 2, "material": "metal_panel", "source": "rule"},
 "DEBW_001000hrAAL": {"wall_color": [0.38, 0.47, 0.55], "wall_confidence": 0.0, "roof_color": [0.211, 0.221, 0.228], "storeys": 1, "material": "plaster", "source": "rule"},
-"DEBW_001000oISaH": {"wall_color": [NaN, NaN, NaN], "wall_confidence": 0.77, "roof_color": [0.155, 0.133, 0.121], "storeys": 4, "material": "plaster", "source": "photo"},
+"DEBW_001000oISaH": {"wall_color": [0.66, 0.63, 0.56], "wall_confidence": 0.0, "roof_color": [0.155, 0.133, 0.121], "storeys": 4, "material": "plaster", "source": "rule"},
 "DEBW_001000opQN2": {"wall_color": [0.4, 0.41, 0.41], "wall_confidence": 0.0, "roof_color": [0.359, 0.365, 0.338], "storeys": 5, "material": "concrete", "source": "rule"},
 "DEBW_001000p0rDY": {"wall_color": [0.66, 0.63, 0.56], "wall_confidence": 0.0, "roof_color": [0.134, 0.127, 0.103], "storeys": 2, "material": "plaster", "source": "rule"},
 "DEBW_001000p1WXM": {"wall_color": [0.48, 0.24, 0.16], "wall_confidence": 0.0, "roof_color": [0.264, 0.153, 0.117], "storeys": 2, "material": "plaster", "source": "rule"},

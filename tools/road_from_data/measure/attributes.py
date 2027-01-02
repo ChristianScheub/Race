@@ -7,6 +7,7 @@ from PIL import Image, ImageDraw
 from common import *
 
 LUM = np.array([0.2126, 0.7152, 0.0722])
+MIN_HOUSES = 8       # fewer houses with a photo colour than this: use none of them
 ASPHALT = 0.12      # linear albedo the road in each photo is normalised to
 MAX_DE = 12.0       # drives farther than this from the common colour do not agree
 PALETTE = [  # weight, linear RGB, material: common facade colours in the region
@@ -177,6 +178,20 @@ def roofs(D, ids):
     return out, gain, scale
 
 
+def balance(got):
+    """White balance and exposure factor from all houses with a photo colour."""
+    # common exposure: lift the typical wall to a plausible albedo (median of the regional palette)
+    med = float(np.median([r[0] @ LUM for r in got.values()]))
+    lift = 0.46 / med
+    # white balance: overcast light makes the many white and grey walls blue; make their median a warm white
+    cols = np.array([r[0] for r in got.values()])
+    L = lab(cols)
+    pale = cols[(np.hypot(L[:, 1], L[:, 2]) < 18) & (L[:, 0] > np.median(L[:, 0]))]
+    ref = np.median(pale / (pale @ LUM)[:, None], 0)
+    warm = np.array([1.02, 1.0, 0.93])
+    return warm / (warm @ LUM) / ref, lift
+
+
 def main():
     D = pickle.load(open(CACHE + "/tiles.pkl", "rb"))
     O = pickle.load(open(CACHE + "/observations.pkl", "rb"))
@@ -187,21 +202,17 @@ def main():
         same, other, n = agreement(per_drive(O["obs"], f))
         stats[name] = {"same_house_dE": round(same, 1), "different_house_dE": round(other, 1), "pairs": n}
         print(name, stats[name])
-    best = max(stats, key=lambda k: stats[k]["different_house_dE"] / stats[k]["same_house_dE"])
+    best = max(stats, key=lambda k: stats[k]["different_house_dE"] / max(stats[k]["same_house_dE"], 0.1))
     P = per_drive(O["obs"], NORMS[best])
     before = agreement(P)
     P = align_drives(P)
     got = {h: r for h, r in ((h, accept(P[h])) for h in ids if h in P) if r}
-    # common exposure: lift the typical wall to a plausible albedo (median of the regional palette)
-    med = float(np.median([r[0] @ LUM for r in got.values()]))
-    lift = 0.46 / med
-    # white balance: overcast light makes the many white and grey walls blue; make their median a warm white
-    cols = np.array([r[0] for r in got.values()])
-    L = lab(cols)
-    pale = cols[(np.hypot(L[:, 1], L[:, 2]) < 18) & (L[:, 0] > np.median(L[:, 0]))]
-    ref = np.median(pale / (pale @ LUM)[:, None], 0)
-    warm = np.array([1.02, 1.0, 0.93])
-    white = warm / (warm @ LUM) / ref
+    if len(got) < MIN_HOUSES:      # exposure and white balance below need a group of houses
+        print("only", len(got), "houses with a photo colour: all walls follow the palette")
+        got = {}
+    white, lift = np.ones(3), 1.0
+    if got:
+        white, lift = balance(got)
     roof, gain, scale = roofs(D, ids)
     out, src = {}, collections.Counter()
     for h in ids:
@@ -252,6 +263,10 @@ def main():
                 held.append(de(r[0], q[s][0]))
     v["held_out_drive_dE"] = round(float(np.median(held)), 1) if held else None
     c = np.array([out[h]["wall_color"] for h in ids if out[h]["source"] == "photo"])
+    if not len(c):
+        json.dump(v, open(os.path.join(OUT, "validation.json"), "w"), indent=1)
+        print(json.dumps(v, indent=1))
+        return
     L = lab(c)
     chroma = np.hypot(L[:, 1], L[:, 2])
     v["photo_palette"] = {"lightness_p10_50_90": [round(float(x)) for x in np.percentile(L[:, 0], [10, 50, 90])],

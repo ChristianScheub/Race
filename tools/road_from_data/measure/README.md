@@ -26,7 +26,7 @@ Needs `numpy`, `pillow`.
 
 ## Limits
 
-- Only houses that the segmentation actually sees from two drives get a photo colour (agreement figures of 0 in `validation.json` mean: too few such houses to compare). Vegetation and rows behind the
+- Only houses that the segmentation actually sees from two drives get a photo colour (with fewer than 8 such houses on a section all walls follow the palette; agreement figures of 0 in `validation.json` then mean "not enough houses to compare"). Vegetation and rows behind the
   front row stay `rule`.
 - Brightness is normalised, not measured: the overall level and the white balance are set so that the walls have a
   plausible albedo and white walls are a warm white.
