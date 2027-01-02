@@ -2,6 +2,7 @@ extends RefCounted
 ## Sky, sun, fog and grading of the kit.
 
 const NODE_NAME := "KitLighting"
+const DIR := "res://assets/tracks/_open_road/"
 
 
 static func apply(track_root: Node3D, preset: String) -> void:
@@ -9,34 +10,66 @@ static func apply(track_root: Node3D, preset: String) -> void:
 	if old != null:
 		track_root.remove_child(old)
 		old.queue_free()
+	var night := preset == "night_rain"
 	var holder := Node3D.new()
 	holder.name = NODE_NAME
 	track_root.add_child(holder)
-	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.45, 0.53, 0.65)
-	sky_material.sky_horizon_color = Color(0.7, 0.73, 0.76)
-	sky_material.ground_horizon_color = Color(0.45, 0.45, 0.42)
-	sky_material.ground_bottom_color = Color(0.2, 0.18, 0.15)
+
+	var sky_material := ShaderMaterial.new()
+	sky_material.shader = load(DIR + "shaders/sky.gdshader")
+	sky_material.set_shader_parameter("photo", load(DIR + "tex/sky.jpg"))
 	var sky := Sky.new()
 	sky.sky_material = sky_material
+	sky.radiance_size = Sky.RADIANCE_SIZE_128
+	sky.process_mode = Sky.PROCESS_MODE_QUALITY
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.fog_enabled = true
-	env.fog_density = 0.0012
-	env.fog_aerial_perspective = 0.8
+	env.fog_light_color = Color(0.62, 0.66, 0.7)
+	env.fog_density = 0.0011
+	env.fog_aerial_perspective = 0.5
+	env.fog_sky_affect = 0.0
+	env.adjustment_enabled = true
+
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-46.0, 52.0, 0.0)
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 55.0
+	sun.directional_shadow_split_1 = 0.22
+	sun.shadow_blur = 1.6
+	sun.shadow_bias = 0.04
+	sun.shadow_normal_bias = 1.6
+
+	if night:
+		sky_material.set_shader_parameter("energy", 0.035)
+		sky_material.set_shader_parameter("tint", Color(0.55, 0.65, 1.0))
+		sky_material.set_shader_parameter("haze", Color(0.2, 0.19, 0.22))
+		sun.light_color = Color(0.6, 0.72, 1.0)
+		sun.light_energy = 0.12
+		env.ambient_light_energy = 1.0
+		env.tonemap_exposure = 1.1
+		env.fog_light_color = Color(0.06, 0.065, 0.085)
+		env.fog_density = 0.006
+		env.fog_aerial_perspective = 0.2
+		env.glow_enabled = true
+		env.glow_intensity = 0.7
+		env.glow_bloom = 0.06
+		env.glow_hdr_threshold = 0.9
+	else:
+		sky_material.set_shader_parameter("energy", 1.35)
+		sun.light_color = Color(1.0, 0.94, 0.85)
+		sun.light_energy = 2.0
+		env.ambient_light_energy = 1.0
+		env.tonemap_exposure = 1.2
+		env.tonemap_agx_contrast = 1.35
+		env.adjustment_saturation = 0.96
+
 	var world := WorldEnvironment.new()
 	world.environment = env
 	holder.add_child(world)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48.0, 35.0, 0.0)
-	sun.light_energy = 1.1
-	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 80.0
 	holder.add_child(sun)
-	if preset == "night_rain":
-		sky_material.sky_top_color = Color(0.01, 0.015, 0.03)
-		sky_material.sky_horizon_color = Color(0.05, 0.045, 0.05)
-		sun.light_energy = 0.08

@@ -66,7 +66,7 @@ static func mesh(kind: String, lod: int, variant: int = 0) -> Mesh:
 ## Each instance: {kind: String, position: Vector3, yaw: float (degrees),
 ## scale: float, tint: Color, text: String (optional, sign_town)}.
 ## Lamp positions are remembered on `parent` for the night preset.
-static func add_instances(parent: Node3D, instances: Array, chunk: float = 48.0) -> void:
+static func add_instances(parent: Node3D, instances: Array, chunk: float = 24.0) -> void:
 	var groups: Dictionary = {}
 	var lamps: PackedVector3Array = parent.get_meta("kit_lamps", PackedVector3Array())
 	var blobs: Dictionary = {}
@@ -144,4 +144,8 @@ static func _multimesh(source: Mesh, list: Array) -> MultiMeshInstance3D:
 static func apply_lighting(track_root: Node3D, preset: String) -> void:
 	for slot: String in SLOTS:
 		Surfaces.set_preset(material(slot), preset)
+	var wet := 1.0 if preset == "night_rain" else 0.0
+	for plant: ShaderMaterial in [Plants.leaf_material(), Plants.bark_material()]:
+		plant.set_shader_parameter("wetness", wet)
+	Props.set_preset(preset)
 	Lighting.apply(track_root, preset)

@@ -7,6 +7,7 @@ var _normals := PackedVector3Array()
 var _colors := PackedColorArray()
 var _uvs := PackedVector2Array()
 var _uv2s := PackedVector2Array()
+var _tangents := PackedFloat32Array()
 
 
 func is_empty() -> bool:
@@ -19,6 +20,13 @@ func vertex(p: Vector3, n: Vector3, uv: Vector2, colour: Color, uv2: Vector2 = V
 	_uvs.append(uv)
 	_colors.append(colour)
 	_uv2s.append(uv2)
+
+
+## A vertex of a normal-mapped card; do not mix with vertex() in one surface.
+func leaf_vertex(p: Vector3, n: Vector3, tangent: Vector3, uv: Vector2, colour: Color,
+		uv2: Vector2) -> void:
+	vertex(p, n, uv, colour, uv2)
+	_tangents.append_array([tangent.x, tangent.y, tangent.z, 1.0])
 
 
 ## Corners a, b, c, d counter-clockwise as seen from the front.
@@ -68,7 +76,7 @@ func tube(from: Vector3, to: Vector3, r0: float, r1: float, sides: int, colour: 
 			pts.append(from + d * r0)
 			pts.append(to + d * r1)
 			us.append(float(k) / sides * TAU * r0)
-		var idx := [[0, 0, 0], [2, 1, 0], [3, 1, 1], [0, 0, 0], [3, 1, 1], [1, 0, 1]]
+		var idx := [[0, 0, 0], [3, 1, 1], [2, 1, 0], [0, 0, 0], [1, 0, 1], [3, 1, 1]]
 		for t: Array in idx:
 			vertex(pts[t[0]], ns[t[1]], Vector2(us[t[1]], v0 + length * t[2]), colour)
 	if caps:
@@ -77,7 +85,7 @@ func tube(from: Vector3, to: Vector3, r0: float, r1: float, sides: int, colour: 
 			var a1 := TAU * (i + 1) / sides
 			var d0 := side * cos(a0) + other * sin(a0)
 			var d1 := side * cos(a1) + other * sin(a1)
-			for p: Vector3 in [to, to + d0 * r1, to + d1 * r1]:
+			for p: Vector3 in [to, to + d1 * r1, to + d0 * r1]:
 				vertex(p, axis, Vector2.ZERO, colour)
 
 
@@ -92,6 +100,8 @@ func commit(mesh: ArrayMesh, material: Material) -> ArrayMesh:
 	arrays[Mesh.ARRAY_COLOR] = _colors
 	arrays[Mesh.ARRAY_TEX_UV] = _uvs
 	arrays[Mesh.ARRAY_TEX_UV2] = _uv2s
+	if _tangents.size() == _verts.size() * 4:
+		arrays[Mesh.ARRAY_TANGENT] = _tangents
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh.surface_set_material(mesh.get_surface_count() - 1, material)
 	_verts = PackedVector3Array()
@@ -99,4 +109,5 @@ func commit(mesh: ArrayMesh, material: Material) -> ArrayMesh:
 	_colors = PackedColorArray()
 	_uvs = PackedVector2Array()
 	_uv2s = PackedVector2Array()
+	_tangents = PackedFloat32Array()
 	return mesh

@@ -1,35 +1,55 @@
 extends RefCounted
-## Street furniture of the kit. L1: simple shapes.
+## Street furniture of the kit, built by rule: unbranded cars, signs, lamps, traffic lights, guard
+## rails, fences, bins and wooden poles. See kit.gd for the conventions of position and yaw.
 
 const Geo := preload("geo.gd")
+const Surfaces := preload("surfaces.gd")
+const Models := preload("res://src/core/models.gd")
+const DIR := "res://assets/tracks/_open_road/"
 
 ## Where the light sits, relative to a lamp's foot (heading -Z = towards the road).
-const LAMP_HEAD := Vector3(0.0, 7.9, -1.3)
+const LAMP_HEAD := Vector3(0.0, 7.86, -1.35)
+
+static var _materials: Dictionary = {}
 
 
-static func variants(_kind: String) -> int:
+static func variants(kind: String) -> int:
+	match kind:
+		"sign_round", "sign_triangle", "sign_rect":
+			return 4
+		"bin":
+			return 3
 	return 1
 
 
-static func lod_ranges(_kind: String) -> Array:
-	return [[0.0, 0.0]]
+static func lod_ranges(kind: String) -> Array:
+	match kind:
+		"car_parked":
+			return [[0.0, 45.0], [45.0, 220.0]]
+		"fence", "bin":
+			return [[0.0, 110.0]]
+		"guard_rail":
+			return [[0.0, 160.0]]
+		"sign_round", "sign_triangle", "sign_rect", "sign_town":
+			return [[0.0, 150.0]]
+	return [[0.0, 300.0]]
 
 
 ## Footprint (x, z) of the soft contact shadow, zero = none.
 static func contact_size(kind: String) -> Vector2:
 	match kind:
 		"car_parked":
-			return Vector2(2.4, 5.0)
+			return Vector2(2.5, 5.0)
 		"bin":
 			return Vector2(1.1, 1.1)
 		"bush":
-			return Vector2(2.8, 2.8)
+			return Vector2(3.0, 3.0)
 		"tree_broad":
-			return Vector2(5.0, 5.0)
+			return Vector2(4.5, 4.5)
 		"tree_conifer":
-			return Vector2(4.0, 4.0)
+			return Vector2(5.5, 5.5)
 		"hedge":
-			return Vector2(1.6, 2.4)
+			return Vector2(1.7, 2.3)
 	return Vector2.ZERO
 
 
@@ -41,9 +61,9 @@ static func contact_mesh() -> Mesh:
 render_mode unshaded, blend_mix, depth_draw_never, cull_back, shadows_disabled, fog_disabled;
 void fragment() {
 	vec2 d = abs(UV - 0.5) * 2.0;
-	float r = length(max(d - 0.35, 0.0)) / 0.65;
+	float r = length(max(d - 0.25, 0.0)) / 0.75;
 	ALBEDO = vec3(0.0);
-	ALPHA = 0.55 * (1.0 - smoothstep(0.0, 1.0, r));
+	ALPHA = 0.6 * (1.0 - smoothstep(0.0, 1.0, r));
 }"""
 	var m := ShaderMaterial.new()
 	m.shader = shader
@@ -55,51 +75,413 @@ void fragment() {
 static func town_label(text: String, at: Transform3D) -> Label3D:
 	var label := Label3D.new()
 	label.text = text
+	label.font = load("res://src/ui/fonts/BarlowCondensed-Bold.ttf")
 	label.font_size = 96
-	label.pixel_size = 0.0028
-	label.modulate = Color(0.02, 0.02, 0.02)
+	label.pixel_size = 0.0027
+	label.modulate = Color(0.015, 0.015, 0.015)
 	label.outline_size = 0
-	label.transform = at * Transform3D(Basis.IDENTITY, Vector3(0.0, 1.75, 0.04))
-	label.visibility_range_end = 80.0
+	label.double_sided = false
+	label.line_spacing = -12.0
+	label.transform = at * Transform3D(Basis.IDENTITY, Vector3(0.0, 1.85, 0.035))
+	label.visibility_range_end = 90.0
 	return label
 
 
-static func mesh(kind: String, _lod: int, _variant: int) -> Mesh:
-	var g := Geo.new()
-	var steel := Color(0.25, 0.26, 0.27)
+## A plain material whose colour ignores the instance tint (unless `tinted`).
+static func _flat(name: String, colour: Color, rough: float, metal: float = 0.0,
+		tinted: bool = false, extra: Dictionary = {}) -> StandardMaterial3D:
+	if not _materials.has(name):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = colour
+		m.roughness = rough
+		m.metallic = metal
+		m.vertex_color_use_as_albedo = tinted
+		for key: String in extra:
+			m.set(key, extra[key])
+		_materials[name] = m
+	return _materials[name]
+
+
+static func _textured(slot: String) -> Material:
+	if not _materials.has("surface_" + slot):
+		_materials["surface_" + slot] = Surfaces.make(slot)
+	return _materials["surface_" + slot]
+
+
+## Materials that change with the preset.
+static func set_preset(preset: String) -> void:
+	var night := preset == "night_rain"
+	for name: String in ["lamp_lens", "signal_green", "signal_red"]:
+		if _materials.has(name):
+			var m: StandardMaterial3D = _materials[name]
+			m.emission_energy_multiplier = (6.0 if name == "lamp_lens" else 3.0) if night \
+					else (0.0 if name == "lamp_lens" else 1.2)
+	if _materials.has("sign_face"):
+		var face: StandardMaterial3D = _materials["sign_face"]
+		# retroreflective sheeting: signs stay readable at night
+		face.emission_energy_multiplier = 0.35 if night else 0.0
+
+
+static func mesh(kind: String, lod: int, variant: int) -> Mesh:
+	var result := ArrayMesh.new()
 	match kind:
-		"lamp":
-			g.tube(Vector3.ZERO, Vector3(0, 8, 0), 0.09, 0.06, 6, steel)
-			g.box(Vector3(0, 8, -0.7), Vector3(0.1, 0.1, 1.4), steel)
-			g.box(Vector3(0, 7.95, -1.3), Vector3(0.28, 0.12, 0.55), steel)
-		"traffic_light":
-			g.tube(Vector3.ZERO, Vector3(0, 5.4, 0), 0.1, 0.08, 6, steel)
-			g.box(Vector3(-1.75, 5.4, 0), Vector3(3.5, 0.1, 0.1), steel)
-			for x: float in [0.0, -3.4]:
-				g.box(Vector3(x, 3.4 if x == 0.0 else 5.4, 0.12), Vector3(0.3, 0.9, 0.24), Color(0.02, 0.02, 0.02))
-		"sign_round", "sign_triangle", "sign_rect", "sign_town":
-			g.tube(Vector3.ZERO, Vector3(0, 2.0, 0), 0.04, 0.04, 6, steel)
-			var size := Vector3(0.65, 0.65, 0.04) if kind != "sign_town" else Vector3(1.4, 0.9, 0.04)
-			var colour := Color(0.7, 0.7, 0.7) if kind != "sign_town" else Color(0.75, 0.52, 0.02)
-			g.box(Vector3(0, 2.2 if kind != "sign_town" else 1.75, 0), size, colour)
-		"guard_rail":
-			for z: float in [-1.0, 1.0]:
-				g.box(Vector3(0, 0.35, z), Vector3(0.08, 0.7, 0.12), steel)
-			g.box(Vector3(-0.08, 0.6, 0), Vector3(0.06, 0.3, 4.0), Color(0.35, 0.36, 0.37))
-		"fence":
-			var wood := Color(0.18, 0.12, 0.07)
-			g.box(Vector3(0, 0.55, -1.0), Vector3(0.12, 1.1, 0.12), wood)
-			for y: float in [0.55, 0.95]:
-				g.box(Vector3(0, y, 0), Vector3(0.07, 0.1, 2.0), wood)
 		"car_parked":
-			g.box(Vector3(0, 0.62, 0), Vector3(1.8, 0.62, 4.4), Color.WHITE)
-			g.box(Vector3(0, 1.15, 0.25), Vector3(1.65, 0.48, 2.3), Color(0.05, 0.06, 0.07))
+			return _car(lod)
+		"lamp":
+			_lamp(result)
+		"traffic_light":
+			_traffic_light(result)
+		"sign_round", "sign_triangle", "sign_rect", "sign_town":
+			_sign(result, kind, variant)
+		"guard_rail":
+			_guard_rail(result)
+		"fence":
+			_fence(result)
 		"bin":
-			g.box(Vector3(0, 0.55, 0), Vector3(0.6, 1.1, 0.7), Color(0.04, 0.05, 0.05))
+			_bin(result, variant)
 		"power_pole":
-			g.tube(Vector3.ZERO, Vector3(0, 9, 0), 0.16, 0.11, 7, Color(0.09, 0.06, 0.04), 0.0, true)
-			g.box(Vector3(0, 8.6, 0), Vector3(1.6, 0.1, 0.1), Color(0.09, 0.06, 0.04))
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.roughness = 0.6
-	return g.commit(ArrayMesh.new(), m)
+			_power_pole(result)
+	return result
+
+
+static func _galvanised() -> StandardMaterial3D:
+	return _flat("galvanised", Color(0.43, 0.45, 0.46), 0.45, 0.7)
+
+
+static func _black() -> StandardMaterial3D:
+	return _flat("black", Color(0.022, 0.023, 0.025), 0.55)
+
+
+static func _lens(name: String, colour: Color) -> StandardMaterial3D:
+	return _flat(name, colour * 0.35, 0.2, 0.0, false, {"emission_enabled": true,
+			"emission": colour, "emission_energy_multiplier": 0.0 if name == "lamp_lens" else 1.2})
+
+
+static func _lamp(result: ArrayMesh) -> void:
+	var g := Geo.new()
+	g.tube(Vector3.ZERO, Vector3(0, 1.0, 0), 0.11, 0.1, 10, Color.WHITE)
+	g.tube(Vector3(0, 1.0, 0), Vector3(0, 7.5, 0), 0.08, 0.055, 10, Color.WHITE)
+	g.tube(Vector3(0, 7.5, 0), Vector3(0, 7.9, -0.25), 0.055, 0.045, 8, Color.WHITE)
+	g.tube(Vector3(0, 7.9, -0.25), Vector3(0, 7.98, -1.1), 0.045, 0.04, 8, Color.WHITE)
+	g.commit(result, _galvanised())
+	g.box(Vector3(0, 7.97, -1.35), Vector3(0.28, 0.11, 0.62), Color.WHITE)
+	g.commit(result, _flat("lamp_head", Color(0.16, 0.17, 0.18), 0.4, 0.5))
+	g.box(Vector3(0, 7.9, -1.4), Vector3(0.2, 0.035, 0.4), Color.WHITE)
+	g.commit(result, _lens("lamp_lens", Color(1.0, 0.78, 0.5)))
+
+
+static func _traffic_light(result: ArrayMesh) -> void:
+	var g := Geo.new()
+	g.tube(Vector3.ZERO, Vector3(0, 4.8, 0), 0.11, 0.09, 10, Color.WHITE)
+	# the curved arm over the road
+	var last := Vector3(0, 4.8, 0)
+	for i: int in range(1, 7):
+		var a := i / 6.0 * PI * 0.5
+		var next := Vector3(-1.0 * (1.0 - cos(a)), 4.8 + sin(a) * 0.9, 0)
+		g.tube(last, next, 0.085, 0.085, 8, Color.WHITE)
+		last = next
+	g.tube(last, Vector3(-3.8, 5.75, 0), 0.08, 0.06, 8, Color.WHITE)
+	g.commit(result, _galvanised())
+	var heads: Array[Vector3] = [Vector3(0.0, 3.1, 0.16), Vector3(-3.8, 5.25, 0.0)]
+	for head: Vector3 in heads:
+		g.box(head, Vector3(0.3, 0.92, 0.22), Color.WHITE)
+		for k: int in 3:
+			# visor above each lens
+			g.box(head + Vector3(0, 0.38 - k * 0.29, 0.16), Vector3(0.24, 0.025, 0.14), Color.WHITE)
+	g.commit(result, _black())
+	var lenses := [["signal_off", Color(0.09, 0.012, 0.008)], ["signal_off2", Color(0.09, 0.055, 0.004)]]
+	for head: Vector3 in heads:
+		for k: int in 3:
+			var at := head + Vector3(0, 0.27 - k * 0.29, 0.113)
+			var lens := Geo.new()
+			for i: int in 10:
+				var a := TAU * i / 10.0
+				var b := TAU * (i + 1) / 10.0
+				for p: Vector3 in [at, at + Vector3(cos(b), sin(b), 0) * 0.1, at + Vector3(cos(a), sin(a), 0) * 0.1]:
+					lens.vertex(p, Vector3.BACK, Vector2.ZERO, Color.WHITE)
+			if k == 2:
+				lens.commit(result, _lens("signal_green", Color(0.05, 0.75, 0.4)))
+			else:
+				lens.commit(result, _flat(lenses[k][0], lenses[k][1], 0.15))
+
+
+## Sign faces look towards +Z.
+static func _sign(result: ArrayMesh, kind: String, variant: int) -> void:
+	var g := Geo.new()
+	var face := _flat("sign_face", Color.WHITE, 0.4, 0.0, false, {
+			"albedo_texture": load(DIR + "tex/signs.png"),
+			"transparency": BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR,
+			"texture_filter": BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC,
+			"emission_enabled": true, "emission_texture": load(DIR + "tex/signs.png"),
+			"emission_energy_multiplier": 0.0, "emission_operator": BaseMaterial3D.EMISSION_OP_MULTIPLY,
+			"emission": Color.WHITE})
+	var row: int = ["sign_round", "sign_triangle", "sign_rect", "sign_town"].find(kind)
+	var size := Vector2(0.7, 0.7)
+	var height := 2.25
+	var posts: Array[float] = [0.0]
+	if kind == "sign_triangle":
+		size = Vector2(0.9, 0.9)
+		height = 2.3
+	elif kind == "sign_rect":
+		size = Vector2(1.5, 1.5)
+		height = 2.2
+		posts = [-0.5, 0.5]
+	elif kind == "sign_town":
+		size = Vector2(1.5, 1.5)
+		height = 1.85
+		posts = [-0.48, 0.48]
+	for x: float in posts:
+		g.tube(Vector3(x, 0, -0.04), Vector3(x, height + 0.25, -0.04), 0.035, 0.035, 8, Color.WHITE,
+				0.0, true)
+	g.commit(result, _galvanised())
+	var cell := Vector2(variant, row) * 0.25
+	var h := size * 0.5
+	var corners := [Vector2(-h.x, -h.y), Vector2(h.x, -h.y), Vector2(h.x, h.y), Vector2(-h.x, h.y)]
+	var uvs := [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)]
+	for i: int in [0, 2, 1, 0, 3, 2]:
+		var p: Vector2 = corners[i]
+		g.vertex(Vector3(p.x, height + p.y, 0.012), Vector3.BACK, cell + uvs[i] * 0.25, Color.WHITE)
+	g.commit(result, face)
+	# the grey back, cut to the same outline by its own picture
+	for i: int in [0, 1, 2, 0, 2, 3]:
+		var p: Vector2 = corners[i]
+		g.vertex(Vector3(p.x, height + p.y, 0.004), Vector3.FORWARD, cell + uvs[i] * 0.25, Color.WHITE)
+	var back := _flat("sign_back", Color.WHITE, 0.6, 0.3)
+	if not back.has_meta("set"):
+		var shader := Shader.new()
+		shader.code = """shader_type spatial;
+uniform sampler2D faces : filter_linear_mipmap;
+void fragment() {
+	ALPHA = texture(faces, UV).a;
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
+	ALBEDO = vec3(0.16, 0.17, 0.175);
+	METALLIC = 0.4;
+	ROUGHNESS = 0.55;
+}"""
+		var m := ShaderMaterial.new()
+		m.shader = shader
+		m.set_shader_parameter("faces", load(DIR + "tex/signs.png"))
+		_materials["sign_back_shader"] = m
+		back.set_meta("set", true)
+	g.commit(result, _materials["sign_back_shader"])
+
+
+## 4 m of W-beam along Z on posts; the beam faces -X (the road, when placed on its right).
+static func _guard_rail(result: ArrayMesh) -> void:
+	var g := Geo.new()
+	var profile: Array[Vector2] = [Vector2(-0.07, 0.44), Vector2(-0.125, 0.49), Vector2(-0.07, 0.56),
+			Vector2(-0.07, 0.62), Vector2(-0.125, 0.69), Vector2(-0.07, 0.75)]
+	for i: int in profile.size() - 1:
+		var a := profile[i]
+		var b := profile[i + 1]
+		var n := Vector3(-(b.y - a.y), b.x - a.x, 0).normalized()
+		g.quad(Vector3(a.x, a.y, -2.0), Vector3(a.x, a.y, 2.0), Vector3(b.x, b.y, 2.0),
+				Vector3(b.x, b.y, -2.0), Color.WHITE, [], n)
+		g.quad(Vector3(a.x, a.y, 2.0), Vector3(a.x, a.y, -2.0), Vector3(b.x, b.y, -2.0),
+				Vector3(b.x, b.y, 2.0), Color.WHITE, [], -n)
+	for z: float in [-1.0, 1.0]:
+		g.box(Vector3(0.0, 0.36, z), Vector3(0.06, 0.76, 0.11), Color.WHITE)
+	g.commit(result, _galvanised())
+
+
+## 2 m of weathered wooden fence along Z: one post, two round rails.
+static func _fence(result: ArrayMesh) -> void:
+	var g := Geo.new()
+	var wood := Color(0.17, 0.13, 0.09)
+	g.tube(Vector3(0, -0.05, -0.98), Vector3(0.01, 1.12, -0.98), 0.065, 0.055, 7, wood, 0.0, true)
+	for y: float in [0.55, 0.98]:
+		g.tube(Vector3(0.06, y, -1.02), Vector3(0.06, y + 0.012, 1.02), 0.048, 0.045, 6, wood.lightened(0.1))
+	g.commit(result, _textured("timber"))
+
+
+static func _bin(result: ArrayMesh, variant: int) -> void:
+	var colour: Color = [Color(0.04, 0.045, 0.05), Color(0.02, 0.06, 0.04), Color(0.07, 0.04, 0.02)][variant]
+	var g := Geo.new()
+	var low := Vector2(0.23, 0.28)
+	var high := Vector2(0.3, 0.37)
+	var ring: Array[Vector2] = [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
+	for i: int in 4:
+		var a := ring[i]
+		var b := ring[(i + 1) % 4]
+		g.quad(Vector3(a.x * low.x, 0.06, a.y * low.y), Vector3(a.x * high.x, 1.0, a.y * high.y),
+				Vector3(b.x * high.x, 1.0, b.y * high.y), Vector3(b.x * low.x, 0.06, b.y * low.y), Color.WHITE)
+	g.box(Vector3(0, 1.04, 0.0), Vector3(0.66, 0.09, 0.8), Color.WHITE)
+	g.box(Vector3(0, 1.03, 0.43), Vector3(0.5, 0.05, 0.08), Color.WHITE)
+	g.commit(result, _flat("bin_%d" % variant, colour, 0.5))
+	for x: float in [-0.25, 0.25]:
+		g.tube(Vector3(x - 0.04, 0.11, 0.26), Vector3(x + 0.04, 0.11, 0.26), 0.11, 0.11, 10, Color.WHITE, 0.0, true)
+	g.commit(result, _black())
+
+
+static func _power_pole(result: ArrayMesh) -> void:
+	var g := Geo.new()
+	var wood := Color(0.1, 0.075, 0.055)
+	g.tube(Vector3.ZERO, Vector3(0, 9.0, 0), 0.15, 0.1, 9, wood, 0.0, true)
+	g.box(Vector3(0, 8.6, 0), Vector3(1.5, 0.09, 0.09), wood)
+	g.commit(result, _textured("timber"))
+	for x: float in [-0.65, -0.3, 0.3, 0.65]:
+		g.tube(Vector3(x, 8.64, 0), Vector3(x, 8.8, 0), 0.035, 0.025, 6, Color.WHITE, 0.0, true)
+	g.commit(result, _flat("insulator", Color(0.3, 0.36, 0.34), 0.15))
+
+
+## Beyond that a simple lofted shape stands in. Side profile of it along the length, front first:
+## z, underside, belt line, roof, half width below, at the belt, at the roof.
+const _HATCH := [
+	[-2.12, 0.42, 0.62, 0.62, 0.6, 0.62, 0.5],
+	[-2.0, 0.24, 0.72, 0.72, 0.8, 0.8, 0.62],
+	[-1.55, 0.2, 0.82, 0.82, 0.88, 0.86, 0.7],
+	[-0.88, 0.2, 0.93, 0.95, 0.89, 0.87, 0.72],
+	[-0.2, 0.2, 0.96, 1.42, 0.89, 0.86, 0.6],
+	[0.4, 0.2, 0.97, 1.47, 0.89, 0.86, 0.62],
+	[1.25, 0.2, 0.98, 1.42, 0.89, 0.86, 0.62],
+	[1.85, 0.22, 1.0, 1.18, 0.87, 0.84, 0.6],
+	[2.06, 0.3, 0.95, 0.96, 0.82, 0.8, 0.6],
+	[2.14, 0.45, 0.8, 0.8, 0.7, 0.72, 0.6],
+]
+
+
+static func _paint() -> StandardMaterial3D:
+	# the instance tint is the paint colour
+	return _flat("car_paint", Color.WHITE, 0.28, 0.35, true, {"clearcoat_enabled": true,
+			"clearcoat": 0.8, "clearcoat_roughness": 0.08, "vertex_color_is_srgb": false})
+
+
+## Near parked cars are the game's own unbranded models (their light version), one surface per
+## material; only the paint is replaced, so that the instance tint colours it.
+static func _parked_model(id: String) -> ArrayMesh:
+	var scene: Node = Models.load_scene("res://assets/cars/%s/%s_far.glb" % [id, id]).instantiate()
+	var tools: Dictionary = {}
+	var materials: Dictionary = {}
+	for node: Node in scene.find_children("*", "MeshInstance3D", true, false):
+		var part := node as MeshInstance3D
+		var place := part.transform
+		var parent := part.get_parent()
+		while parent != scene and parent is Node3D:
+			place = (parent as Node3D).transform * place
+			parent = parent.get_parent()
+		for s: int in part.mesh.get_surface_count():
+			var source := part.mesh.surface_get_material(s)
+			var name := source.resource_name
+			if not tools.has(name):
+				tools[name] = SurfaceTool.new()
+				materials[name] = _paint() if name == "paint" else source
+			(tools[name] as SurfaceTool).append_from(part.mesh, s, place)
+	scene.free()
+	var result := ArrayMesh.new()
+	for name: String in tools:
+		(tools[name] as SurfaceTool).commit(result)
+		result.surface_set_material(result.get_surface_count() - 1, materials[name])
+	return result
+
+
+static func _car(lod: int) -> Mesh:
+	if lod == 0:
+		return _parked_model("valden")
+	var sections: Array = _HATCH
+	var paint := Geo.new()
+	var glass := Geo.new()
+	var dark := Geo.new()
+	var step := 1 if lod == 0 else 2
+	var picked: Array = []
+	for i: int in range(0, sections.size(), step):
+		picked.append(sections[i])
+	if picked[-1] != sections[-1]:
+		picked.append(sections[-1])
+	# a ring of points per section, right side from underside to roof, then mirrored
+	var rings: Array = []
+	for s: Array in picked:
+		var z: float = s[0]
+		var y0: float = s[1]
+		var belt: float = s[2]
+		var roof: float = s[3]
+		var w0: float = s[4]
+		var w1: float = s[5]
+		var w2: float = s[6]
+		var cabin := clampf((roof - belt) / 0.4, 0.0, 1.0)
+		var right: Array[Vector3] = [
+			Vector3(w0 * 0.8, y0, z), Vector3(w0, y0 + 0.16, z), Vector3(w0 * 1.02, lerpf(y0, belt, 0.6), z),
+			Vector3(w1, belt, z), Vector3(lerpf(w1, w2, 0.22), belt + 0.03 * cabin, z),
+			Vector3(lerpf(w1, w2, 0.9), lerpf(belt, roof, 0.88), z),
+			Vector3(w2 * 0.86, roof, z), Vector3(w2 * 0.45, roof + 0.035, z)]
+		var ring: Array[Vector3] = right.duplicate()
+		for k: int in range(right.size() - 1, -1, -1):
+			ring.append(Vector3(-right[k].x, right[k].y, right[k].z))
+		rings.append(ring)
+	var n := rings.size()
+	var m: int = rings[0].size()
+	var normals: Array = []
+	for i: int in n:
+		var row: Array[Vector3] = []
+		for k: int in m:
+			var along: Vector3 = rings[mini(i + 1, n - 1)][k] - rings[maxi(i - 1, 0)][k]
+			var around: Vector3 = rings[i][mini(k + 1, m - 1)] - rings[i][maxi(k - 1, 0)]
+			var normal := around.cross(along).normalized()
+			var centre := Vector3(0.0, 0.7, rings[i][k].z)
+			if normal.dot(rings[i][k] - centre) < 0.0:
+				normal = -normal
+			row.append(normal)
+		normals.append(row)
+	for i: int in n - 1:
+		var z_mid: float = (picked[i][0] + picked[i + 1][0]) * 0.5
+		var cabin_here: float = maxf(picked[i][3] - picked[i][2], picked[i + 1][3] - picked[i + 1][2])
+		var slope: float = absf((picked[i + 1][3] - picked[i][3]) / (picked[i + 1][0] - picked[i][0]))
+		for k: int in m - 1:
+			var side_window := (k == 4 or k == m - 6) and cabin_here > 0.3 and absf(z_mid - 0.55) > 0.09 and z_mid < 1.7
+			var screen := k >= 5 and k <= m - 7 and cabin_here > 0.18 and slope > 0.25
+			var target := glass if side_window or screen else paint
+			if k == 0 or k == m - 2:
+				target = dark
+			var quad := [[i, k], [i + 1, k], [i + 1, k + 1], [i, k + 1]]
+			var p0: Vector3 = rings[i][k]
+			var flip: bool = (rings[i + 1][k] - p0).cross(rings[i][k + 1] - p0).dot(normals[i][k]) > 0.0
+			for t: int in ([0, 1, 2, 0, 2, 3] if not flip else [0, 2, 1, 0, 3, 2]):
+				var q: Array = quad[t]
+				var shade := clampf(0.35 + rings[q[0]][q[1]].y * 0.9, 0.0, 1.0)
+				target.vertex(rings[q[0]][q[1]], normals[q[0]][q[1]], Vector2.ZERO, Color(shade, shade, shade))
+	# underside and the two ends
+	for end: int in [0, n - 1]:
+		var centre := Vector3(0.0, (picked[end][1] + picked[end][3]) * 0.5, picked[end][0])
+		var normal := Vector3.FORWARD if end == 0 else Vector3.BACK
+		for k: int in m - 1:
+			var tri: Array[Vector3] = [centre, rings[end][k], rings[end][k + 1]]
+			if (tri[1] - tri[0]).cross(tri[2] - tri[0]).dot(normal) > 0.0:
+				tri = [centre, rings[end][k + 1], rings[end][k]]
+			for p: Vector3 in tri:
+				paint.vertex(p, normal, Vector2.ZERO, Color(0.75, 0.75, 0.75))
+	var front: float = picked[0][0]
+	var back: float = picked[-1][0]
+	dark.box(Vector3(0, 0.24, 0), Vector3(1.45, 0.12, back - front - 0.5), Color.WHITE)
+	dark.box(Vector3(0, 0.45, front + 0.03), Vector3(1.0, 0.2, 0.06), Color.WHITE)
+	var result := ArrayMesh.new()
+	paint.commit(result, _paint())
+	glass.commit(result, _flat("car_glass", Color(0.015, 0.02, 0.025), 0.03, 0.5))
+	var tyres := Geo.new()
+	var rims := Geo.new()
+	var arches := Geo.new()
+	var sides := 16 if lod == 0 else 8
+	for z: float in [-1.38, 1.36]:
+		for x: float in [-0.8, 0.8]:
+			var s := signf(x)
+			arches.tube(Vector3(s * 0.5, 0.32, z), Vector3(s * 0.893, 0.32, z), 0.39, 0.39, sides, Color.WHITE, 0.0, true)
+			tyres.tube(Vector3(x - s * 0.08, 0.32, z), Vector3(x + s * 0.11, 0.32, z), 0.32, 0.31, sides, Color.WHITE, 0.0, true)
+			rims.tube(Vector3(x + s * 0.09, 0.32, z), Vector3(x + s * 0.117, 0.32, z), 0.2, 0.19, sides, Color.WHITE, 0.0, true)
+	dark.commit(result, _black())
+	arches.commit(result, _black())
+	tyres.commit(result, _flat("tyre", Color(0.012, 0.012, 0.013), 0.85))
+	rims.commit(result, _flat("rim", Color(0.4, 0.41, 0.43), 0.3, 0.85))
+	if lod == 0:
+		var lights := Geo.new()
+		var tail := Geo.new()
+		var plate := Geo.new()
+		for x: float in [-0.52, 0.52]:
+			lights.box(Vector3(x, 0.66, front + 0.09), Vector3(0.3, 0.11, 0.08), Color.WHITE)
+			tail.box(Vector3(x * 1.2, 0.86, back - 0.06), Vector3(0.22, 0.13, 0.08), Color.WHITE)
+		plate.box(Vector3(0, 0.6, back + 0.005), Vector3(0.52, 0.12, 0.02), Color.WHITE)
+		plate.box(Vector3(0, 0.46, front - 0.005), Vector3(0.52, 0.11, 0.02), Color.WHITE)
+		for s: float in [-1.0, 1.0]:
+			arches.box(Vector3(s * 0.95, 1.0, -0.72), Vector3(0.16, 0.12, 0.1), Color.WHITE)
+		lights.commit(result, _flat("headlight", Color(0.75, 0.78, 0.8), 0.05, 0.8))
+		tail.commit(result, _flat("taillight", Color(0.25, 0.008, 0.008), 0.08, 0.2))
+		plate.commit(result, _flat("plate", Color(0.7, 0.7, 0.68), 0.35))
+		arches.commit(result, _black())
+	return result
