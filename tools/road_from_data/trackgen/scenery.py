@@ -378,7 +378,7 @@ class Scenery:
             text = self.towns.ahead(line.xy[k], 1)
             if text and not line.bridge[k] and all(abs(line.s[k] - o) > 15 for o in taken) and G.fits(taken, line.s[k]):
                 taken.append(float(line.s[k]))
-                place("sign_way", line.at(k, surf.barrier[k] + 0.8)[:2], line.dir[k], "\n".join(text))
+                place("sign_way", line.at(k, surf.barrier[k] + 0.8)[:2], line.dir[k], "\n".join("ahead|" + t for t in text))
 
     def measured(self, items):
         """furniture.json from measured data: at least 1 m behind the barrier or kerb line, on its side.
@@ -451,7 +451,7 @@ class Scenery:
             keep = [group[0]]
             while len(keep) < min(4, len(group)):
                 far = max(group, key=lambda g: min(math.hypot(*(g[0] - k[0])) for k in keep))
-                if min(math.hypot(*(far[0] - k[0])) for k in keep) < 5.0:
+                if min(math.hypot(*(far[0] - k[0])) for k in keep) < 11.0:
                     break
                 keep.append(far)
             for p, yaw, z, _ in keep:
@@ -474,19 +474,58 @@ class Scenery:
                 self.posts_at.append(at)
                 self.texts[("sign", round(float(p[0]), 2), round(float(p[1]), 2))] = "regulatory--keep-right--g1"
                 self.add("sign", p[0], p[1], heading_yaw(line.dir[i[k]]))
+        self.guides()
+        self.petrol_stations()
+
+    def guides(self):
+        """Where the race road turns at a junction with an island: yield line and arrow on the
+        approach, and a guard rail on the outer side so that the other road does not look like the way."""
+        line, surf = self.line, self.surf
+        done = []
+        for isle in self.islands:
+            _, s, _ = line.project(np.array(isle.centroid.coords))
+            at = float(s[0])
+            if not 60 < at < line.s[-1] - 60 or any(abs(at - o) < 80 for o in done):
+                continue
+            k0, k, k1 = (int(np.clip(np.searchsorted(line.s, at + d), 0, len(line) - 1)) for d in (-45, 0, 40))
+            a, b = line.dir[k0], line.dir[k1]
+            turn = math.atan2(a[0] * b[1] - a[1] * b[0], float(a @ b))  # left turns positive
+            if abs(turn) < math.radians(18):
+                continue
+            done.append(at)
+            for back, kind, text in ((16.0, "mark_yield", ""), (27.0, "mark_arrow", "2" if turn < 0 else "1")):
+                i = int(np.searchsorted(line.s, at - back))
+                p = line.at(i, 2.2)  # the middle of the right-hand lane
+                if text:
+                    self.texts[(kind, round(float(p[0]), 2), round(float(p[1]), 2))] = text
+                self.add(kind, p[0], p[1], heading_yaw(line.dir[i]), z=p[2] + 0.005)
+            outer = 1 if turn > 0 else -1
+            for d in np.arange(-8.0, 32.0, 4.0):
+                i = int(np.clip(np.searchsorted(line.s, at + d), 0, len(line) - 1))
+                p = line.at(i, outer * (surf.barrier[i] + 0.15))
+                here = np.array(p[:2])
+                if not any(it[0] == "guard_rail" and math.hypot(it[1] - here[0], it[2] - here[1]) < 3 for it in self.items):
+                    self.add("guard_rail", p[0], p[1], heading_yaw(outer * line.dir[i]), z=p[2])
+
+    def petrol_stations(self):
+        """At the places open data knows, behind the barrier; the footprint of 20 x 17 m is kept free."""
+        line, surf = self.line, self.surf
         if not self.stations:
             return
         placed = []
         pts = np.array(self.stations)
         i, s, lat = line.project(pts)
-        for p, k, ss, off in zip(pts, i, s, lat):
+        for n, (p, k, ss, off) in enumerate(sorted(zip(pts.tolist(), i, s, lat), key=lambda q: q[2])):
+            p = np.array(p)
             if not 10 < ss < line.s[-1] - 10 or abs(off) > 45 or any(np.linalg.norm(p - q) < 60 for q in placed):
                 continue
-            placed.append(p)
             side = 1.0 if off >= 0 else -1.0
-            reach = max(abs(off), surf.barrier[k] + 9.0)  # room for canopy and pumps behind the barrier
-            at = line.at(k, side * reach)[:2]
-            # the front looks at the road
+            at = line.at(k, side * max(abs(off), surf.barrier[k] + 9.5))[:2]
+            self.items = [it for it in self.items
+                          if it[0].startswith("sign") or math.hypot(it[1] - at[0], it[2] - at[1]) > 13.0]
+            # alternating colour schemes
+            self.texts[("petrol_station", round(float(at[0]), 2), round(float(at[1]), 2))] = str(len(placed) % 2)
+            placed.append(p)
             self.add("petrol_station", at[0], at[1], heading_yaw(-side * line.right[k]))
 
     def parked_cars(self):

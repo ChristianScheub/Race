@@ -64,7 +64,7 @@ def main():
     trees = np.array([(it[1], it[2]) for it in d["items"] if it[0] in TREES])
     dist = shapely.distance(shapely.points(trees), race)
     check("trees or bushes inside the corridor", (dist >= 6.1).all(), int((dist < 6.1).sum()))
-    solid = np.array([(it[1], it[2]) for it in d["items"] if it[0] not in ("grass", "fence", "guard_rail")])
+    solid = np.array([(it[1], it[2]) for it in d["items"] if it[0] not in ("grass", "fence", "guard_rail", "mark_yield", "mark_arrow")])
     dist = shapely.distance(shapely.points(solid), race)
     check("props inside the corridor", (dist >= 5.8).all(), int((dist < 5.8).sum()))
 

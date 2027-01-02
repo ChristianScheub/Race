@@ -442,7 +442,7 @@ def export(cfg, out, line, frame, m, items, surf, texts):
         pos = frame.g(arr[:, :3]) - np.array(chunks[c]["origin"])
         rec = np.column_stack([pos, arr[:, 3:]]).astype(np.float32)  # x y z yaw scale r g b
         group = {"kind": key[0], "count": len(its), "off": put(c, np.ascontiguousarray(rec))}
-        if key[0].startswith("sign"):
+        if key[0].startswith("sign") or key[0] in ("mark_arrow", "petrol_station"):
             group["texts"] = [texts.get((it[0], round(float(it[1]), 2), round(float(it[2]), 2)), "") for it in its]
         chunks[c]["instances"].append(group)
     for c, chunk in enumerate(chunks):

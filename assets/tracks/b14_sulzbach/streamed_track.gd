@@ -214,4 +214,6 @@ func _unpack(items: Array, kind: String, data: PackedFloat32Array, texts: Array)
 				"pitch": rad_to_deg(data[k + 8])}
 		if i < texts.size() and not str(texts[i]).is_empty():
 			item["text"] = texts[i]
+			if kind == "petrol_station":
+				item["variant"] = int(str(texts[i]))
 		items.append(item)
