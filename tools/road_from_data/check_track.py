@@ -72,7 +72,7 @@ def main():
     from scipy.spatial import cKDTree
     tree = cKDTree(xy)
     upright = [it for it in d["items"] if it[0] in ("lamp", "traffic_light", "sign", "sign_way", "sign_town_end",
-                                                    "sign_town", "bin", "power_pole", "car_parked")]
+                                                    "sign_town", "bin", "power_pole", "car_parked", "petrol_station")]
     pos = np.array([(it[1], it[2]) for it in upright])
     dist, i = tree.query(pos)
     # distance to the line itself, not only to its samples

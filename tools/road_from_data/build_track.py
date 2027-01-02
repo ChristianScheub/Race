@@ -15,6 +15,7 @@ import prepare
 import prepare_far
 from trackgen import horizon as Z
 from trackgen import houses as H
+from trackgen import junctions as N
 from trackgen import line as L
 from trackgen import road as R
 from trackgen import scenery as S
@@ -133,6 +134,9 @@ def generate(cfg, cache, out):
     surf.marks = (start_s, finish_s)
     surf.build()
     surf.build_sides()
+    isles = N.islands(m, line, surf, segs)
+    lines_painted = N.yield_lines(m, line, surf)
+    log("junctions: %d islands, %d yield lines" % (len(isles), lines_painted))
     bridges = surf.build_bridges(data.dgm)
     over = surf.build_overpasses(data.dgm)
     gantries(m, line, surf, (start_s, finish_s))
@@ -217,9 +221,12 @@ def generate(cfg, cache, out):
         path = os.path.join(HERE, "data", name, "line.json")
         lines.append(line.xy if name == cfg["id"] else np.array(json.load(open(path))) if os.path.exists(path) else None)
     sc.towns = G.Towns(prepare.places(cfg, cache, cfg["release"]), [x for x in lines if x is not None])
+    sc.islands = isles
+    sc.stations = prepare.petrol_stations(cfg, cache, cfg["release"])
     sc.vegetation()
     sc.road_furniture(S.load_measured(datadir))
     sc.parked_cars()
+    sc.junction_furniture()
     if joints and sc.items:
         keep = J.owned(joints, np.array([(it[1], it[2]) for it in sc.items]))
         sc.items = [it for it, k in zip(sc.items, keep) if k]

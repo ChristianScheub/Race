@@ -52,6 +52,7 @@ class Scenery:
     def __init__(self, line, surf, data, houses, buildings_union, m, ground):
         self.ground = ground
         self.texts, self.towns = {}, None
+        self.islands, self.stations, self.posts_at = [], [], []
         self.walls = []  # (end, end, base height, height, stretch number) of garden walls
         self.start_s = 70.0
         self.crown_gap = 1.0  # wider for sections that are mostly forest
@@ -336,7 +337,7 @@ class Scenery:
         for q in posts:
             i = int(np.clip(np.searchsorted(line.s, q["s"]), 0, len(line) - 1))
             place("sign", q["p"], line.dir[i] * q["forward"], "\n".join(q["values"]))
-        taken = [q["s"] for q in posts]
+        taken = self.posts_at = [float(q["s"]) for q in posts]
         # town signs where real ones were seen: entering where the houses lie ahead
         done = []
         for f in measured:
@@ -455,6 +456,38 @@ class Scenery:
                 keep.append(far)
             for p, yaw, z, _ in keep:
                 self.add("traffic_light", p[0], p[1], yaw, z=z)
+
+    def junction_furniture(self):
+        """Keep-right signs on the islands and petrol stations where open data knows one."""
+        line, surf = self.line, self.surf
+        for isle in self.islands:
+            ring = np.array(isle.exterior.coords)[:-1]
+            i, s, lat = line.project(ring)
+            far = np.nonzero(np.abs(lat) > surf.barrier[i] + 0.7)[0]
+            if not len(far):
+                continue
+            k = far[np.argmin(s[far])]  # the tip that the driver meets first
+            p = ring[k] * 0.85 + np.array(isle.centroid.coords[0]) * 0.15
+            i2, _, lat2 = line.project(p)
+            at = float(line.s[i2[0]])
+            if abs(lat2[0]) > surf.barrier[i2[0]] + 0.6 and G.fits(self.posts_at, at):
+                self.posts_at.append(at)
+                self.texts[("sign", round(float(p[0]), 2), round(float(p[1]), 2))] = "regulatory--keep-right--g1"
+                self.add("sign", p[0], p[1], heading_yaw(line.dir[i[k]]))
+        if not self.stations:
+            return
+        placed = []
+        pts = np.array(self.stations)
+        i, s, lat = line.project(pts)
+        for p, k, ss, off in zip(pts, i, s, lat):
+            if not 10 < ss < line.s[-1] - 10 or abs(off) > 45 or any(np.linalg.norm(p - q) < 60 for q in placed):
+                continue
+            placed.append(p)
+            side = 1.0 if off >= 0 else -1.0
+            reach = max(abs(off), surf.barrier[k] + 9.0)  # room for canopy and pumps behind the barrier
+            at = line.at(k, side * reach)[:2]
+            # the front looks at the road
+            self.add("petrol_station", at[0], at[1], heading_yaw(-side * line.right[k]))
 
     def parked_cars(self):
         """Unbranded parked cars on paved yards beside houses, bins next to garages."""
