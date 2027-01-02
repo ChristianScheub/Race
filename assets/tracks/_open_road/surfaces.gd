@@ -75,6 +75,11 @@ static func make(slot: String) -> Material:
 		"door":
 			return _surface("plaster", 1.0, {"roughness": 0.38, "specular": 0.45, "streaks": 0.04,
 					"blotches": 0.04, "normal_strength": 0.2})
+		"light":  # lamps and lit plates in a tunnel: the colour is in the vertices
+			var light := StandardMaterial3D.new()
+			light.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			light.vertex_color_use_as_albedo = true
+			return light
 		"metal":
 			return _surface("concrete", 3.0, {"roughness": 0.42, "metallic": 0.75, "specular": 0.5,
 					"normal_strength": 0.1, "streaks": 0.12, "blotches": 0.08})

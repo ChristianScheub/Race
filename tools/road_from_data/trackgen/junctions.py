@@ -75,7 +75,7 @@ def yield_lines(m, line, surf):
     """A broken white line across each side road where it reaches the race road."""
     count = 0
     for side in surf.net.sides:
-        if side["unpaved"] or side["class"] in ("service", "pedestrian", "forecourt"):
+        if side["unpaved"] or side["class"] in ("service", "pedestrian", "forecourt", "carriageway", "ramp"):
             continue
         xy = side["xy"]
         i, s, lat = line.project(xy)
@@ -155,7 +155,7 @@ def wedges(m, line, surf, lay):
     """The ground enclosed between our road and a slip lane at a corner becomes a kerbed island."""
     node = lay["node"]
     close = [LineString(side["xy"]).buffer(side["width"] / 2, quad_segs=3) for side in surf.net.sides
-             if not side["unpaved"] and side["class"] not in ("pedestrian", "forecourt")
+             if not side["unpaved"] and side["class"] not in ("pedestrian", "forecourt", "carriageway", "ramp")
              and LineString(side["xy"]).distance(Point(node)) < 30]
     a, b = (int(np.clip(np.searchsorted(line.s, lay["s"] + d), 0, len(line) - 1)) for d in (-80.0, 80.0))
     network = unary_union(close + [LineString(line.xy[a:b + 1]).buffer(6.6, quad_segs=4)])

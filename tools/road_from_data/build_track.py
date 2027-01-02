@@ -13,6 +13,7 @@ from shapely.ops import unary_union
 import geodata
 import prepare
 import prepare_far
+from trackgen import carriageways as W
 from trackgen import corners as C
 from trackgen import horizon as Z
 from trackgen import houses as H
@@ -23,6 +24,7 @@ from trackgen import scenery as S
 from trackgen import sections as J
 from trackgen import signs as G
 from trackgen import terrain as T
+from trackgen import tunnels as TN
 from trackgen.data import Data
 from trackgen.mesh import Builder, Frame, hexlin
 
@@ -67,9 +69,14 @@ def generate(cfg, cache, out):
             h = H.House(b, data.dgm, measured_attr.get(b["id"]))
             if h.footprint.area > 6 and h.walls:
                 houses.append(h)
-    near_union = unary_union([h.footprint for h in houses if tree.query(h.c)[0] < 60])
-    shapely.prepare(near_union)
     segs = info["segments"]
+    # with two carriageways nothing stands in the way: what the data calls a house there is a bridge
+    plain = L.resample(data.raw_line, L.STEP)
+    plain = L.Line(plain, np.zeros(len(plain)), np.zeros(len(plain), bool))
+    wide = W.Ways(plain, segs, cfg["ref"], R.polyline_utm, prepare.one_way).mask
+    near_union = unary_union([h.footprint for h in houses
+                              if tree.query(h.c)[0] < 60 and not wide[plain.tree.query(h.c[:2])[1]]])
+    shapely.prepare(near_union)
     raw, corners = C.find(data.raw_line, segs)
     xy = L.plan(raw, near_union, R.TOWN_BARRIER + 0.45)
     for corner in corners:
@@ -90,13 +97,16 @@ def generate(cfg, cache, out):
         xy = L.resample(J.pin_plan(xy, end), L.STEP)
         xy[-1] = end.p
     probe = L.Line(xy, np.zeros(len(xy)), np.zeros(len(xy), bool))
-    first = R.Network(segs, probe, data.dgm)
-    z, bridge = L.profile(xy, data.dgm, first.known_bridges)
+    ways = W.Ways(probe, segs, cfg["ref"], R.polyline_utm, prepare.one_way)
+    first = R.Network(segs, probe, data.dgm, ways.used)
+    portals = TN.find(xy, probe.s, first.known_tunnels, data.dgm)
+    z, bridge = L.profile(xy, data.dgm, first.known_bridges, portals)
     if end:
         z = J.pin_profile(xy, z, end)
     if begin:
         z = J.pin_profile_start(xy, z, begin)
-    line = L.Line(xy, z, bridge)
+    under = TN.mask(len(xy), portals)
+    line = L.Line(xy, z, bridge & ~under, under)
     if begin:
         w = np.clip(1.0 - line.s / 100.0, 0, 1)
         line.bank = line.bank * (1 - w) + begin.bank * w
@@ -105,13 +115,17 @@ def generate(cfg, cache, out):
         w = np.clip((line.s - (line.s[-1] - 100.0)) / 100.0, 0, 1)
         line.bank = line.bank * (1 - w) + end.bank * w
         line.dir[-1], line.right[-1] = end.d, end.r
-    net = R.Network(segs, line, data.dgm)
+    ways.settle(line, data.dgm)
+    line.high = line.bridge & (line.z - data.dgm(line.xy[:, 0], line.xy[:, 1]) > 3.0)
+    net = R.Network(segs, line, data.dgm, ways.used, ways)
+    net.add(ways.tails())
+    log("%d tunnels, two carriageways on %.2f km" % (len(portals), ways.mask.sum() * L.STEP / 1000))
     log("line %.2f km, %d side roads, %d crossings above" % (line.s[-1] / 1000, len(net.sides), len(net.over)))
 
     mid = line.xy.mean(0)
     frame = Frame(*neighbour["frame"]) if neighbour else Frame(round(mid[0], -1), round(mid[1], -1), math.floor(line.z.min()))
     m = Builder(frame)
-    town = R.towns(line, data.buildings)
+    town = R.towns(line, data.buildings) & ~ways.mask & ~line.tunnel
     start_s = cfg["start_line_m"]
     finish_s = line.s[-1] - cfg["finish_before_end_m"]
 
@@ -135,7 +149,8 @@ def generate(cfg, cache, out):
     slabs = [shapely.Polygon([st["at"] + st["axis"] * u + st["across"] * v
                               for u, v in ((-10, -8.5), (10, -8.5), (10, 8.5), (-10, 8.5))]) for st in stations]
     houses = [h for h in houses if not any(h.footprint.intersection(slab).area > 8 for slab in slabs)]
-    surf = R.Surfaces(line, net, town, m, cfg, R.rails(line, town, data.dgm), near_house, widen)
+    surf = R.Surfaces(line, net, town, m, cfg, R.rails(line, town, data.dgm), near_house, widen, ways)
+    tunnels = TN.Tunnels(line, portals, surf.half, ways)
     start_s = open_start(data, line, start_s)
     if cfg.get("joins_start"):
         joints.append(J.Joint(J.record(line, surf, 0), -1))
@@ -154,6 +169,8 @@ def generate(cfg, cache, out):
         surf.barrier = surf.barrier * (1 - w) + end.barrier * w
     surf.marks = (start_s, finish_s)
     surf.build()
+    ways.build(m, data.dgm)
+    tunnels.build(m)
     surf.build_sides()
     for lay in layouts:
         N.through_road(m, line, surf, lay)
@@ -173,7 +190,7 @@ def generate(cfg, cache, out):
     strtree = shapely.STRtree(footprints)
     union = unary_union(footprints)
     shapely.prepare(union)
-    ground_tris, ground_holes, ground = T.build(line, surf, data, m, union, joints)
+    ground_tris, ground_holes, ground = T.build(line, surf, data, m, union, joints, tunnels)
     log("terrain %d triangles" % ground_tris)
     far = prepare_far.prepare_far(cfg, cache, info["line"], log)
     log("horizon %d triangles" % Z.build(line, far["work"], m, J.other_lines(home)))
@@ -189,7 +206,7 @@ def generate(cfg, cache, out):
             continue
         # nothing may stand in the corridor
         i, s, lat = line.project(np.array(h.footprint.centroid.coords))
-        if dist < surf.barrier[i[0]] - 0.05 and -5 < s[0] < line.s[-1] + 5:
+        if dist < surf.barrier[i[0]] - 0.05 and -5 < s[0] < line.s[-1] + 5 and not line.tunnel[i[0]]:
             stats["dropped"] += 1
             continue
         built.append(h)
@@ -253,6 +270,9 @@ def generate(cfg, cache, out):
     sc.road_furniture(S.load_measured(datadir))
     sc.parked_cars()
     sc.junction_furniture()
+    if ways.mask.any():
+        ways.furnish(sc)
+    sc.items = tunnels.clear(sc.items)
     if joints and sc.items:
         keep = J.owned(joints, np.array([(it[1], it[2]) for it in sc.items]))
         sc.items = [it for it, k in zip(sc.items, keep) if k]
@@ -266,12 +286,13 @@ def generate(cfg, cache, out):
     json.dump({"frame": frame.o.tolist(), "start": J.record(line, surf, 0), "end": J.record(line, surf, len(line) - 1)},
               open(home + "/joint.json", "w"), indent=1)
     json.dump([[round(float(v), 1) for v in p] for p in line.xy[::10]], open(home + "/line.json", "w"))
-    write_track_json(cfg, line, frame, start_s, finish_s)
+    write_track_json(cfg, line, frame, start_s, finish_s, tunnels)
     export(cfg, out, line, frame, m, sc.items, surf, sc.texts)
     json.dump({"houses": stats, "instances": kinds, "bridges": bridges, "overpasses": over,
                "length_m": float(line.s[-1]), "race_m": float(finish_s - start_s),
                "built_up_share": float(town.mean())}, open(out + "/stats.json", "w"), indent=1)
-    check_input(out, line, surf, built, sc.items, frame, start_s, finish_s, ground_holes, wall_gaps)
+    check_input(out, line, surf, built, sc.items, frame, start_s, finish_s, ground_holes, wall_gaps,
+                W.against(line, segs, R.polyline_utm, prepare.one_way), data.dgm(line.xy[:, 0], line.xy[:, 1]), ways.mask)
     log("generated %d triangles" % m.triangles())
 
 
@@ -293,7 +314,7 @@ def write_scenes(cfg):
     with open("%s/assets/tracks/%s/%s.tscn" % (REPO, cfg["id"], cfg["id"]), "w") as f:
         f.write('[gd_scene format=3]\n\n[ext_resource type="Script" path="res://assets/tracks/b14_sulzbach/streamed_track.gd" '
                 'id="1"]\n\n[node name="Track" type="Node3D"]\nscript = ExtResource("1")\n'
-                'sections = PackedStringArray(%s)\nstart_at = Vector3(%s)\n'
+                'sections = Array[String]([%s])\nstart_at = Vector3(%s)\n'
                 % (sections, ", ".join(str(v) for v in track["start_grid"][0]["pos"])))
     with open("%s/assets/tracks/%s/%s_env.tscn" % (REPO, cfg["id"], cfg["id"]), "w") as f:
         f.write('[gd_scene format=3]\n\n[ext_resource type="Script" path="res://assets/tracks/b14_sulzbach/lighting.gd" '
@@ -415,7 +436,7 @@ def gantries(m, line, surf, marks):
                 m.quad(c, "road", "metal", q, -along, [(0, 0), (1, 0), (1, 1), (0, 1)], (0, 6), col)
 
 
-def write_track_json(cfg, line, frame, start_s, finish_s):
+def write_track_json(cfg, line, frame, start_s, finish_s, tunnels):
     s = np.arange(0, line.s[-1], 5.0)
     xy = np.stack([np.interp(s, line.s, line.xy[:, i]) for i in (0, 1)], 1)
     pts = frame.g(np.column_stack([xy, np.interp(s, line.s, line.z)]))
@@ -441,7 +462,10 @@ def write_track_json(cfg, line, frame, start_s, finish_s):
              "model": "res://assets/tracks/%s/%s.tscn" % (cfg["id"], cfg["id"]), "environment": "day",
              "length_m": int(round((last - first) * 5, -1)), "road_width_m": cfg["road_width_m"],
              "centerline": [[round(float(v), 3) for v in p] for p in pts], "checkpoints": checkpoints,
-             "start_grid": grid}
+             "start_grid": grid, "kit": "open_road"}
+    under = tunnels.for_game(lambda s: min(int(round(s / 5)), len(pts) - 1))
+    if under:
+        track["tunnels"] = under
     with open("%s/data/tracks/%s.json" % (REPO, cfg["id"]), "w") as f:
         json.dump(track, f, ensure_ascii=False, separators=(",", ":"))
 
@@ -485,7 +509,7 @@ def export(cfg, out, line, frame, m, items, surf, texts):
         v = np.concatenate(lists)
         v = v.copy()
         v[:, :3] -= np.array(chunks[c]["origin"], np.float32)
-        if node == "road":
+        if node == "road" or node.startswith("tunnel"):
             collide[c].append(v[:, :3].copy())
         rows = np.ascontiguousarray(v).view(np.dtype((np.void, 14 * 4)))
         uniq, first, inverse = np.unique(rows.ravel(), return_index=True, return_inverse=True)
@@ -535,10 +559,12 @@ def export(cfg, out, line, frame, m, items, surf, texts):
     json.dump({"chunks": chunks, "horizon": far, "walls": walls, "chunk_m": R.CHUNK_M}, open(out + "/index.json", "w"))
 
 
-def check_input(out, line, surf, built, items, frame, start_s, finish_s, ground_holes, wall_gaps):
+def check_input(out, line, surf, built, items, frame, start_s, finish_s, ground_holes, wall_gaps, ways_against, ground_z,
+                twin):
     """What check_track.py needs beside the packed scenes."""
     import pickle
-    pickle.dump({"xy": line.xy, "z": line.z, "s": line.s, "bank": line.bank, "bridge": line.bridge,
+    pickle.dump({"xy": line.xy, "z": line.z, "s": line.s, "bank": line.bank, "bridge": line.bridge, "tunnel": line.tunnel,
+                 "against": ways_against, "ground": ground_z, "twin": twin,
                  "curvature": line.curvature, "barrier": surf.barrier, "town": surf.town, "origin": frame.o,
                  "footprints": [(h.footprint, h.ground, min(float(w["o"][2]) for w in h.walls), h.kind) for h in built],
                  "items": items, "marks": (start_s, finish_s), "corners": [c for c in surf.corner_s], "ground_holes": ground_holes, "wall_gaps": wall_gaps,

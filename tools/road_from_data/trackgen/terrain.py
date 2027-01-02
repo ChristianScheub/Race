@@ -52,7 +52,7 @@ def sample_points(line, surf):
     return edge, grid
 
 
-def build(line, surf, data, m, buildings_union, joints=()):
+def build(line, surf, data, m, buildings_union, joints=(), tunnels=None):
     edge, grid = sample_points(line, surf)
     # where sections meet: the same border points in both, and nothing else close to them
     seams = [j.border(data.dgm) for j in joints]
@@ -64,6 +64,14 @@ def build(line, surf, data, m, buildings_union, joints=()):
                       & (np.linalg.norm(rel, axis=1) < 325))]
     if seams:
         edge = np.concatenate([edge] + [sp for sp, _ in seams])
+    if tunnels is not None:  # the step at a portal stays hidden in its wall
+        before, behind, tops = tunnels.steps()
+        grid = grid[tunnels.clear_of_steps(grid)]
+        before = before[~shapely.contains_xy(surf.paved.buffer(0.05), before[:, 0], before[:, 1])]
+        out = ~shapely.contains_xy(surf.paved.buffer(0.05), behind[:, 0], behind[:, 1])
+        seams.append((np.round(behind[out], 3), tops[out]))
+        edge = np.concatenate([edge, np.round(behind[out], 3)])
+        grid = np.concatenate([grid, before])
     pts = np.concatenate([edge, grid])
     pts, first = np.unique(np.round(pts, 3), axis=0, return_index=True)
     is_edge = first < len(edge)
@@ -80,9 +88,11 @@ def build(line, surf, data, m, buildings_union, joints=()):
     i, s, lat = line.project(pts)
     z[is_edge] = surf.height(pts[is_edge])
     j_d, j = surf.net.tree.query(pts)
-    near = ~is_edge & (np.abs(lat) < surf.edge[i] + 7) & (s > -2) & (s < line.s[-1] + 2)
-    road_z = line.height(s, np.clip(lat, -surf.edge[i], surf.edge[i]))
-    w = np.clip((np.abs(lat) - surf.edge[i]) / 7.0, 0, 1)
+    reach = np.where(lat < 0, surf.left[i], surf.edge[i] + surf.more[i])
+    hill = tunnels.under(s) if tunnels is not None else np.zeros(len(pts), bool)
+    near = ~is_edge & (np.abs(lat) < reach + 7) & (s > -2) & (s < line.s[-1] + 2) & ~hill
+    road_z = surf.side_height(i, s, lat)
+    w = np.clip((np.abs(lat) - reach) / 7.0, 0, 1)
     blended = road_z * (1 - w) + z * w - 0.05
     # under a bridge the terrain stays where it is
     # a shallow ditch beside open stretches
@@ -93,7 +103,9 @@ def build(line, surf, data, m, buildings_union, joints=()):
     w = np.clip((j_d - 3.0) / 5.0, 0, 1)
     z = np.where(side_near, (surf.net.tree_z[j] - 0.08) * (1 - w) + z * w, z)
     # the edge under a bridge deck drops to the ground
-    z = np.where(is_edge & line.bridge[i] & (np.abs(lat) < surf.edge[i] + 0.3), z - 1.3, z)
+    z = np.where(is_edge & line.bridge[i] & ~line.high[i] & (np.abs(lat) < reach + 0.3), z - 1.3, z)
+    if tunnels is not None:
+        z = tunnels.cover(pts, z)
     for sp, sz in seams:
         d, k = cKDTree(pts).query(sp)
         z[k[d < 0.01]] = sz[d < 0.01]

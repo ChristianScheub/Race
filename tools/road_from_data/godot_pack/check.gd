@@ -70,7 +70,7 @@ func _run() -> void:
 					report["blocked"].append([s, LANES[k]])
 			for side: float in [-1.0, 1.0]:
 				var eye: Vector3 = here + Vector3.UP * 0.6
-				var ray := PhysicsRayQueryParameters3D.create(eye, eye + right * side * 9.0)
+				var ray := PhysicsRayQueryParameters3D.create(eye, eye + right * side * 9.5)  # an extra lane is 3.5 m wide
 				var wall: Dictionary = space.intersect_ray(ray)
 				if wall.is_empty():
 					report["holes"].append([s, side])

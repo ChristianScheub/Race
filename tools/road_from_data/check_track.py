@@ -51,12 +51,32 @@ def main():
     check("sharpest kink (>= 22 m)", sharp.min() >= 22.0, round(float(sharp.min()), 1))
     check("cross slope max", np.abs(d["bank"]).max() <= MAX_BANK, round(float(np.abs(d["bank"]).max()), 4))
 
+    # two carriageways, tunnels and long bridges
+    check("m on the oncoming carriageway (<= 20)", len(d["against"]) * 4 <= 20, [len(d["against"]) * 4, d["against"][:3].round().tolist()])
+    under, deck = d["tunnel"], d["bridge"]
+    if under.any():
+        inside_slope = np.abs(np.gradient(z) / np.gradient(s))[under].max()
+        check("slope in tunnels (<= 5.5 %)", inside_slope <= 0.055, round(float(inside_slope), 4))
+        bend = np.abs(np.diff(z, 2)) / (s[1] - s[0]) ** 2  # 1 / vertical radius
+        ends = np.flatnonzero(np.diff(under.astype(int)))
+        kink = max(float(bend[max(e - 20, 0):e + 20].max()) for e in ends) if len(ends) else 0.0
+        check("vertical radius at portals, m (>= 700)", kink <= 1 / 700, round(1 / max(kink, 1e-6)))
+        gate = [float((d["ground"] - z)[max(e - 6, 0):e + 7].max()) for e in ends]
+        check("the hill begins at each portal (>= 4 m)", all(g >= 4.0 for g in gate), [round(g, 1) for g in gate])
+    sag = 0.0
+    edge = np.flatnonzero(np.diff(np.concatenate([[0], deck.astype(int), [0]])))
+    for a, b in zip(edge[::2], edge[1::2] - 1):  # a long bridge never hangs far below the line between its ends
+        if s[b] - s[a] > 120:
+            sag = max(sag, float((np.interp(s[a:b], [s[a], s[b]], [z[a], z[b]]) - z[a:b]).max() / (s[b] - s[a])))
+    check("sag of long bridges (<= 1.5 % of length)", sag <= 0.015, round(sag, 4))
+
     race = shapely.LineString(xy)
     inside = []
     floating, buried = [], []
     for poly, ground, zmin, kind in d["footprints"]:
         dist = race.distance(poly)
-        if dist < 5.7:
+        above = d["tunnel"][int(np.argmin(np.linalg.norm(xy - np.array(poly.centroid.coords[0]), axis=1)))]
+        if dist < 5.7 and not above:
             inside.append(round(float(dist), 2))
         # zmin: where the built walls really start
         if zmin - ground > 0.8:

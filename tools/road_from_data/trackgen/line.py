@@ -28,8 +28,10 @@ def smooth(values, weight, stiffness):
 
 
 class Line:
-    def __init__(self, xy, z, bridge):
+    def __init__(self, xy, z, bridge, tunnel=None):
         self.xy, self.z, self.bridge = xy, z, bridge
+        self.tunnel = np.zeros(len(xy), bool) if tunnel is None else tunnel  # under a hill, see tunnels.py
+        self.high = np.zeros(len(xy), bool)  # so far above the ground that other roads pass below
         d = np.gradient(xy, axis=0)
         self.dir = d / np.linalg.norm(d, axis=1)[:, None]
         self.right = np.stack([self.dir[:, 1], -self.dir[:, 0]], 1)
@@ -138,19 +140,49 @@ def span_dips(s, z, limit=0.11):
     return z
 
 
-def profile(xy, dgm, known_bridges):
-    """Height of the centre line. Terrain far below the smooth line is bridged (DGM1 has no bridges)."""
+def sweep(s, z0, slope0, z1, slope1):
+    """Cubic from height z0 at s[0] to z1 at s[-1] with the given slopes at both ends."""
+    length = s[-1] - s[0]
+    t = (s - s[0]) / length
+    return ((2 * t ** 3 - 3 * t ** 2 + 1) * z0 + (t ** 3 - 2 * t ** 2 + t) * length * slope0
+            + (3 * t ** 2 - 2 * t ** 3) * z1 + (t ** 3 - t ** 2) * length * slope1)
+
+
+def viaducts(s, ground, known, least=120.0):
+    """A long bridge does not sag into its valley: it runs from rim to rim."""
+    spans, ground, n, k = [], ground.copy(), len(s), int(40 / STEP)
+    for a, b in sorted(known):
+        if spans and a - spans[-1][1] < 60:
+            spans[-1][1] = max(spans[-1][1], b)
+        else:
+            spans.append([a, b])
+    for a, b in spans:
+        i, j = int(np.searchsorted(s, a - 12)), int(np.searchsorted(s, b + 12))
+        if b - a < least or i < k or j > n - 1 - k:
+            continue
+        rate = [np.clip((ground[u + k] - ground[u]) / (k * STEP), -0.05, 0.05) for u in (i - k, j)]
+        ground[i:j + 1] = sweep(s[i:j + 1], ground[i], rate[0], ground[j], rate[1])
+    return ground
+
+
+def profile(xy, dgm, known_bridges, portals=()):
+    """Height of the centre line. Terrain far below the smooth line is bridged (DGM1 has no bridges).
+    `portals` are the (first, last) samples of tunnels, where the road runs below the terrain."""
+    from . import tunnels
     ground = dgm(xy[:, 0], xy[:, 1]).astype(float)
     weight = np.ones(len(ground))
     s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(xy, axis=0), axis=1))])
+    ground = tunnels.grade(s, ground, portals)
     forced = np.zeros(len(ground), bool)
     for a, b in known_bridges:
         forced |= (s > a) & (s < b)
     weight[forced] = 1e-4
+    target = viaducts(s, ground, known_bridges)
+    weight[target != ground] = 1.0
     for _ in range(6):
-        z = smooth(ground, weight, 2500.0)
-        low = ground < z - 1.2
-        weight = np.where(forced | low, 1e-3, 1.0)
+        z = smooth(target, weight, 2500.0)
+        low = target < z - 1.2
+        weight = np.where((forced & (target == ground)) | low, 1e-3, 1.0)
     # a last light pass keeps crests and dips drivable
     z = smooth(z, np.ones(len(z)), 400.0)
     z = span_dips(s, z)

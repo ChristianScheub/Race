@@ -3,7 +3,8 @@ shader_type spatial;
 // in the middle, manhole covers, grit along the edges and worn markings. When wet, puddles and the
 // mirrored street lamps are computed from their known positions (no screen space needed).
 // UV.x metres from the centre line, UV.y metres along. UV2.x half width, UV2.y centre line style
-// (0 dashed, 1 solid, 2 none, 3 start; + 4 where a kerb borders the road).
+// (0 dashed, 1 solid, 2 none, 3 start; + 4 where a kerb borders the road; 8 one carriageway of two: dark,
+// well kept asphalt, two lanes one way, solid edge lines 0.3 m wide; 9 the same with a broken line on the right).
 
 #include "frame.gdshaderinc"
 #include "gravel.gdshaderinc"
@@ -31,8 +32,9 @@ void fragment() {
 	float across = UV.x;
 	float along = UV.y;
 	float half_w = UV2.x > 0.5 ? UV2.x : 3.5;
-	float built_up = step(3.5, UV2.y);
-	float style = UV2.y - 4.0 * built_up;
+	float one_way = step(7.5, UV2.y);
+	float built_up = step(3.5, UV2.y) * (1.0 - one_way);
+	float style = UV2.y - 4.0 * built_up - 8.0 * one_way;
 	vec2 uv = vec2(across, -along) / 3.0;
 	vec3 scan = texture(albedo_map, uv).rgb * 2.0;
 	vec4 wide = texture(wear_map, vec2(across / 13.0, along / 17.0));
@@ -52,7 +54,7 @@ void fragment() {
 	float block = floor(along / 27.0);
 	float repair = 0.0;
 	float joint = 0.0;
-	if (hash(block) > 0.62) {
+	if (hash(block) > mix(0.62, 0.95, one_way)) {
 		vec2 centre = vec2((hash(block + 1.0) - 0.5) * half_w * 1.4, block * 27.0 + 6.0 + hash(block + 2.0) * 13.0);
 		vec2 size = vec2(0.5 + hash(block + 3.0) * 1.1, 0.8 + hash(block + 4.0) * 4.0);
 		vec2 d = abs(vec2(across, along) - centre) - size + (fine.gb - 0.5) * 0.12;
@@ -65,38 +67,44 @@ void fragment() {
 	// cracks, the longitudinal seam and its tar
 	float seam = line_at(across + (fine.b - 0.5) * 0.14 + (drag.b - 0.5) * 0.3, 0.22, 0.008, 0.012)
 			* smoothstep(0.35, 0.55, wide.g);
-	float crack = max(texture(wear_map, vec2(across, along) / 7.0).r * smoothstep(0.6, 0.85, fine.g), max(seam, joint));
+	float crack = max(texture(wear_map, vec2(across, along) / 7.0).r * smoothstep(0.6, 0.85, fine.g), max(seam, joint))
+			* mix(1.0, 0.35, one_way);
+	colour *= mix(1.0, 0.78, one_way);
 	colour *= 1.0 - 0.42 * crack;
 
 	// manhole covers
 	float cell = floor(along / 38.0);
 	vec2 hole = vec2((hash(cell + 7.0) - 0.5) * (half_w * 1.5), cell * 38.0 + 8.0 + hash(cell + 8.0) * 22.0);
 	float from_hole = distance(vec2(across, along), hole);
-	float cover = (1.0 - smoothstep(0.31, 0.325, from_hole)) * step(0.35, hash(cell + 9.0));
+	float cover = (1.0 - smoothstep(0.31, 0.325, from_hole)) * step(0.35 + one_way, hash(cell + 9.0));
 	float ring = (1.0 - smoothstep(0.006, 0.016, abs(from_hole - 0.33))) + cover * (1.0 - smoothstep(0.004, 0.012, abs(from_hole - 0.24)));
 	vec2 grid = abs(fract((vec2(across, along) - hole) / 0.075) - 0.5);
 	vec3 iron = vec3(0.07, 0.062, 0.055) * (0.75 + 0.6 * step(0.22, min(grid.x, grid.y)) + wide.a * 0.3);
 	colour = mix(colour, iron, cover);
-	colour *= 1.0 - 0.6 * ring * step(0.35, hash(cell + 9.0));
+	colour *= 1.0 - 0.6 * ring * step(0.35 + one_way, hash(cell + 9.0));
 
 	// grit and dust at the edges
 	float edge = smoothstep(half_w - 0.55, half_w - 0.02, abs(across) + (fine.g - 0.5) * 0.5);
-	colour = mix(colour, vec3(0.12, 0.1, 0.075) * (0.4 + fine.a * 1.2), edge * 0.45);
+	edge *= 1.0 - one_way * step(0.5, style) * step(style, 1.5) * step(0.0, across);
+	colour = mix(colour, vec3(0.12, 0.1, 0.075) * (0.4 + fine.a * 1.2), edge * mix(0.45, 0.2, one_way));
 	// outside the marked carriageway the asphalt crumbles into the gravel of the verge
 	float ragged_edge = abs(across) - half_w - 0.3 + (fine.g - 0.5) * 1.1 + (wide.a - 0.5) * 0.5;
-	float loose = UV2.x > 0.5 ? smoothstep(0.15, 0.4, ragged_edge) * (1.0 - built_up) : 0.0;
+	float loose = UV2.x > 0.5 ? smoothstep(0.15, 0.4, ragged_edge) * (1.0 - built_up) * (1.0 - one_way) : 0.0;
 	vec3 here = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	colour = mix(colour, shoulder_gravel(gravel_map, here.xz, wide.g), loose);
 
 	// markings: rounded by the grain, worn where tyres cross them
 	float soft = max(fwidth(across), 0.004);
 	float ragged = (fine.a - 0.5) * 0.012;
-	float edge_paint = line_at(abs(across) + ragged, half_w - 0.27, 0.06, soft);
+	float edge_paint = line_at(abs(across) + ragged, half_w - 0.27, mix(0.06, 0.15, one_way), soft);
 	float centre = line_at(across + ragged, 0.0, 0.06, soft);
-	if (style < 0.5) {
-		float m = mod(along, 9.0);
+	float open_right = one_way * step(0.5, style) * step(style, 1.5) * step(0.0, across);
+	edge_paint *= 1.0 - open_right * step(6.0, mod(along, 12.0));
+	if (style < 0.5 || (one_way > 0.5 && style < 1.5)) {
+		float lit = mix(3.0, 6.0, one_way);
+		float m = mod(along, mix(9.0, 18.0, one_way));
 		float s = max(fwidth(along), 0.004);
-		centre *= smoothstep(0.0, s, m) * (1.0 - smoothstep(3.0 - s, 3.0 + s, m));
+		centre *= smoothstep(0.0, s, m) * (1.0 - smoothstep(lit - s, lit + s, m));
 	} else if (style > 1.5) {
 		centre = 0.0;
 	}

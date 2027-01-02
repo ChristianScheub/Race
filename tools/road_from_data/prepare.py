@@ -49,7 +49,7 @@ def fetch_segments(box, release):
     hit = ((pc.field("bbox", "xmin") < x1) & (pc.field("bbox", "xmax") > x0)
            & (pc.field("bbox", "ymin") < y1) & (pc.field("bbox", "ymax") > y0))
     columns = ["subtype", "class", "road_surface", "road_flags", "rail_flags", "level_rules", "width_rules",
-               "routes", "geometry"]
+               "routes", "subclass", "access_restrictions", "geometry"]
     out = []
     for r in data.to_table(columns=columns, filter=hit).to_pylist():
         line = wkb_line(r.pop("geometry"))
@@ -59,8 +59,18 @@ def fetch_segments(box, release):
     return out
 
 
+def one_way(seg):
+    """1: cars may only drive along the points, -1: only against them, 0: both ways."""
+    for rule in seg.get("access_restrictions") or []:
+        when = rule.get("when") or {}
+        if rule["access_type"] == "denied" and when.get("heading") and not when.get("mode") and not when.get("using"):
+            return 1 if when["heading"] == "backward" else -1
+    return 0
+
+
 def centre_line(cfg, segs):
-    """Shortest path along the road number, extended straight on at both ends."""
+    """Shortest path along the road number, extended straight on at both ends. Where the road has two
+    carriageways, this is the one in driving direction."""
     want = cfg["ref"].replace(" ", "").upper()
     key = lambda q: (round(q[0], 6), round(q[1], 6))
     graph, every = {}, {}
@@ -73,8 +83,10 @@ def centre_line(cfg, segs):
                 continue
             every.setdefault(u, set()).add(v); every.setdefault(v, set()).add(u)
             if ref:
-                d = metres(u, v)
-                graph.setdefault(u, {})[v] = d; graph.setdefault(v, {})[u] = d
+                d, way = metres(u, v), one_way(s)
+                # against a one-way street only where nothing else connects
+                graph.setdefault(u, {})[v] = d * (20 if way < 0 else 1)
+                graph.setdefault(v, {})[u] = d * (20 if way > 0 else 1)
     ends = [n for n in graph if len(graph[n]) == 1]
     for i, u in enumerate(ends):
         for v in ends[i + 1:]:
@@ -294,6 +306,9 @@ def prepare(cfg, cache, log=print):
         pickle.dump(fetch_segments(box, cfg["release"] or route.latest_release()), open(seg_file, "wb"))
         log("road data fetched")
     segs = pickle.load(open(seg_file, "rb"))
+    if "access_restrictions" not in segs[0]:  # a cache from before the one-way data
+        os.remove(seg_file)
+        return prepare(cfg, cache, log)
     line = centre_line(cfg, segs)
     if cfg.get("km"):
         line = cut(line, cfg["km"][0] * 1000.0, cfg["km"][1] * 1000.0)
