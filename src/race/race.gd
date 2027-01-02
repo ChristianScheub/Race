@@ -64,6 +64,8 @@ func _ready() -> void:
 	if not _resumed.is_empty():
 		start = path.sample(float(_saved_player()["s"]))
 	var world: Node3D = TrackWorld.build(track, path, start)
+	if str(track.get("finish_gate", "")) == "game":
+		world.get_child(0).add_child(FinishGate.build(path, rules.start_s + rules.finish_distance))
 	# Generated roads lie up to 30 km from the origin of their shared map.
 	_shift = WorldShift.new(self, path, world.get_child(0).has_method("show_around"))
 	_shift.begin(start)

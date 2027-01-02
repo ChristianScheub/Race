@@ -36,6 +36,7 @@ static func compose(entry: Dictionary, load_stage: Callable) -> String:
 		if last.is_empty():
 			entry["checkpoints"] = [int(data["checkpoints"][0])]
 		last = {"finish": line.size() + int((data["checkpoints"] as Array).back())}
+		entry["finish_gate"] = data.get("finish_gate", "")  # the last stage decides
 		_add_tunnels(tunnels, data.get("tunnels", []), line.size())
 		line.append_array(next)
 	if line.is_empty():

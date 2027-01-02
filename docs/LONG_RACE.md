@@ -1,6 +1,6 @@
 # The long B14 race
 
-One race over several generated stages. Today: Mainhardt, Sulzbach, Winnenden, 32.7 km, about 12 to 13 minutes.
+One race over several generated stages. Today: Mainhardt, Sulzbach, Winnenden, 32.1 km, about 12 to 13 minutes.
 
 ## Adding a stage
 
@@ -54,6 +54,8 @@ after `prepare()`, which the race calls; tools and tests that just load the scen
   `src/race/tunnels.gd` dims sun, sky light and lens drops inside, hangs lamps every 16 m and switches the player's
   headlights on. The long race shifts the numbers itself. Underpasses shorter than 30 m need no entry. Known
   weakness: the light changes for the whole picture, so the day beyond the exit looks too dim.
+- `"finish_gate": "game"`: the game puts a gate and a line at the finish (`src/race/finish_gate.gd`). For a finish that was
+  moved without building the road again; the generator builds its own gate and does not write the key.
 - Bridges need no key: 4.6 m clear height, and the centreline is the raced surface. Cars more than 3 m below it are
   put back.
 
@@ -69,6 +71,8 @@ godot --headless --path . -s tools/ci/check_export.gd -- b14_long               
 `tests/tracks/views_long.gd` renders places along the route with their costs.
 
 ## Measured
+
+Taken before the finish moved 620 m forward, in front of the unbuilt Leutenbach tunnel (now 742 s).
 
 Software only, desktop processor; **nothing on a phone**.
 
