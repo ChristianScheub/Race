@@ -41,9 +41,11 @@ static func make(slot: String) -> Material:
 		"pavement":
 			return _surface("paving", 1.8, {"streaks": 0.0, "dirt": 0.0, "blotches": 0.3, "roughness": 0.9})
 		"kerb":
-			return _surface("concrete", 1.2, {"streaks": 0.0, "blotches": 0.35, "moss": 0.18})
+			return _surface("concrete", 1.2, {"streaks": 0.0, "blotches": 0.08, "moss": 0.0, "joints": 1.0, "contrast": 0.4,
+					"roughness": 0.92, "specular": 0.15})
 		"plaster":
-			return _surface("plaster", 1.6, {"dirt": 0.8, "streaks": 0.22, "normal_strength": 0.8})
+			return _surface("plaster", 1.6, {"dirt": 0.5, "streaks": 0.08, "blotches": 0.035, "contrast": 0.45,
+					"normal_strength": 0.6})
 		"stone":
 			return _surface("stone", 1.5, {"moss": 0.25, "normal_strength": 1.3})
 		"brick":
@@ -54,16 +56,18 @@ static func make(slot: String) -> Material:
 			return _surface("wood", 1.8, {"streaks": 0.2, "normal_strength": 0.7})
 		"roof_tile":
 			return _surface("roof", 2.2, {"moss": 0.4, "streaks": 0.2, "dirt": 0.0, "roughness": 0.78,
-					"normal_strength": 1.4, "blotches": 0.22})
+					"normal_strength": 1.4, "blotches": 0.18, "saturation": 0.78})
 		"roof_flat":
 			return _surface("gravel", 2.0, {"streaks": 0.0, "dirt": 0.0, "moss": 0.2})
 		"concrete":
-			return _surface("concrete", 2.5, {"streaks": 0.35, "moss": 0.12})
+			return _surface("concrete", 2.5, {"streaks": 0.12, "moss": 0.02, "blotches": 0.07,
+					"normal_strength": 0.35})
 		"frame":
 			return _surface("plaster", 1.0, {"roughness": 0.45, "normal_strength": 0.15, "streaks": 0.05,
 					"blotches": 0.03})
 		"door":
-			return _surface("wood", 1.1, {"roughness": 0.5, "streaks": 0.1, "normal_strength": 0.6})
+			return _surface("plaster", 1.0, {"roughness": 0.38, "specular": 0.45, "streaks": 0.04,
+					"blotches": 0.04, "normal_strength": 0.2})
 		"metal":
 			return _surface("concrete", 3.0, {"roughness": 0.42, "metallic": 0.75, "specular": 0.5,
 					"normal_strength": 0.1, "streaks": 0.12, "blotches": 0.08})
