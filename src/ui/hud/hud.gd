@@ -11,6 +11,8 @@ var race: Node
 var _view: View
 var _pause: Control
 var _pause_button: Button
+var _holder: Control
+var _since_layout: float = 0.0
 
 
 static func format_time(seconds: float) -> String:
@@ -22,6 +24,7 @@ func _ready() -> void:
 	layer = 6
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var holder := Control.new()
+	_holder = holder
 	holder.theme = UiTheme.get_theme()
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -118,6 +121,11 @@ func _notification(what: int) -> void:
 
 
 func _process(delta: float) -> void:
+	# A phone turned over keeps its size but moves the cut-out to the other side.
+	_since_layout += delta
+	if _since_layout >= 0.5:
+		_since_layout = 0.0
+		_layout(_holder)
 	if not is_paused():
 		_view.message_left -= delta
 		_view.clock += delta
