@@ -126,7 +126,7 @@ func _chunk(chunk: Dictionary, bytes: PackedByteArray) -> Node3D:
 	var instances: Array = []
 	for group: Dictionary in chunk["instances"]:
 		var floats: PackedFloat32Array = bytes.slice(int(group["off"]),
-				int(group["off"]) + int(group["count"]) * 32).to_float32_array()
+				int(group["off"]) + int(group["count"]) * 36).to_float32_array()
 		instances.append([group["kind"], floats, group.get("texts", [])])
 	root_node.set_meta("instances", instances)
 	return root_node

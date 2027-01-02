@@ -102,10 +102,11 @@ Tiles: UTM 32N (EPSG:25832), `<E>` odd km, `<N>` even km. Baden-Württemberg onl
   - Pushing the centre line away from houses creates kinks of 11 m radius; they have to be eased afterwards.
   - Aerial photo colours are too bright as ground colour; they are darkened by 0.68.
   - Long straights reach speeds no other track has; the AI weaved there until its steering got a damping term.
-- Quality levels: the track switches how far chunks, ground and house details reach and thins grass and bushes
-  (`LEVELS` in `streamed_track.gd`). `check_track.py` measures high and low from positions every 100 m: high p95 140k
-  visible and 142k shadow triangles, median 240 draw calls (worst about 510, above the 350 aimed at); low p95 110k
-  visible, no shadows, median 136 draw calls. Its own meshes loaded at once: about 21 MB (kit textures not counted).
+- Quality levels: the track switches how far chunks, ground and house details reach (`LEVELS` in
+  `streamed_track.gd`); the kit scales plants, furniture and shadows itself. `check_track.py` measures high and low
+  from positions every 100 m: high p95 342k visible and 71k shadow triangles, median 151 draw calls (worst 231);
+  low p95 96k visible, no shadows, median 88 draw calls. Its own meshes loaded at once: about 21 MB (kit textures
+  not counted).
 - Size 25 MB for 10.1 km (2.5 MB per km) plus the kit; generating takes about 14 s per km once the data is cached.
 - Not checked: nothing was measured on a phone; collision, picture and frame rate only in headless runs and software
   rendering. Rail tracks and water are not drawn. Road widths of the main road are not taken from data (Overture has none).

@@ -148,6 +148,7 @@ def generate(cfg, cache, out):
     sc.vegetation()
     sc.road_furniture(S.load_measured(datadir))
     sc.parked_cars()
+    sc.items = [it + (pitch_of(it, line, ground),) for it in sc.items]
     garden_walls(m, line, frame, sc.walls)
     kinds = {}
     for it in sc.items:
@@ -161,6 +162,20 @@ def generate(cfg, cache, out):
                "built_up_share": float(town.mean())}, open(out + "/stats.json", "w"), indent=1)
     check_input(out, line, surf, built, sc.items, frame, start_s, finish_s)
     log("generated %d triangles" % m.triangles())
+
+
+def pitch_of(item, line, ground):
+    """Rails, fences and hedges follow the slope: radians, positive = the heading end higher."""
+    kind, x, y, _, yaw, scale = item[:6]
+    if kind not in ("guard_rail", "fence", "hedge"):
+        return 0.0
+    d = np.array([-math.sin(yaw), math.cos(yaw)]) * 2.0
+    if kind == "guard_rail":
+        _, s, lat = line.project(np.array([(x, y) - d, (x, y) + d]))
+        rise = float(line.height(s[1], lat[1]) - line.height(s[0], lat[0]))
+    else:
+        rise = ground(x + d[0], y + d[1]) - ground(x - d[0], y - d[1])
+    return float(np.clip(math.atan2(rise, 4.0), -0.3, 0.3))
 
 
 def garden_walls(m, line, frame, walls):

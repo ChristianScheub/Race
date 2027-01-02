@@ -76,7 +76,7 @@ func _run() -> void:
 					report["blocked"].append([s, side * (wall["position"] as Vector3 - eye).length(),
 							str((wall["collider"] as Node).name)])
 	for level: int in [2, 0]:
-		var seen: Dictionary = _visible(world, line, level)
+		var seen: Dictionary = await _visible(world, line, level)
 		for key: String in seen:
 			report[key + ("" if level == 2 else "_low")] = seen[key]
 	for key: String in ["misses", "steps", "blocked", "holes"]:
@@ -119,7 +119,17 @@ func _visible(world: Node3D, line: PackedVector3Array, level: int) -> Dictionary
 	world.set("_live", {})
 	world.set("level", level)
 	var load_m: float = world.get("LEVELS")[level]["load"]
+	await process_frame
+	await process_frame
 	world.call("show_around", Vector3.ZERO, 1e9)
+	# the kit draws all instances through one manager; it is asked for each sample position
+	var manager: Node = null
+	for i: int in 4:
+		await process_frame
+		manager = get_first_node_in_group("kit_manager")
+	manager.set("forced", level)
+	manager.set("level", level)
+	manager.set_process(false)
 	var items: Array = []
 	var cache: Dictionary = {}
 	var per_chunk: Array = []
@@ -194,6 +204,22 @@ func _visible(world: Node3D, line: PackedVector3Array, level: int) -> Dictionary
 			sum["triangles"] += item[3]
 			sum["draws"] += item[4]
 			sum["by"][item[5]] = int(sum["by"].get(item[5], 0)) + item[3]
+		manager.call("refresh", origin, -camera.global_basis.z)
+		for node: Node in manager.get_children():
+			var drawn := node as MultiMeshInstance3D
+			var count: int = drawn.multimesh.instance_count
+			if not drawn.visible or count == 0:
+				continue
+			var mesh: Mesh = drawn.multimesh.mesh
+			if not cache.has(mesh):
+				cache[mesh] = _triangles(mesh)
+			var triangles: int = cache[mesh] * count
+			if level > 0 and drawn.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				sum["shadow"] += triangles
+			if drawn.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+				sum["triangles"] += triangles
+				sum["draws"] += mesh.get_surface_count()
+				sum["by"]["plants"] = int(sum["by"].get("plants", 0)) + triangles
 		samples.append(sum)
 		if sum["triangles"] > worst["triangles"]:
 			worst = sum
