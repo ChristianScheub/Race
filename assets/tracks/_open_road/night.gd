@@ -12,6 +12,7 @@ const HEADLIGHTS := "kit_headlights"
 var road_materials: Array[ShaderMaterial] = []
 var lamps := PackedVector3Array()
 var _count := -1
+var _origin := Vector3.ZERO
 
 var _lights: Array[SpotLight3D] = []
 var _halos: Array[MeshInstance3D] = []
@@ -82,7 +83,9 @@ func _process(_delta: float) -> void:
 	# chunks come and go: collect the lamps again now and then
 	_count += 1
 	# ... and at once after a jump (restart, reset to the road)
-	if _count % 30 == 0 or camera.global_position.distance_squared_to(_last) > 2500.0:
+	var origin: Vector3 = manager.call("origin")
+	if _count % 30 == 0 or origin != _origin or camera.global_position.distance_squared_to(_last) > 2500.0:
+		_origin = origin
 		lamps = manager.call("lamps")
 		_last = Vector3(INF, INF, INF)
 	if camera.global_position.distance_squared_to(_last) < 9.0:

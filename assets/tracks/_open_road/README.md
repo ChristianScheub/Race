@@ -34,6 +34,9 @@ and LOD, sorted by 24 m cell around the camera, and removes them when their pare
 `Kit.set_quality(node, 0..3)` overrides the level taken from the `Graphics` autoload. The kind
 `delineator` (marker post, reflector towards +Z) exists too.
 
+**Origin shifting:** keep the instances below the nodes that are shifted (the chunks). The kit keeps
+no world position of its own; manager and night lamps follow when those nodes move.
+
 ## What the generator should know
 
 - **Parked cars** near the camera are the game's own saloon; tint = paint, so pass muted colours.

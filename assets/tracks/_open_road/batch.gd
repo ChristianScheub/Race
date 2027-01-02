@@ -1,6 +1,7 @@
 extends Node3D
 ## The instances one call of Kit.add_instances placed below a node, packed per 24 m cell into
-## MultiMesh buffers in world space. The manager draws them; freeing the parent removes them.
+## MultiMesh buffers in the manager's space. The manager draws them; freeing the parent removes them.
+## No world position is kept for good: when the origin is shifted, the manager moves along.
 
 const Manager := preload("manager.gd")
 
@@ -8,14 +9,18 @@ var items: Array = []
 ## Vector2i cell -> {group: Array [kind, variant, half] -> PackedFloat32Array}
 var cells: Dictionary = {}
 var lamps := PackedVector3Array()
+## Where this node stood, seen from the manager, when it was packed.
+var packed_at := Vector3.ZERO
+var packed := false
 
 var _manager: Node3D
 
 
 func _enter_tree() -> void:
+	_manager = Manager.of(self)
+	_manager.call("sync")
 	if not items.is_empty():
 		_pack()
-	_manager = Manager.of(self)
 	_manager.add(self)
 
 
@@ -27,6 +32,9 @@ func _exit_tree() -> void:
 
 func _pack() -> void:
 	var base := global_transform
+	base.origin -= _manager.call("origin")
+	packed_at = base.origin
+	packed = true
 	for item: Array in items:
 		var kind: String = item[0]
 		var place: Transform3D = base * (item[2] as Transform3D)
