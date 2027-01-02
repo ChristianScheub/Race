@@ -130,7 +130,7 @@ class House:
             self.slot, colour = [("timber", pick(rng, TIMBER)), ("cladding", pick(rng, CLADDING)),
                                  ("plaster", colour)][int(rng.integers(3))]
         elif k == "church":
-            self.slot, colour = "stone", pick(rng, STONE)
+            self.slot, colour = ("stone", pick(rng, STONE)) if rng.random() < 0.3 else ("plaster", "#e9e4d8")
         elif k == "garage":
             if rng.random() < 0.15:
                 self.slot, colour = "concrete", "#b4b2aa"
@@ -146,6 +146,8 @@ class House:
         slot = {"metal_panel": "cladding"}.get(measured.get("material"), measured.get("material"))
         if slot in ("brick", "stone", "timber", "cladding", "concrete") and k not in ("church", "barn"):
             self.slot = slot
+        if self.slot == "brick" and self.seed % 12:
+            self.slot = "timber" if k in ("barn", "shed") else "plaster"
         self.measured_roof = measured.get("roof_color")
         if k == "hall":
             self.slot = "frame"
@@ -591,8 +593,44 @@ def gutters_and_chimney(x, eaves):
                         x.uv2(cc[2]), hexlin("#9a978f"), skip=("-z",))
 
 
+def infill(x):
+    """LoD2 sometimes lacks the wall below a raised roof edge; it is closed down to the eaves."""
+    h = x.h
+    key = lambda a, c: tuple(sorted([tuple(np.round(a, 1)), tuple(np.round(c, 1))]))
+    edges = {}
+    for p in h.roofs:
+        for i in range(len(p)):
+            edges[key(p[i], p[(i + 1) % len(p)])] = edges.get(key(p[i], p[(i + 1) % len(p)]), 0) + 1
+    for p in h.roofs:
+        for i in range(len(p)):
+            a, c = p[i], p[(i + 1) % len(p)]
+            along = c - a
+            length = math.hypot(along[0], along[1])
+            if edges[key(a, c)] > 1 or length < 0.8 or max(a[2], c[2]) - h.eave < 0.6:
+                continue
+            mid = (a + c) / 2
+            covered = False
+            for w in h.walls:
+                rel = mid - w["o"]
+                u = float(rel @ w["t"])
+                if abs(float(rel @ w["n"])) < 0.6 and -0.3 < u < w["width"] + 0.3:
+                    if inside(w["q"], np.array([(min(max(u, 0.05), w["width"] - 0.05), rel[2] - 0.35)])).all():
+                        covered = True
+                        break
+            if covered:
+                continue
+            n = np.array([along[1], -along[0], 0.0]) / length
+            if np.dot(n[:2], mid[:2] - h.c[:2]) < 0:
+                n = -n
+            low = max(h.eave - 0.3, h.ground)
+            quad = [(a[0], a[1], low), (c[0], c[1], low), (c[0], c[1], c[2]), (a[0], a[1], a[2])]
+            x.face(h.slot, np.array(quad) - n * 0.03, n, h.wall_col, 0.9,
+                   uv=[(0, 0), (length, 0), (length, c[2] - low), (0, a[2] - low)])
+
+
 def build(m, chunk, node, h, level, dop, street_wall, blocked):
     x = Writer(m, chunk, node, h)
+    infill(x)
     for k, w in enumerate(h.walls):
         if level == 2:
             wall_polygon(x, w, w["q"], h.slot, h.wall_col)

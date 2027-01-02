@@ -319,7 +319,7 @@ class Surfaces:
                     self._walls(face, chunks[sel], "road", "kerb", -side, KERB_COL, s0[sel], s1[sel])
                 else:
                     self._edge(side, sel, chunks, "ground", HALF, GRAVEL_EDGE, 0.0, -0.005, GRAVEL_COL)
-                    self._edge(side, sel, chunks, "ground", GRAVEL_EDGE, self.edge, -0.005, -0.012, VERGE_COL)
+                    self._edge(side, sel, chunks, "ground", GRAVEL_EDGE - 0.08, self.edge, -0.007, -0.012, VERGE_COL)
                     # a skirt under the ground's inner edge closes hairline cracks between the two
                     self._edge(side, sel, chunks, "ground", self.edge, self.edge + 0.6, -0.012, -0.2, VERGE_COL)
             # where town and country meet, the step is bridged by a gravel quad
