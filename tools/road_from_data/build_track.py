@@ -140,10 +140,10 @@ def generate(cfg, cache, out):
             stats["dist"] += 1
     log("houses", stats)
 
-    ground_tris = T.build(line, surf, data, m, union)
+    ground_tris, ground = T.build(line, surf, data, m, union)
     log("terrain %d triangles" % ground_tris)
 
-    sc = S.Scenery(line, surf, data, built, union, m)
+    sc = S.Scenery(line, surf, data, built, union, m, ground)
     sc.vegetation()
     sc.road_furniture(S.load_measured(datadir))
     sc.parked_cars()

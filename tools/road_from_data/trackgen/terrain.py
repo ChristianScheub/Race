@@ -88,6 +88,18 @@ def build(line, surf, data, m, buildings_union):
     grey = rgb.mean(1, keepdims=True)
     rgb = grey + (rgb - grey) * 0.9
     col = np.clip(linear(rgb) * 0.68, 0.01, 0.6)
+    # under trees the photo shows crowns, not the ground: forest floor there
+    canopy = np.mean([data.dom(pts[:, 0] + a, pts[:, 1] + b) - data.dgm(pts[:, 0] + a, pts[:, 1] + b)
+                      for a, b in offs], 0)
+    far_from_houses = np.ones(len(pts), bool)
+    if buildings_union is not None:
+        far_from_houses = shapely.distance(shapely.points(pts), buildings_union) > 6.0
+    wood = (canopy > 3.0) & far_from_houses
+    col = np.where(wood[:, None], np.array([0.085, 0.062, 0.032]), col)
+    # grey patches in open country are shadow or bare fields, not gravel: lean them to meadow
+    sat = (col.max(1) - col.min(1)) / (col.max(1) + 1e-6)
+    dull = far_from_houses & ~wood & (sat < 0.3)
+    col = np.where(dull[:, None], col * 0.35 + np.array([0.09, 0.115, 0.05]) * 0.65, col)
     ao = np.ones(len(pts))
     if buildings_union is not None:
         d = shapely.distance(shapely.points(pts), buildings_union)
@@ -121,4 +133,7 @@ def build(line, surf, data, m, buildings_union):
                 sel = (chunk == c) & (node == nd) & (slot == sl)
                 if sel.any():
                     m.add(int(c), nd, sl, t3[sel], vn[tri[sel]], uv[sel], uv2, col[tri[sel]])
-    return len(tri)
+    # what is placed on the ground later asks the same triangles for its height
+    from scipy.interpolate import LinearNDInterpolator
+    surface = LinearNDInterpolator(pts - off, z)
+    return len(tri), lambda x, y: float(np.nan_to_num(surface(x - off[0], y - off[1]), nan=float(data.dgm(x, y))))

@@ -1,0 +1,82 @@
+extends Node3D
+## Night: feeds the road shader with the lamps nearest to the camera (their mirror images are
+## computed from these positions), and moves a few real lights and soft halos to them. The lamp
+## positions are those remembered by Kit.add_instances.
+
+const MIRRORED := 24
+const LIT := 6
+
+var road_materials: Array[ShaderMaterial] = []
+var lamps := PackedVector3Array()
+
+var _lights: Array[SpotLight3D] = []
+var _halos: Array[MeshInstance3D] = []
+var _last := Vector3(INF, INF, INF)
+
+
+func _ready() -> void:
+	var halo := QuadMesh.new()
+	halo.size = Vector2(2.6, 2.6)
+	var shader := Shader.new()
+	shader.code = """shader_type spatial;
+// light scattered by the drizzle around a lamp: a soft camera-facing card
+render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, fog_disabled;
+void vertex() {
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+}
+void fragment() {
+	float r = length(UV - 0.5) * 2.0;
+	float glow = exp(-r * r * 9.0) * 0.32 + exp(-r * r * 90.0);
+	ALBEDO = vec3(1.0, 0.68, 0.38) * glow * (1.0 - smoothstep(0.8, 1.0, r));
+}"""
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	halo.material = material
+	for i: int in MIRRORED:
+		var card := MeshInstance3D.new()
+		card.mesh = halo
+		card.visible = false
+		add_child(card)
+		_halos.append(card)
+	for i: int in LIT:
+		var light := SpotLight3D.new()
+		light.light_color = Color(1.0, 0.74, 0.46)
+		light.light_energy = 30.0
+		light.spot_range = 20.0
+		light.spot_angle = 68.0
+		light.spot_attenuation = 0.9
+		light.light_specular = 0.25
+		light.rotation_degrees.x = -90.0
+		light.visible = false
+		add_child(light)
+		_lights.append(light)
+
+
+func _process(_delta: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null or camera.global_position.distance_squared_to(_last) < 9.0:
+		return
+	_last = camera.global_position
+	# ahead of the camera matters more than behind it
+	var focus := _last - camera.global_basis.z * 25.0
+	var order: Array = []
+	for lamp: Vector3 in lamps:
+		var far := lamp.distance_squared_to(focus)
+		if far < 40000.0:
+			order.append([far, lamp])
+	order.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var near := PackedVector3Array()
+	near.resize(32)
+	var count := mini(order.size(), MIRRORED)
+	for i: int in MIRRORED:
+		_halos[i].visible = i < count
+		if i < count:
+			near[i] = order[i][1]
+			_halos[i].global_position = order[i][1]
+	for i: int in LIT:
+		_lights[i].visible = i < count
+		if i < count:
+			_lights[i].global_position = (order[i][1] as Vector3) + Vector3.DOWN * 0.15
+	for material: ShaderMaterial in road_materials:
+		material.set_shader_parameter("lamps", near)
+		material.set_shader_parameter("lamp_count", count)

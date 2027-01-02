@@ -47,7 +47,8 @@ def heading_yaw(d):
 
 
 class Scenery:
-    def __init__(self, line, surf, data, houses, buildings_union, m):
+    def __init__(self, line, surf, data, houses, buildings_union, m, ground):
+        self.ground = ground
         self.line, self.surf, self.data, self.houses, self.union, self.m = line, surf, data, houses, buildings_union, m
         self.items = []  # (kind, E, N, h, yaw, scale, r, g, b)
         shapely.prepare(surf.paved)
@@ -56,7 +57,7 @@ class Scenery:
 
     def add(self, kind, x, y, yaw=0.0, scale=1.0, tint=WHITE, z=None):
         if z is None:
-            z = float(self.data.dgm(x, y))
+            z = self.ground(x, y) - 0.03
         self.items.append((kind, float(x), float(y), float(z), float(yaw), float(scale), *map(float, tint)))
 
     def clear_of_road(self, pts, margin, paved_margin=1.2):
@@ -172,17 +173,20 @@ class Scenery:
 
         # grass tufts along the verges
         n = len(line)
+        # a closed verge: one patch of the kit every 0.9 m along per 0.8 m of width, in rows beside the edge
+        stations = np.arange(0.0, line.s[-1], 0.9)
+        rows = np.array([0.45, 1.3, 2.2, 3.2, 4.5])
         for side in (-1, 1):
-            idx = self.rng.integers(0, n, int(line.s[-1] * 0.45))
-            off = side * (self.surf.edge[idx] + self.rng.uniform(0.7, 4.5, len(idx)))
-            pts = line.xy[idx] + line.right[idx] * off[:, None] + line.dir[idx] * self.rng.uniform(-1, 1, (len(idx), 1))
+            idx = np.repeat(np.searchsorted(line.s, stations), len(rows))
+            idx = np.clip(idx, 0, n - 1)
+            reach = np.tile(rows, len(stations)) + self.rng.uniform(-0.35, 0.35, len(idx))
+            off = side * (self.surf.edge[idx] + reach)
+            pts = line.xy[idx] + line.right[idx] * off[:, None] + line.dir[idx] * self.rng.uniform(-0.6, 0.6, (len(idx), 1))
             green, _ = self.green(pts)
             ok = green & self.clear_of_road(pts, 0.2, 0.15) & ~line.bridge[idx]
             ok &= shapely.distance(shapely.points(pts), self.union) > 0.4
-            z = np.where(np.abs(off) < self.surf.edge[idx] + 3, line.height(line.s[idx], side * self.surf.edge[idx]) - 0.05,
-                         data.dgm(pts[:, 0], pts[:, 1]))
-            for p, zz in zip(pts[ok], z[ok]):
-                self.add("grass", *p, yaw=self.rng.uniform(0, 6.3), scale=self.rng.uniform(0.6, 1.3), z=zz)
+            for p in pts[ok]:
+                self.add("grass", *p, yaw=self.rng.uniform(0, 6.3), scale=self.rng.uniform(0.6, 1.3))
 
     # ------------------------------------------------------------------ street furniture
     def along(self, s, offset):
@@ -210,7 +214,8 @@ class Scenery:
                     continue
                 elif not surf.town[i]:
                     _, p = self.along(s, side * (RURAL_BARRIER + 0.15))
-                    self.add("guard_rail", p[0], p[1], heading_yaw(line.dir[i]), z=p[2])
+                    # the beam of the kit's rail faces local -X: the road
+                    self.add("guard_rail", p[0], p[1], heading_yaw(side * line.dir[i]), z=p[2])
                 s += 4.0
         # lamps by rule only where nothing was measured
         if "lamp" not in kinds_present:
@@ -227,7 +232,7 @@ class Scenery:
             for i in change:
                 entering = surf.town[i + 1]
                 p = line.at(i, surf.edge[i] + 0.9)
-                self.add("sign_town", p[0], p[1], heading_yaw(line.dir[i]), z=float(self.data.dgm(p[0], p[1])))
+                self.add("sign_town", p[0], p[1], heading_yaw(line.dir[i]))
         self.measured(measured)
 
     def measured(self, items):

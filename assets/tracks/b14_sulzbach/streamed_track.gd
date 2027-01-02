@@ -9,8 +9,8 @@ const KIT_PATH: String = "res://assets/tracks/_open_road/kit.gd"
 const STANDIN_PATH: String = "res://assets/tracks/b14_sulzbach/standin_kit.gd"
 const LOAD_M: float = 550.0
 const FREE_M: float = 700.0
-## Size of the instance squares: larger ones cost fewer draw calls.
-const CELL_M: float = 90.0
+## Size of the instance squares: levels of detail switch per square, larger ones cost fewer draw calls.
+const CELL_M: float = 48.0
 ## Where an instance kind ends at the latest, even if the kit would draw it forever.
 const FAR_END_M: Dictionary = {"tree_broad": 320.0, "tree_conifer": 320.0, "bush": 110.0, "hedge": 150.0,
 		"grass": 60.0, "guard_rail": 220.0, "fence": 120.0, "car_parked": 170.0, "bin": 80.0}
