@@ -270,9 +270,9 @@ class Scenery:
                 k = e
             for k, (i, s) in enumerate(zip(idx, stations)):
                 if mouth[k] and not line.bridge[i]:
-                    for d in (-1.0, 1.0):
-                        _, p = self.along(s + d, side * (surf.barrier[i] + 0.15))
-                        self.add("fence", p[0], p[1], heading_yaw(line.dir[i]), z=p[2])
+                    if not mouth[max(k - 1, 0)] or not mouth[min(k + 1, len(mouth) - 1)]:
+                        _, p = self.along(s, side * (surf.barrier[i] + 0.05))
+                        self.add("delineator", p[0], p[1], heading_yaw(line.dir[i]), z=p[2])
                 elif rail[k]:
                     _, p = self.along(s, side * (RURAL_BARRIER + 0.15))
                     # the beam of the kit's rail faces local -X: the road
