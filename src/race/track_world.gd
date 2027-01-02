@@ -52,18 +52,23 @@ static func widen_headlights(visuals: Node) -> void:
 
 
 ## Beyond this distance rivals on a road-kit track are drawn with their light copy (9 thousand
-## triangles instead of over 100 thousand), so that the scenery and the field fit into the budget.
-const RIVAL_NEAR_M := 9.0
+## triangles), per quality level. ULTRA keeps the usual FarModel.DISTANCE.
+const RIVAL_NEAR_M: Array[float] = [9.0, 9.0, 20.0]
+## How readily the full model of a rival uses its coarser versions, per quality level.
+const RIVAL_LOD_BIAS: Array[float] = [0.25, 0.25, 0.5]
 
 
 static func lighten_rival(vehicle: Node) -> void:
+	var level: int = Graphics.quality
+	if level >= RIVAL_NEAR_M.size():
+		return
 	for node: Node in vehicle.find_children("*", "GeometryInstance3D", true, false):
 		var part := node as GeometryInstance3D
 		if is_equal_approx(part.visibility_range_end, FarModel.DISTANCE):
-			part.visibility_range_end = RIVAL_NEAR_M
-			part.lod_bias = 0.25
+			part.visibility_range_end = RIVAL_NEAR_M[level]
+			part.lod_bias = RIVAL_LOD_BIAS[level]
 		elif is_equal_approx(part.visibility_range_begin, FarModel.DISTANCE):
-			part.visibility_range_begin = RIVAL_NEAR_M
+			part.visibility_range_begin = RIVAL_NEAR_M[level]
 
 
 ## The player's car on a road-kit track: it stays at full detail (see VehicleVisuals.set_full_detail),
