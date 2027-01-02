@@ -31,6 +31,8 @@ uniform float contrast = 1.0;
 uniform float repaint = 0.0;
 // 1 = paving: the generator also lays it on banks beside yards; where it is steep, grow grass
 uniform float banks = 0.0;
+// width in metres of upright wooden boards (0 = none)
+uniform float boards = 0.0;
 varying float upright;
 
 void vertex() {
@@ -40,6 +42,16 @@ void vertex() {
 void fragment() {
 	vec2 uv = vec2(UV.x, -UV.y) / tile + vec2(UV2.x * 7.31, UV2.x * 3.17);
 	vec3 scan = mix(vec3(1.0), texture(albedo_map, uv).rgb * 2.0, contrast);
+	if (boards > 0.0) {
+		// each board has its own shade and grain; dark gaps between them fade out before they flicker
+		float at = UV.x / boards;
+		float one = floor(at);
+		float shade = fract(sin(one * 91.7 + UV2.x * 53.0) * 43758.5453);
+		float grain = texture(wear_map, vec2(UV.x * 3.1, UV.y * 0.22 + shade * 7.0)).g;
+		float px = fwidth(at);
+		float gap = smoothstep(0.5 - 0.05 - px, 0.5 - 0.02, abs(fract(at) - 0.5)) * (1.0 - smoothstep(0.15, 0.5, px));
+		scan = vec3(0.78 + shade * 0.4) * (0.75 + grain * 0.5) * (1.0 - gap * 0.65);
+	}
 	vec4 large = texture(wear_map, UV * vec2(0.11, 0.13) + vec2(UV2.x, UV2.x * 5.0));
 	vec3 base = COLOR.rgb;
 	if (repaint > 0.0 && UV2.x < 0.82) {

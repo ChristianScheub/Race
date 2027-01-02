@@ -55,7 +55,7 @@ static func make(slot: String) -> Material:
 		"brick":
 			return _surface("brick", 1.0, {"dirt": 0.5})
 		"timber":
-			return _surface("wood", 1.6, {"streaks": 0.3, "roughness": 0.75})
+			return _surface("wood", 1.6, {"streaks": 0.15, "roughness": 0.75, "boards": 0.17, "normal_strength": 0.35})
 		"cladding":
 			# halls and sheds: smooth panels with upright joints
 			return _surface("plaster", 2.0, {"joints": 1.1, "streaks": 0.05, "blotches": 0.03, "contrast": 0.25,

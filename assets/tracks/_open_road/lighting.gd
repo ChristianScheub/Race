@@ -79,8 +79,9 @@ static func apply(track_root: Node3D, preset: String) -> Node3D:
 		env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 		env.tonemap_exposure = 1.0
 		env.tonemap_white = 5.0
-		env.fog_light_color = Color(0.66, 0.72, 0.8)
-		env.fog_density = 0.0008
+		env.fog_light_color = Color(0.64, 0.69, 0.72)
+		env.fog_density = 0.00045
+		env.fog_aerial_perspective = 0.32
 		env.adjustment_saturation = 1.02
 	else:
 		sky_material.set_shader_parameter("energy", 1.35)

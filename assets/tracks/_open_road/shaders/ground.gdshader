@@ -12,7 +12,7 @@ uniform sampler2D gravel_map : source_color, filter_linear_mipmap_anisotropic, r
 uniform sampler2D paving_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D asphalt_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D wear_map : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform vec3 grass_tint : source_color = vec3(0.232, 0.298, 0.2);
+uniform vec3 grass_tint : source_color = vec3(0.215, 0.282, 0.2);
 uniform float wetness = 0.0;
 
 varying vec3 world;
@@ -72,6 +72,26 @@ void fragment() {
 		cover *= 0.8 + 0.25 * mid.r + 0.25 * large.b;
 		colour = mix(colour, cover, yard);
 	}
+	// farmland: parcels of a few hectares, each with its own crop
+	vec2 q = mat2(vec2(0.92, 0.39), vec2(-0.39, 0.92)) * p;
+	vec2 size = vec2(74.0, 128.0);
+	vec2 parcel = floor(q / size);
+	float crop = fract(sin(dot(parcel, vec2(12.99, 78.23))) * 43758.5453);
+	float field = greenness * smoothstep(0.3, 0.6, large.g + 0.25);
+	vec3 tone = crop < 0.4 ? vec3(1.0) : (crop < 0.6 ? vec3(0.76, 0.9, 0.8) :
+			(crop < 0.78 ? vec3(1.16, 1.14, 0.86) : (crop < 0.9 ? vec3(1.55, 1.25, 0.95) : vec3(1.15, 0.82, 0.7))));
+	colour = mix(colour, colour * tone, field * 0.85);
+	// drill rows in the sown fields, fading before they shimmer
+	if (crop > 0.6) {
+		float rows = q.x / 0.9;
+		float wide_px = fwidth(rows);
+		colour *= 1.0 - 0.14 * field * sin(rows * TAU) * (1.0 - smoothstep(0.12, 0.35, wide_px));
+	}
+	// a strip of rough grass between two parcels
+	vec2 inside = abs(fract(q / size) - 0.5) * size;
+	float margin = smoothstep(size.x * 0.5 - 1.4, size.x * 0.5 - 0.7, inside.x);
+	margin = max(margin, smoothstep(size.y * 0.5 - 1.4, size.y * 0.5 - 0.7, inside.y));
+	colour = mix(colour, colour * vec3(0.7, 0.78, 0.62) * (0.7 + mid.g * 0.7), margin * field);
 	// mown strips and field boundaries in the meadows
 	float strip = floor((p.x * 0.8 + p.y * 0.6) / 5.5);
 	colour *= 1.0 + (fract(sin(strip * 12.9) * 437.5) - 0.5) * 0.14 * greenness * smoothstep(8.0, 30.0, length(VERTEX));

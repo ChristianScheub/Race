@@ -291,11 +291,11 @@ static func _guard_rail(result: ArrayMesh) -> void:
 ## 2 m of weathered wooden fence along Z: one post, two round rails.
 static func _fence(result: ArrayMesh) -> void:
 	var g := Geo.new()
-	var wood := Color(0.17, 0.13, 0.09)
+	var wood := Color(1.7, 1.55, 1.3)
 	g.tube(Vector3(0, -0.05, -0.98), Vector3(0.01, 1.12, -0.98), 0.065, 0.055, 7, wood, 0.0, true)
 	for y: float in [0.55, 0.98]:
 		g.tube(Vector3(0.06, y, -1.02), Vector3(0.06, y + 0.012, 1.02), 0.048, 0.045, 6, wood.lightened(0.1))
-	g.commit(result, _textured("timber"))
+	g.commit(result, load(DIR + "plants.gd").bark_material())
 
 
 static func _bin(result: ArrayMesh, variant: int) -> void:
