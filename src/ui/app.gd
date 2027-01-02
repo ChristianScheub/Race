@@ -190,6 +190,17 @@ func _introduce(config: Dictionary) -> void:
 	_shade.color = Color(0, 0, 0, 0)
 
 
+## Drives on with the long race that was interrupted.
+func resume_race() -> void:
+	var saved: Dictionary = SavedRace.read()
+	if saved.is_empty():
+		_show("main", {})
+		return
+	var config: Dictionary = (saved["config"] as Dictionary).duplicate()
+	config["resume"] = saved
+	start_race(config, "")
+
+
 func _close_race() -> void:
 	get_tree().paused = false
 	if race != null:
@@ -200,6 +211,7 @@ func _close_race() -> void:
 
 func restart_race() -> void:
 	_close_race()
+	_race_config.erase("resume")
 	start_race(_race_config, _event_id, _story_id)
 
 
@@ -222,6 +234,8 @@ func _on_race_finished(result: Dictionary) -> void:
 
 
 func _on_race_quit() -> void:
+	if race.call("is_long"):
+		SavedRace.clear()
 	_close_race()
 	_open_showroom()
 	_show(_race_menu(), {})

@@ -42,6 +42,12 @@ var _player_data: Dictionary = {}
 var _finishers: int = 0
 var _last_progress: float = 0.0
 var _tick_ms: int = 0
+var _shift: WorldShift
+## The race to drive on (see SavedRace), empty for a new one.
+var _resumed: Dictionary = {}
+var _save_left: float = SavedRace.EVERY_S
+## The world of a generated road, which loads along the way; else null.
+var _sections: Node3D
 
 
 func _ready() -> void:
@@ -52,13 +58,30 @@ func _ready() -> void:
 	rules.racer_finished.connect(_on_finished)
 	rules.racer_eliminated.connect(_on_eliminated)
 	rules.lap_completed.connect(_on_lap)
-	var world: Node3D = TrackWorld.build(track, path)
+	rules.split_passed.connect(_on_split)
+	_resumed = _usable_save()
+	var start: Vector3 = _grid_position(0)
+	if not _resumed.is_empty():
+		start = path.sample(float(_saved_player()["s"]))
+	var world: Node3D = TrackWorld.build(track, path, start)
+	# Generated roads lie up to 30 km from the origin of their shared map.
+	_shift = WorldShift.new(self, path, world.get_child(0).has_method("show_around"))
+	_shift.begin(start)
+	_shift.attach(world)
 	add_child(world)
+	if world.get_child(0).has_method("set_cars"):
+		_sections = world.get_child(0) as Node3D
 	TrackWorld.set_quality(world, MenuGraphics.resolve(self, str(Profile.setting("quality"))))
 	if config["night"]:
 		TrackWorld.set_night(world)
 	_spawn_field()
+	if not _resumed.is_empty():
+		_put_back_field()
 	_spawn_player_parts()
+	if config["night"]:
+		for child: Node in get_children():
+			if child.has_method("get_visuals"):
+				TrackWorld.glow_headlamps(child.get_visuals())
 	# Only the player's car lights the road: every further lamp costs the phone dearly.
 	if config["night"] and player.vehicle.has_method("get_visuals"):
 		player.vehicle.get_visuals().set_headlights(true)
@@ -81,6 +104,17 @@ func _ready() -> void:
 			MenuGraphics.resolve(self, str(Profile.setting("quality"))), Time.get_ticks_msec()])
 
 
+## A race over several sections, of which only the near ones are in memory; far rivals run without
+## physics.
+func is_long() -> bool:
+	return track.has("sections")
+
+
+func _grid_position(number: int) -> Vector3:
+	var at: Array = track["start_grid"][number]["pos"]
+	return Vector3(at[0], at[1], at[2]) - path.origin
+
+
 func _spawn_field() -> void:
 	var own: Dictionary = Catalog.car(str(config["car_id"]))
 	var opponents: int = config["opponents"]
@@ -93,7 +127,8 @@ func _spawn_field() -> void:
 	for i in opponents + 1:
 		# The player starts last of the field.
 		var is_player: bool = i == opponents
-		var slot: Dictionary = grid[mini(i, grid.size() - 1)]
+		var place: int = mini(i, grid.size() - 1)
+		var slot: Dictionary = grid[place]
 		var racer := Racer.new()
 		racer.is_player = is_player
 		var data: Dictionary
@@ -123,20 +158,25 @@ func _spawn_field() -> void:
 		racer.car_id = data["id"]
 		var vehicle: Node3D = Parts.vehicle()
 		vehicle.call("setup", data, color)
-		var pose := Transform3D(Basis(Vector3.UP, deg_to_rad(float(slot["yaw_deg"]))),
-				Vector3(slot["pos"][0], slot["pos"][1], slot["pos"][2]))
+		var pose := Transform3D(Basis(Vector3.UP, deg_to_rad(float(slot["yaw_deg"]))), _grid_position(place))
 		vehicle.transform = pose
 		add_child(vehicle)
 		vehicle.call("reset_to", pose)
 		if is_player:
 			CarLook.apply(vehicle, Profile.look_of(own["id"]), color)
+			if RaceSetup.has_night(track):
+				TrackWorld.lighten_player(vehicle, data)
 		else:
 			FarModel.attach(vehicle, data)
+			if RaceSetup.has_night(track):
+				TrackWorld.lighten_rival(vehicle)
 		vehicle.set("controls_enabled", false)
 		racer.vehicle = vehicle
 		if not is_player:
 			var persona: AiPersona = AiPersona.make(cast.get(racer.driver_id, {}), config["difficulty"])
 			racer.driver = AiDriver.new(_line, vehicle, data, persona, randf_range(-1.6, 1.6))
+			if is_long() and vehicle is Vehicle:
+				racer.far = FarDrive.new(racer, path)
 		elif config.get("autopilot", false):
 			racer.driver = AiDriver.new(_line, vehicle, data, AiPersona.make({}, "hard"), 0.0)
 		rules.add(racer, pose.origin)
@@ -195,7 +235,7 @@ func _setup_time_trial() -> void:
 	for node: Node in _ghost_car.find_children("*", "MeshInstance3D", true, false):
 		(node as MeshInstance3D).material_override = glass
 		(node as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_ghost_car.transform = ghost.sample(0.0)
+	_ghost_car.transform = _ghost_pose(0.0)
 	add_child(_ghost_car)
 
 
@@ -211,9 +251,13 @@ func _physics_process(delta: float) -> void:
 		if waiting and countdown <= 0.0:
 			for racer: Racer in rules.racers:
 				racer.vehicle.set("controls_enabled", true)
+			_resume_speed()
 			print("RACE_GO ms=%d" % Time.get_ticks_msec())
 		if countdown > 0.0:
 			return
+	_shift.update(player.vehicle, _vehicles())
+	if _sections != null:
+		_mind_ground_and_rivals()
 	var positions: Array[Vector3] = []
 	for racer: Racer in rules.racers:
 		positions.append(racer.vehicle.global_position)
@@ -221,10 +265,59 @@ func _physics_process(delta: float) -> void:
 		rules.advance(delta, positions)
 		_drive_opponents(delta)
 		_watch_player(delta)
+		_save_left -= delta
+		if _save_left <= 0.0 and not config.get("autopilot", false):
+			save_for_later()
 	if _end_left >= 0.0:
 		_end_left -= delta
 		if _end_left < 0.0:
 			_send_result()
+
+
+func _vehicles() -> Array[Node3D]:
+	var vehicles: Array[Node3D] = []
+	for racer: Racer in rules.racers:
+		vehicles.append(racer.vehicle)
+	return vehicles
+
+
+## Generated roads, at the start of a physics frame: the ground below the cars, and on long tracks
+## which rivals are real.
+func _mind_ground_and_rivals() -> void:
+	var here: Vector3 = player.vehicle.global_position
+	var real: Array[Node3D] = []
+	var ground := PackedVector3Array()
+	var coming := PackedVector3Array()
+	for racer: Racer in rules.racers:
+		if racer.far == null or not racer.far.on:
+			real.append(racer.vehicle)
+			ground.append(racer.vehicle.global_position)
+		elif racer.vehicle.global_position.distance_to(here) < FarDrive.far_m + 250.0:
+			coming.append(racer.vehicle.global_position)
+	_sections.call("set_cars", ground, coming)
+	for racer: Racer in rules.racers:
+		if racer.far == null:
+			continue
+		var away: float = racer.vehicle.global_position.distance_to(here)
+		if racer.far.on and away < FarDrive.real_m:
+			if _sections.call("has_ground", racer.vehicle.global_position) and racer.far.stop(real):
+				real.append(racer.vehicle)
+		elif not racer.far.on and away > FarDrive.far_m:
+			racer.far.start()
+
+
+## The world's origin has moved by `step`; cars and track are done.
+func world_shifted(step: Vector3) -> void:
+	_line.points = Transform3D(Basis.IDENTITY, -step) * _line.points
+	if camera.has_method("shift_world"):
+		camera.call("shift_world", step)
+	else:
+		camera.global_position -= step
+	if _controls != null and _controls.has_method("move_track"):
+		_controls.call("move_track", path.points)
+	if _ghost_car != null:
+		_ghost_car.global_position -= step
+		_ghost_car.reset_physics_interpolation()
 
 
 func _drive_opponents(delta: float) -> void:
@@ -235,7 +328,15 @@ func _drive_opponents(delta: float) -> void:
 		if racer.active() and not racer.is_player and not (config["duel"] and config["difficulty"] == "hard"):
 			var gap: float = player.progress - racer.progress
 			racer.driver.boost = 1.0 + clampf(gap / 1500.0, -0.05, 0.05)
-		racer.driver.drive(delta, racer, rules)
+			if is_long():
+				# Over half an hour a small difference would empty the road.
+				racer.driver.boost += clampf(gap / 15000.0, -0.1, 0.05)
+		if racer.far != null and racer.far.on:
+			racer.far.drive(delta)
+		else:
+			racer.driver.drive(delta, racer, rules)
+			if racer.far != null:
+				racer.far.learn(delta)
 
 
 func _watch_player(delta: float) -> void:
@@ -257,10 +358,17 @@ func _watch_player(delta: float) -> void:
 	if drift != null:
 		drift.update(delta, float(vehicle.get("slip_angle_deg")), speed)
 	if _recording != null:
-		_recording.record(rules.time, vehicle.global_position, vehicle.global_rotation.y)
+		_recording.record(rules.time, vehicle.global_position + path.origin, vehicle.global_rotation.y)
 		if ghost != null:
-			_ghost_car.transform = ghost.sample(rules.time)
-			ghost_delta = rules.time - _ghost_time_at(vehicle.global_position)
+			_ghost_car.transform = _ghost_pose(rules.time)
+			ghost_delta = rules.time - _ghost_time_at(vehicle.global_position + path.origin)
+
+
+## Ghosts are kept in track coordinates.
+func _ghost_pose(time: float) -> Transform3D:
+	var pose: Transform3D = ghost.sample(time)
+	pose.origin -= path.origin
+	return pose
 
 
 ## When the ghost was at the place closest to `position`.
@@ -295,6 +403,17 @@ func _on_lap(racer: Racer, lap_time: float) -> void:
 			hud.call("announce", "LETZTE RUNDE")
 		else:
 			hud.call("announce", "RUNDE  %s" % Hud.format_time(lap_time))
+
+
+## The time at a town, and how far the first car is ahead.
+func _on_split(racer: Racer, number: int) -> void:
+	if not racer.is_player:
+		return
+	var text: String = "%s  %s" % [str(rules.splits[number]["name"]).to_upper(), Hud.format_time(racer.splits[number])]
+	if rules.racers.size() > 1:
+		var gap: float = rules.split_gap(racer, number)
+		text += "  +" + Hud.format_time(gap) if gap > 0.0 else "  FÜHRUNG"
+	hud.call("announce", text, 4.0)
 
 
 func _on_eliminated(racer: Racer) -> void:
@@ -369,7 +488,7 @@ func _send_result() -> void:
 		"finished": player.finished, "place": order.find(player) + 1, "racers": entries,
 		"time": player.finish_time if player.finished else rules.time, "best_lap": player.best_lap,
 		"distance_m": distance, "score": drift.total if drift != null else 0,
-		"targets": time_targets,
+		"targets": time_targets, "splits": _split_list(),
 		"ghost_time": ghost.total_time if ghost != null else 0.0,
 	}
 	if _recording != null and player.finished and str(config["ghost_driver"]).is_empty():
@@ -377,4 +496,95 @@ func _send_result() -> void:
 		if ghost == null or player.finish_time < ghost.total_time:
 			_recording.total_time = player.finish_time
 			_recording.save(Ghost.path_for(key))
+	if is_long():
+		SavedRace.clear()
 	finished.emit(result)
+
+
+## The player's split times: name, time and seconds behind the first car there.
+func _split_list() -> Array:
+	var list: Array = []
+	for i in player.splits.size():
+		list.append({"name": rules.splits[i]["name"], "time": player.splits[i], "gap": rules.split_gap(player, i)})
+	return list
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED and rules != null:
+		save_for_later()
+
+
+## Writes the running race down; only long races against others, and only while the player is in it.
+func save_for_later() -> void:
+	_save_left = SavedRace.EVERY_S
+	if not is_long() or config["mode"] != "sprint" or countdown > 0.0 or not player.active() or rules.over:
+		return
+	var racers: Array = []
+	for racer: Racer in rules.racers:
+		var entry: Dictionary = {"is_player": racer.is_player, "s": racer.s, "progress": racer.progress,
+				"lateral": racer.lateral, "splits": Array(racer.splits), "finished": racer.finished,
+				"finish_time": racer.finish_time, "nitro": racer.vehicle.get("nitro_charge"),
+				"speed": racer.vehicle.call("forward_speed")}
+		if racer.far != null:
+			if racer.far.on:
+				entry["speed"] = racer.far.speed
+			entry["pace"] = racer.far.pace()
+		racers.append(entry)
+	var request: Dictionary = config.duplicate()
+	request.erase("resume")
+	SavedRace.write({"config": request, "time": rules.time, "distance": rules.finish_distance, "racers": racers})
+
+
+## The saved race from the request, if it still fits the track and the field.
+func _usable_save() -> Dictionary:
+	var saved: Dictionary = config.get("resume", {})
+	if saved.is_empty() or not is_long() or absf(float(saved["distance"]) - rules.finish_distance) > 1.0 \
+			or (saved["racers"] as Array).size() != int(config["opponents"]) + 1:
+		return {}
+	return saved
+
+
+func _saved_player() -> Dictionary:
+	return (_resumed["racers"] as Array).filter(func(r: Dictionary) -> bool: return r["is_player"])[0]
+
+
+## Everyone back to where they were, standing until the countdown is over.
+func _put_back_field() -> void:
+	rules.time = _resumed["time"]
+	var here: Vector3 = path.sample(float(_saved_player()["s"]))
+	for i in rules.racers.size():
+		var racer: Racer = rules.racers[i]
+		var saved: Dictionary = _resumed["racers"][i]
+		racer.s = saved["s"]
+		racer.index = path.segment_at(racer.s)
+		racer.lateral = saved["lateral"]
+		racer.progress = saved["progress"]
+		racer.splits = PackedFloat32Array(saved["splits"])
+		racer.finished = saved["finished"]
+		racer.finish_time = saved["finish_time"]
+		if racer.finished:
+			racer.best_lap = racer.finish_time
+			_finishers += 1
+			racer.driver.roll_out(racer, 0.0, racer.lateral)
+		racer.vehicle.set("nitro_charge", float(saved["nitro"]))
+		var pose: Transform3D = AiDriver.pose_on_track(path, racer.s)
+		var limit: float = path.width * 0.5 - 1.6
+		pose.origin += path.right(racer.s) * clampf(racer.lateral, -limit, limit)
+		racer.vehicle.call("reset_to", pose)
+		if racer.far != null:
+			racer.far.trust(float(saved.get("pace", 1.0)))
+			if racer.finished or pose.origin.distance_to(here) > FarDrive.real_m:
+				racer.far.start()
+				racer.far.speed = 0.0 if racer.finished else float(saved["speed"])
+	_last_progress = player.progress
+
+
+## A rolling start: at "LOS!" the cars have the speed they had.
+func _resume_speed() -> void:
+	if _resumed.is_empty():
+		return
+	for i in rules.racers.size():
+		var racer: Racer = rules.racers[i]
+		if racer.finished or (racer.far != null and racer.far.on):
+			continue
+		racer.vehicle.call("place_moving", racer.vehicle.global_transform, maxf(0.0, float(_resumed["racers"][i]["speed"])))

@@ -4,7 +4,8 @@ extends RefCounted
 
 const RATE: float = 20.0
 
-var samples := PackedFloat32Array()  # x, y, z, yaw per 1/RATE s
+## x, y, z, yaw per 1/RATE s, in track coordinates (see WorldShift)
+var samples := PackedFloat32Array()
 var total_time: float = 0.0
 
 
@@ -29,11 +30,11 @@ static func from_line(line: RacingLine, car: Dictionary, skill: float, distance:
 	var speed: float = 0.0
 	var driven: float = 0.0
 	var step: float = 1.0 / RATE
-	while driven < distance and time < 900.0:
+	while driven < distance and time < 3600.0:
 		var s: float = start_s + driven
 		var i: int = path.segment_at(s)
 		speed = minf(speed + launch * step, speeds[i])
-		var position: Vector3 = path.sample(s) + path.right(s) * line.offsets[i]
+		var position: Vector3 = path.sample(s) + path.right(s) * line.offsets[i] + path.origin
 		var forward: Vector3 = path.direction(s)
 		ghost.record(time, position, atan2(-forward.x, -forward.z))
 		driven += maxf(speed, 1.0) * step

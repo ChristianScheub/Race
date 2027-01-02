@@ -93,9 +93,9 @@ func is_paused() -> bool:
 
 
 ## A short message below the nitro bar.
-func announce(text: String) -> void:
+func announce(text: String, seconds: float = 2.2) -> void:
 	_view.message = text
-	_view.message_left = 2.2
+	_view.message_left = seconds
 
 
 func _unhandled_input(event: InputEvent) -> void:

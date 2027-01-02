@@ -44,6 +44,10 @@ var _visuals: VehicleVisuals
 var _last_velocity := Vector3.ZERO
 var _impact_cooldown: float = 0.0
 var _tipped_for: float = 0.0
+## Pose of this and of the last physics frame, between which the picture glides.
+var _pose_now := Transform3D.IDENTITY
+var _pose_before := Transform3D.IDENTITY
+var _effects: CarEffects
 
 
 class Wheel:
@@ -87,7 +91,41 @@ func reset_to(where: Transform3D) -> void:
 	speed_kmh = 0.0
 	slip_angle_deg = 0.0
 	nitro_active = false
+	_pose_now = where
+	_pose_before = where
 	reset_physics_interpolation()
+
+
+## Like reset_to(), but the car comes out of it driving (m/s along its nose).
+func place_moving(where: Transform3D, speed: float) -> void:
+	reset_to(where)
+	linear_velocity = -where.basis.z * speed
+	PhysicsServer3D.body_set_state(get_rid(), PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, linear_velocity)
+	_last_velocity = linear_velocity
+	speed_kmh = absf(speed) * 3.6
+
+
+## The world's origin moves by `step` (see WorldShift): the same car at the same place, with new
+## numbers. Velocities, steering and springs stay as they are, and so does the glide of the picture
+## between two physics frames.
+func shift_world(step: Vector3) -> void:
+	var now: Transform3D = global_transform
+	now.origin -= step
+	_pose_before.origin -= step
+	_pose_now.origin -= step
+	global_transform = _pose_before if process_mode != Node.PROCESS_MODE_DISABLED else now
+	notification(NOTIFICATION_RESET_PHYSICS_INTERPOLATION)
+	global_transform = now
+	PhysicsServer3D.body_set_state(get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, now)
+	for wheel: Wheel in wheels:
+		wheel.contact_point -= step
+	if _effects != null:
+		_effects.shift_world(step)
+
+
+## Smoke or sparks in the air, which a shift of the world would cut off.
+func leaves_traces() -> bool:
+	return _effects != null and _effects.has_particles()
 
 
 ## Speed along the nose in m/s, negative when rolling backwards.
@@ -135,9 +173,9 @@ func _ready() -> void:
 	_visuals = VehicleVisuals.new()
 	add_child(_visuals)
 	_visuals.build(self)
-	var effects := CarEffects.new()
-	add_child(effects)
-	effects.build(self, _visuals)
+	_effects = CarEffects.new()
+	add_child(_effects)
+	_effects.build(self, _visuals)
 	var audio := CarAudio.new()
 	add_child(audio)
 	audio.build(self)
@@ -178,6 +216,8 @@ func _build_wheels() -> void:
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	var delta: float = state.step
+	_pose_before = _pose_now
+	_pose_now = state.transform
 	var basis_now: Basis = state.transform.basis.orthonormalized()
 	var up: Vector3 = basis_now.y
 	var forward: Vector3 = -basis_now.z

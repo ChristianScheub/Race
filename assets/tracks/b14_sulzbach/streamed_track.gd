@@ -1,10 +1,13 @@
 extends Node3D
-## A long track built from open data (tools/road_from_data): the collision of the
-## whole course stays loaded, the picture comes in 250 m chunks around the camera.
-## Materials, plants and furniture come from the open road kit, which also scales
-## them with the quality level.
+## The world of a race on roads built from open data (tools/road_from_data): one or more sections in
+## driving order. In a race only what is near is in memory: the sections around the cars and the
+## camera, collision around every car that drives with physics, the picture in 250 m chunks around the
+## camera. Without prepare() (tools, checks of the geometry) the whole road is there from the start.
+## Everything counts in track coordinates, those of this node; the race moves it when it shifts the
+## world back to the origin. Materials, plants and furniture come from the open road kit.
 
 const Kit := preload("res://assets/tracks/_open_road/kit.gd")
+const Section := preload("res://assets/tracks/b14_sulzbach/section.gd")
 ## Per level of Graphics (low, medium, high, ultra): how far chunks are loaded, where the three
 ## house details end.
 const LEVELS: Array[Dictionary] = [
@@ -19,6 +22,16 @@ const LEVELS: Array[Dictionary] = [
 @export var sections: Array[String] = []
 ## Chunks are freed this much further away than they are loaded.
 const KEEP_M: float = 150.0
+## A section is read when a car or the camera is this close to its road; further than the camera sees.
+const READ_M: float = 3000.0
+const FORGET_M: float = 3600.0
+## Collision lies at least this far around every car.
+const GROUND_M: float = 350.0
+const GROUND_KEEP_M: float = 500.0
+## Closer than this nobody waits for the background any more.
+const URGENT_M: float = 150.0
+## So many plants and things are handed to the kit per frame while driving.
+const PORTION: int = 220
 
 var quality: String = "high"
 
@@ -27,10 +40,39 @@ var quality: String = "high"
 ## 0 low .. 3 ultra
 var level: int = 2
 
-var _chunks: Array = []
+## Number -> what the generator stored about a chunk. Positions are track coordinates, those of
+## this node.
+var _chunks: Dictionary = {}
 ## Chunk index -> node, or null while it loads in the background.
 var _live: Dictionary = {}
 var _timer: float = 0.0
+## Set by prepare(): load and free along the way.
+var _streams: bool = false
+## How often something had to be loaded at once after the start. Should stay 0.
+var hurried: int = 0
+
+var _sections: Array[Section] = []
+## Where cars need ground (track coordinates).
+var _cars := PackedVector3Array()
+## Where rivals will soon turn into real cars: wanted, but never urgent.
+var _coming := PackedVector3Array()
+var _started: bool = false
+## Chunk numbers given out so far.
+var _numbers: int = 0
+## Chunks waiting for their plants: {"node", "task", "items" (filled by the worker), "next"}
+var _furnishing: Array[Dictionary] = []
+var _ticks: int = 0
+var _look: float = 0.0
+
+
+## Call before the node enters the tree. `start` (track coordinates): where the player begins. A long
+## race brings its own list of sections.
+func prepare(track: Dictionary, start: Vector3) -> void:
+	_streams = true
+	start_at = start
+	_cars = [start]
+	if track.has("sections"):
+		sections.assign((track["sections"] as Array).map(func(s: Dictionary) -> String: return s["folder"]))
 
 
 func _ready() -> void:
@@ -40,27 +82,28 @@ func _ready() -> void:
 		graphics.connect("quality_changed", func() -> void: set_level(int(graphics.get("quality"))))
 	assert(not sections.is_empty(), "a streamed track needs its sections")
 	for folder: String in sections:
-		_add_section(folder)
+		var section := Section.new(folder)
+		_sections.append(section)
+		if not _streams or section.distance_to(start_at) < GROUND_M + LEVELS[level]["load"]:
+			_load_now(_sections.size() - 1)
+	_lay_ground(1000000)
 	# The picture at the start line is there before the first frame.
 	show_around(start_at)
+	_started = true
 
 
-## Collision and horizon of one section stay loaded; its chunks join the list.
-func _add_section(folder: String) -> void:
-	var base: Node3D = (load(folder.path_join("base.scn")) as PackedScene).instantiate()
-	add_child(base)
-	var list: Array = base.get_meta("chunks")
+func _add_chunks(list: Array, first: int) -> void:
 	for i: int in list.size():
 		var chunk: Dictionary = (list[i] as Dictionary).duplicate()
 		chunk["next"] = list[mini(i + 1, list.size() - 1)]["origin"]
-		_chunks.append(chunk)
-	var horizon: Node3D = (load(folder.path_join("horizon.scn")) as PackedScene).instantiate()
-	horizon.name = "Horizon%d" % get_child_count()
+		_chunks[first + i] = chunk
+
+
+func _dress_horizon(horizon: Node3D) -> void:
 	for child: Node in horizon.get_children():
 		var mesh: Mesh = (child as MeshInstance3D).mesh
 		for s: int in mesh.get_surface_count():
 			mesh.surface_set_material(s, Kit.material("ground"))
-	add_child(horizon)
 
 
 func _apply() -> void:
@@ -78,10 +121,22 @@ func set_level(value: int) -> void:
 		if _live[i] != null:
 			(_live[i] as Node).free()
 			_live.erase(i)
-	show_around(camera.global_position if camera != null else start_at)
+	show_around(_seen_from(camera) if camera != null else start_at)
+
+
+## Where the camera is, in track coordinates.
+func _seen_from(camera: Camera3D) -> Vector3:
+	return camera.global_position - global_position
 
 
 func _process(delta: float) -> void:
+	if not _furnish_a_bit():
+		_stream_chunks(delta)
+	if _streams:
+		_stream_sections(delta)
+
+
+func _stream_chunks(delta: float) -> void:
 	_timer -= delta
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	if camera == null:
@@ -90,9 +145,9 @@ func _process(delta: float) -> void:
 	if _timer > 0.0:
 		return
 	_timer = 0.25
-	var at: Vector3 = camera.global_position
+	var at: Vector3 = _seen_from(camera)
 	var reach: float = LEVELS[level]["load"]
-	for i: int in _chunks.size():
+	for i: int in _chunks:
 		var near: float = _distance(i, at)
 		if near < reach and not _live.has(i):
 			ResourceLoader.load_threaded_request(_chunks[i]["path"])
@@ -106,7 +161,7 @@ func _process(delta: float) -> void:
 func show_around(position: Vector3, radius: float = -1.0) -> void:
 	if radius < 0.0:
 		radius = LEVELS[level]["load"]
-	for i: int in _chunks.size():
+	for i: int in _chunks:
 		if _distance(i, position) < radius and _live.get(i) == null:
 			var scene: PackedScene
 			if _live.has(i):
@@ -154,13 +209,17 @@ func _place(i: int, scene: PackedScene) -> void:
 		_set_range(instance, str(child.name), settings)
 		if str(child.name).begins_with("far_"):
 			node.add_child(_shadow_caster(instance, settings))
+	add_child(node)
+	_furnish(node)
+	_live[i] = node
+
+
+func _items_of(groups: Array) -> Array:
 	var items: Array = []
-	for group: Array in node.get_meta("instances"):
+	for group: Array in groups:
 		if str(group[0]) in Kit.KINDS:  # what the kit cannot draw yet is left out
 			_unpack(items, group[0], group[1], group[2])
-	add_child(node)
-	Kit.add_instances(node, items)
-	_live[i] = node
+	return items
 
 
 ## Houses near the road cast their shadow with the plainest mesh: a fraction of the triangles.
@@ -214,3 +273,180 @@ func _unpack(items: Array, kind: String, data: PackedFloat32Array, texts: Array)
 			if kind == "petrol_station":
 				item["variant"] = int(str(texts[i]))
 		items.append(item)
+
+
+func _exit_tree() -> void:
+	for job: Dictionary in _furnishing:
+		if not job["done"]:
+			WorkerThreadPool.wait_for_task_completion(job["task"])
+	_furnishing.clear()
+	for section: Section in _sections:
+		section.free_all()
+
+
+## The race tells every physics frame where ground is needed (world positions): below the real cars,
+## and where a rival will turn into one.
+func set_cars(real: PackedVector3Array, coming := PackedVector3Array()) -> void:
+	_cars = Transform3D(Basis.IDENTITY, -global_position) * real
+	_coming = Transform3D(Basis.IDENTITY, -global_position) * coming
+
+
+func sections_loaded() -> int:
+	return _sections.filter(func(s: Section) -> bool: return s.state != Section.State.AWAY).size()
+
+
+func pieces_loaded() -> int:
+	var count: int = 0
+	for section: Section in _sections:
+		for piece: Dictionary in section.pieces:
+			count += 1 if piece["body"] != null else 0
+	return count
+
+
+## Whether collision lies around this world position.
+func has_ground(position: Vector3) -> bool:
+	var at: Vector3 = position - global_position
+	var found: bool = false
+	for section: Section in _sections:
+		for piece: Dictionary in section.pieces:
+			if Section.piece_distance(piece, at) < 60.0:
+				if piece["body"] == null:
+					return false
+				found = true
+	return found
+
+
+func _physics_process(_delta: float) -> void:
+	# Ten times a second: a fast car needs a new piece every three seconds.
+	_ticks += 1
+	if _streams and _ticks % 6 == 0:
+		_lay_ground(1)
+
+
+func _stream_sections(delta: float) -> void:
+	for k: int in _sections.size():
+		if _sections[k].state in [Section.State.READING, Section.State.CUTTING] and _sections[k].poll():
+			_open(k)
+			return  # one per frame
+	_look -= delta
+	if _look > 0.0:
+		return
+	_look = 0.25
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	var spots: PackedVector3Array = _cars.duplicate()
+	if camera != null:
+		spots.append(_seen_from(camera))
+	for k: int in _sections.size():
+		var section: Section = _sections[k]
+		var near: float = INF
+		for spot: Vector3 in spots:
+			near = minf(near, section.distance_to(spot))
+		var urgent: bool = near < URGENT_M
+		for spot: Vector3 in _coming:
+			near = minf(near, section.distance_to(spot))
+		match section.state:
+			Section.State.AWAY:
+				if urgent:
+					hurried += 1
+					_load_now(k)
+				elif near < READ_M:
+					section.start_reading()
+			Section.State.READY:
+				if near > FORGET_M:
+					_forget(k)
+			_:
+				if urgent:
+					hurried += 1
+					_load_now(k)
+
+
+## Plants, signs and furniture of a chunk. While driving, the list of a chunk's plants is unpacked in the background.
+func _furnish(node: Node3D) -> void:
+	if not _started:
+		Kit.add_instances(node, _items_of(node.get_meta("instances")))
+		return
+	var job: Dictionary = {"node": node, "items": [], "next": 0, "done": false}
+	job["task"] = WorkerThreadPool.add_task(_unpack_job.bind(job, node.get_meta("instances")))
+	_furnishing.append(job)
+
+
+func _unpack_job(job: Dictionary, groups: Array) -> void:
+	(job["items"] as Array).append_array(_items_of(groups))
+
+
+## Hands one portion to the kit. True if it did something.
+func _furnish_a_bit() -> bool:
+	if _furnishing.is_empty():
+		return false
+	var job: Dictionary = _furnishing[0]
+	if not job["done"]:
+		if not WorkerThreadPool.is_task_completed(job["task"]):
+			return false
+		WorkerThreadPool.wait_for_task_completion(job["task"])
+		job["done"] = true
+	var items: Array = job["items"]
+	var from: int = job["next"]
+	job["next"] = from + PORTION
+	if is_instance_valid(job["node"]) and not (job["node"] as Node).is_queued_for_deletion():
+		Kit.add_instances(job["node"], items.slice(from, from + PORTION))
+	else:
+		job["next"] = items.size()
+	if job["next"] >= items.size():
+		_furnishing.pop_front()
+	return true
+
+
+func _load_now(k: int) -> void:
+	var section: Section = _sections[k]
+	if section.state == Section.State.AWAY:
+		section.start_reading()
+	while section.state != Section.State.READY:
+		section.poll(true)
+	_open(k)
+
+
+func _open(k: int) -> void:
+	var section: Section = _sections[k]
+	if section.first < 0:
+		section.first = _numbers
+		_numbers += section.chunks.size()
+	_add_chunks(section.chunks, section.first)
+	section.horizon.name = "Horizon%d" % k
+	_dress_horizon(section.horizon)
+	add_child(section.horizon)
+
+
+func _forget(k: int) -> void:
+	var section: Section = _sections[k]
+	for i: int in range(section.first, section.first + section.chunks.size()):
+		if _live.has(i):
+			if _live[i] == null:
+				ResourceLoader.load_threaded_get(_chunks[i]["path"])
+			else:
+				(_live[i] as Node).queue_free()
+			_live.erase(i)
+		_chunks.erase(i)
+	section.free_all()
+
+
+## Adds and removes collision, at most `budget` pieces except where a car is about to need one.
+func _lay_ground(budget: int) -> void:
+	for section: Section in _sections:
+		for piece: Dictionary in section.pieces:
+			var near: float = INF
+			for car: Vector3 in _cars:
+				near = minf(near, Section.piece_distance(piece, car))
+			if not _streams:
+				near = 0.0
+			var urgent: bool = near < URGENT_M
+			for car: Vector3 in _coming:
+				near = minf(near, Section.piece_distance(piece, car))
+			if piece["body"] == null:
+				if near < GROUND_M and (budget > 0 or urgent):
+					if budget <= 0 and _started:
+						hurried += 1
+					budget -= 1
+					section.build(piece, self)
+			elif near > GROUND_KEEP_M:
+				(piece["body"] as Node).queue_free()
+				piece["body"] = null

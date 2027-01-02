@@ -214,6 +214,13 @@ func _keep_car_sharp(car: Transform3D) -> void:
 			Vector2(absf(side.x - centre.x) / view.x, absf(top.y - centre.y) / view.y))
 
 
+## The world's origin moves by `step` (see WorldShift).
+func shift_world(step: Vector3) -> void:
+	global_position -= step
+	if _probe != null:
+		_probe.global_position -= step
+
+
 ## Yaw of a direction (0 = towards -Z); `fallback` if it points straight up.
 func _yaw_of(direction: Vector3, fallback: float) -> float:
 	if Vector2(direction.x, direction.z).length_squared() < 0.0001:
