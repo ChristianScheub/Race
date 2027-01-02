@@ -15,10 +15,38 @@ func test_racing_line_stays_on_the_road() -> void:
 		assert_true(widest <= path.width * 0.5 - 1.9, "%s: %.1f" % [track["id"], widest])
 
 
+## Courses up to this length are driven in one test; longer ones get a test each,
+## because a test may take a minute at most.
+const LONG_M: float = 5000.0
+
+
 func test_ai_finishes_every_track() -> void:
 	for track: Dictionary in Catalog.tracks():
-		for car_id: String in ["lumo", "axon"]:
-			_drive_one_lap(track, car_id)
+		if float(track["length_m"]) <= LONG_M:
+			_drive_both(track)
+
+
+func test_ai_finishes_b14_mainhardt() -> void:
+	_drive_both(Catalog.track("b14_mainhardt"))
+
+
+func test_ai_finishes_b14_sulzbach() -> void:
+	_drive_both(Catalog.track("b14_sulzbach"))
+
+
+func test_ai_finishes_b14_winnenden() -> void:
+	_drive_both(Catalog.track("b14_winnenden"))
+
+
+func test_no_long_course_is_left_out() -> void:
+	for track: Dictionary in Catalog.tracks():
+		if float(track["length_m"]) > LONG_M:
+			assert_true(has_method("test_ai_finishes_" + str(track["id"])), str(track["id"]))
+
+
+func _drive_both(track: Dictionary) -> void:
+	for car_id: String in ["lumo", "axon"]:
+		_drive_one_lap(track, car_id)
 
 
 func test_after_the_finish_a_car_rolls_to_rest_on_the_road() -> void:

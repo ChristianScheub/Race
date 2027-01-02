@@ -79,7 +79,7 @@ def build(line, work, m, others=()):
     lo, hi = line.xy.min(0) - FAR_M, line.xy.max(0) + FAR_M
     rng = np.random.default_rng(17)
     pts = []
-    for inner, outer, step in ((INNER_M, 900.0, 35.0), (900.0, 1600.0, 60.0), (1600.0, FAR_M, 110.0)):
+    for inner, outer, step in ((INNER_M, 900.0, 45.0), (900.0, 1600.0, 80.0), (1600.0, FAR_M, 140.0)):
         gx, gy = np.meshgrid(np.arange(lo[0], hi[0], step), np.arange(lo[1], hi[1], step))
         p = np.stack([gx.ravel(), gy.ravel()], 1)
         p += rng.uniform(-0.2, 0.2, p.shape) * step

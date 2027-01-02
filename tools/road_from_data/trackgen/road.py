@@ -301,6 +301,7 @@ class Surfaces:
         s0, s1 = line.s[:-1], line.s[1:]
         for at in self.marks:
             code[(s0 >= at - 1.0) & (s0 < at + 1.0)] = 3
+        code = code + 4 * self.town[:-1]  # the kit draws clean asphalt up to a kerb
         uv2 = np.stack([np.full(n - 1, MARK), code], 1)
         for a, b in zip(cols, cols[1:]):
             q = strip(line, 0, n - 1, a * half / HALF, b * half / HALF)
