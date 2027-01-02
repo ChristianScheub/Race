@@ -226,7 +226,7 @@ func _right_side() -> void:
 	_item("lamp", 7.4, 40.0, 90.0)
 	_item("lamp", 7.4, 80.0, 90.0)
 	_item("sign_town", 4.4, 100.0, 0.0)
-	_item("sign_way", 4.4, 48.0, 0.0, 1.0, Color.WHITE, 0.0, "left|Backnang 6\nright|Sulzbach")
+	_item("sign_way", 4.4, 48.0, 0.0, 1.0, Color.WHITE, 0.0, "Backnang\nSulzbach")
 
 
 func _village() -> void:

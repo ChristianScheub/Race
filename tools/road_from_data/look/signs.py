@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Draws the road sign faces of the look kit (own drawings of standard German signs).
 Atlas: 8 x 8 cells of 256. Writes signs.png and signs.json: {"faces": {value: cell}}, where value is
-the sign name of the map data (Mapillary) without its "--g1" ending, plus the lettered plates town,
-town-end and the direction plates way-left, way-right, way-ahead.
+the sign name of the map data (Mapillary) without its "--g1" ending, plus the three lettered plates
+town, town-end and way.
 Usage: signs.py <out dir>"""
 import json
 import math
@@ -188,19 +188,6 @@ def plate(height, width=1.0, crossed=False):
     return image
 
 
-def way(direction):
-    """Yellow direction plate with its arrow: at the right end for right, else at the left end."""
-    image = plate(0.3)
-    draw = ImageDraw.Draw(image)
-    if direction == "right":
-        arrow(draw, [(800, 512), (900, 512)], 46, BLACK)
-    elif direction == "left":
-        arrow(draw, [(224, 512), (124, 512)], 46, BLACK)
-    else:
-        arrow(draw, [(150, 600), (150, 450)], 46, BLACK)
-    return image
-
-
 # symbols
 
 def bend(side, second=False):
@@ -273,6 +260,11 @@ def narrows(draw):
 def two_way(draw):
     arrow(draw, [(440, 470), (440, 680)], 52, BLACK)
     arrow(draw, [(584, 750), (584, 520)], 52, BLACK)
+
+
+def queue(draw):
+    for i, y in enumerate((455, 580, 705)):
+        car(draw, 512, y, 0.55 + i * 0.05, BLACK)
 
 
 def pointing(*shafts):
@@ -361,7 +353,7 @@ def faces():
     text(draw, (512, 425), "30", 330)
     text(draw, (512, 870), "ZONE", 230)
     out["regulatory--speed-limit-zone"] = zone
-    for v in (50, 60, 70):
+    for v in (40, 50, 60, 70):
         out["regulatory--end-of-maximum-speed-limit-%d" % v] = end_of(number=str(v))
     out["regulatory--priority-road"] = priority()
     out["regulatory--yield"] = give_way()
@@ -403,15 +395,15 @@ def faces():
                          ("double-curve-first-right", bend(1, True)), ("crossroads", crossroads),
                          ("traffic-signals", lights), ("pedestrians-crossing", walker), ("children", children),
                          ("other-danger", danger), ("wild-animals", deer), ("uneven-road", bumps(2)),
-                         ("slippery-road-surface", slippery), ("road-narrows", narrows), ("two-way-traffic", two_way)):
+                         ("slippery-road-surface", slippery), ("road-narrows", narrows), ("two-way-traffic", two_way),
+                         ("traffic-queues-likely", queue)):
         out["warning--" + name] = warning(symbol)
     out["information--parking"] = square(parking)
     out["information--bus-stop"] = bus_stop()
     out["information--pedestrians-crossing"] = square(crossing)
     out["town"] = plate(0.64)
     out["town-end"] = plate(0.64, crossed=True)
-    for direction in ("left", "right", "ahead"):
-        out["way-" + direction] = way(direction)
+    out["way"] = plate(0.5)
     return out
 
 
