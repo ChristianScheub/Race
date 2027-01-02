@@ -3,6 +3,9 @@
 Wish of the owner: a page in the game that offers the federal roads of the Rems-Murr district, later more of
 Baden-Württemberg, and lets the player pick the race tracks there. Nothing of this is built yet.
 
+**On hold.** Other roads (B29, B27 and so on) and this page start only after an explicit go from the owner.
+Until then all work goes into the B14.
+
 ## Order
 1. Finish the B14 and make it look better first: whole route, real house colours, corners, graphics.
 2. B29 as the test that a new road needs only its number.
