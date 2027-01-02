@@ -130,9 +130,10 @@ Tiles: UTM 32N (EPSG:25832), `<E>` odd km, `<N>` even km. Baden-Württemberg onl
   first chunk; its mesh centre then lay beyond the mesh's own view range and the engine hid the whole ground there.
   Ray casts against the geometry saw nothing wrong. Side roads now end 200 m beside the road, ground and road have no
   view range, and `ground_check.py` probes the drawn meshes every 5 m out to 200 m and limits the size of chunk meshes.
-- What is not done: **origin shifting** (not needed for 22 km around one origin, needed before the 67 km),
+- The long race over the finished stages, origin shifting and loading by sections exist: [LONG_RACE.md](LONG_RACE.md).
+- What is not done:
   generating from one command for all sections, tunnels, separate carriageways with several lanes, grade-separated
-  junctions, dense city, stages 1 and 4 to 6, the long race, a quick race menu with room for seven tracks.
+  junctions, dense city, the missing stages.
 
 - Stage 4 (`b14_winnenden`, km 34.3 to 45, 10.7 km) hangs onto the other end: pinned at its start (`starts_at`),
   the 10 km cuts itself at its end (`joins_next`). It is built as one 11 m carriageway; the real road has two
@@ -349,8 +350,8 @@ Without a GPU every run takes 1-5 minutes. Delete or ignore `.import` changes ou
 - HIGH targets are 400k visible / 150k shadow triangles. Most views are 200-350k / 20-110k;
   s = 12 is the heaviest, at 383k / 145k (ULTRA 681k / 221k). Draw calls 44-96, texture memory about 170 MB.
 - The plaster repaint overrides measured greys on purpose. One house in five stays as measured.
-- The headlights in the test road are a stand-in; the car's own belong to the driving package.
-- `night_rain` is ready in the kit but not selectable for the B14 in the game.
+- Night and rain is a choice in the quick race for the B14 (`RaceSetup.has_night`). Headlight cones are
+  drawn by the road shader; only the player's car has lamps.
 
 **Open faults, worst first** (after round 6; "generator" = track package)
 
@@ -363,7 +364,7 @@ Without a GPU every run takes 1-5 minutes. Delete or ignore `.import` changes ou
 4. No rain streaks below sills and no gable trim yet: the shader does not know where windows are.
 5. Bare embankments need real blades and bushes (instances), not only colour.
 6. Halls are plain boxes: profiled sheet, gates, roof edge.
-7. Building shadows on the road have hard corners; headlight cones need a real shape.
+7. Building shadows on the road have hard corners.
 
 ## 7. Working with few tokens
 

@@ -95,7 +95,7 @@ func _cut(base: PackedScene, far: PackedScene) -> void:
 				&"metadata/chunks":
 					chunks = stored.get_node_property_value(node, p)
 		if shape is ConcavePolygonShape3D:
-			roads[str(stored.get_node_name(node)).to_int()] = shape
+			roads[str(stored.get_node_name(node)).to_int()] = [shape, place.origin]
 		elif shape != null:
 			walls.append([place, shape])
 	for i: int in chunks.size():
@@ -106,7 +106,8 @@ func _cut(base: PackedScene, far: PackedScene) -> void:
 			# Around its own origin: contact points keep their precision however long the route is.
 			road = ConcavePolygonShape3D.new()
 			road.backface_collision = true
-			road.set_faces(Transform3D(Basis.IDENTITY, -origin) * (roads[number] as ConcavePolygonShape3D).get_faces())
+			road.set_faces(Transform3D(Basis.IDENTITY, (roads[number][1] as Vector3) - origin)
+					* (roads[number][0] as ConcavePolygonShape3D).get_faces())
 		pieces.append({"origin": origin, "next": chunks[mini(i + 1, chunks.size() - 1)]["origin"],
 				"road": road, "walls": [], "body": null})
 	for wall: Array in walls:

@@ -36,6 +36,9 @@ and LOD, sorted by 24 m cell around the camera, and removes them when their pare
 
 **Origin shifting:** keep the instances below the nodes that are shifted (the chunks). The kit keeps
 no world position of its own; manager and night lamps follow when those nodes move.
+The world moves in whole steps of 2048 m along x and z (`WORLD_STEP` in `shaders/tiled.gdshaderinc`). Patterns
+laid out in world space must repeat exactly in that step: use `tiled()`, `tiled_cell()` and `world_wave()`
+instead of dividing a world position (`tests/core/test_world_patterns.gd` checks it).
 
 ## What the generator should know
 

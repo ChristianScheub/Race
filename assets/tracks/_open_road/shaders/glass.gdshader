@@ -4,6 +4,7 @@ shader_type spatial;
 // UV metres from the lower left corner, COLOR.r = width / 4, COLOR.g = height / 4.
 
 #include "frame.gdshaderinc"
+#include "tiled.gdshaderinc"
 
 uniform sampler2D wear_map : filter_linear_mipmap, repeat_enable;
 uniform float daylight = 1.0;
@@ -35,7 +36,8 @@ void fragment() {
 	// one number per window: its lower left corner in the world
 	vec3 right_world = (INV_VIEW_MATRIX * vec4(t, 0.0)).xyz;
 	vec3 corner = origin_seed - right_world * UV.x - vec3(0.0, UV.y, 0.0);
-	float seed = hash(dot(floor(corner * 2.0 + 0.5), vec3(12.9898, 78.233, 37.719)) + UV2.x * 17.0);
+	vec2 cell = tiled_cell(corner.xz * 2.0 + 0.5, 0.5);
+	float seed = hash(dot(vec3(cell.x, floor(corner.y * 2.0 + 0.5), cell.y), vec3(12.9898, 78.233, 37.719)) + UV2.x * 17.0);
 	float r1 = hash(seed * 91.3 + 1.0);
 	float r2 = hash(seed * 47.1 + 2.0);
 	float r3 = hash(seed * 23.7 + 3.0);

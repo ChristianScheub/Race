@@ -4,6 +4,7 @@ shader_type spatial;
 
 #include "frame.gdshaderinc"
 #include "gravel.gdshaderinc"
+#include "tiled.gdshaderinc"
 
 uniform sampler2D grass_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D grass_normal : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -23,27 +24,27 @@ void vertex() {
 
 void fragment() {
 	vec2 p = world.xz;
-	vec4 large = texture(wear_map, p / 61.0);
-	vec4 mid = texture(wear_map, p / 9.3 + 0.37);
+	vec4 large = texture(wear_map, tiled(p, 61.0));
+	vec4 mid = texture(wear_map, tiled(p, 9.3) + 0.37);
 	vec3 base = COLOR.rgb;
 	float lum = max(dot(base, vec3(0.2126, 0.7152, 0.0722)), 0.01);
 	float greenness = smoothstep(-0.05, 0.12, (base.g - max(base.r * 0.94, base.b)) / lum);
 	float grey = 1.0 - smoothstep(0.12, 0.35, (max(base.r, max(base.g, base.b)) - min(base.r, min(base.g, base.b))) / lum);
 
-	vec2 uv = p / 2.1;
+	vec2 uv = tiled(p, 2.1);
 	vec3 scan = texture(grass_map, uv).rgb * 2.0;
-	vec4 huge = texture(wear_map, p / 197.0 + 0.11);
+	vec4 huge = texture(wear_map, tiled(p, 197.0) + 0.11);
 	vec3 grass = scan * grass_tint;
 	// meadows are patchy: lush, dry straw and darker weeds, at three sizes
 	vec3 straw = vec3(0.115, 0.125, 0.068) * scan.g;
 	grass = mix(grass, straw, smoothstep(0.55, 0.8, mid.b * 0.55 + large.g * 0.45) * 0.5);
 	grass *= mix(vec3(0.68, 0.76, 0.7), vec3(1.2, 1.13, 0.95), smoothstep(0.3, 0.72, large.b));
 	grass *= 0.72 + 0.6 * huge.g;
-	grass *= 0.8 + 0.42 * texture(wear_map, p / 3.1).b;
-	grass *= 0.86 + 0.28 * texture(wear_map, p / 0.83).a;
-	vec3 soil_scan = texture(soil_map, p / 2.3).rgb;
+	grass *= 0.8 + 0.42 * texture(wear_map, tiled(p, 3.1)).b;
+	grass *= 0.86 + 0.28 * texture(wear_map, tiled(p, 0.83)).a;
+	vec3 soil_scan = texture(soil_map, tiled(p, 2.3)).rgb;
 	vec3 soil = mix(vec3(dot(soil_scan, vec3(0.33))), soil_scan, 0.4) * vec3(0.13, 0.115, 0.095);
-	vec3 gravel = texture(gravel_map, p / 2.0).rgb * 2.0 * mix(vec3(0.1, 0.095, 0.086), base * 0.55, 0.4);
+	vec3 gravel = texture(gravel_map, tiled(p, 2.0)).rgb * 2.0 * mix(vec3(0.1, 0.095, 0.086), base * 0.55, 0.4);
 
 	float bare = smoothstep(0.62, 0.8, mid.g * 0.6 + large.r * 0.15 + huge.b * 0.35) * 0.7;
 	grass = mix(grass, soil, bare);
@@ -65,48 +66,50 @@ void fragment() {
 	// brighter bare ground is a yard: asphalt, slabs or gravel, decided by areas of some metres
 	float yard = hard * smoothstep(0.105, 0.135, lum);
 	if (yard > 0.0) {
-		float kind = texture(wear_map, floor(p / 14.0) / 61.0).b;
-		vec3 cover = kind < 0.47 ? texture(asphalt_map, p / 3.0).rgb * 0.24 :
-				(kind < 0.57 ? texture(paving_map, p / 1.8).rgb * 0.34 :
-				texture(gravel_map, p / 2.0).rgb * vec3(0.3, 0.28, 0.25));
+		float kind = texture(wear_map, tiled_cell(tiled(p, 14.0), 14.0) * 2.0 / round(WORLD_STEP / 14.0)).b;
+		vec3 cover = kind < 0.47 ? texture(asphalt_map, tiled(p, 3.0)).rgb * 0.24 :
+				(kind < 0.57 ? texture(paving_map, tiled(p, 1.8)).rgb * 0.34 :
+				texture(gravel_map, tiled(p, 2.0)).rgb * vec3(0.3, 0.28, 0.25));
 		cover *= 0.8 + 0.25 * mid.r + 0.25 * large.b;
 		colour = mix(colour, cover, yard);
 	}
 	// farmland: parcels of a few hectares, each with its own crop
-	vec2 q = mat2(vec2(0.92, 0.39), vec2(-0.39, 0.92)) * p;
-	vec2 size = vec2(74.0, 128.0);
-	vec2 parcel = floor(q / size);
-	float crop = fract(sin(dot(parcel, vec2(12.99, 78.23))) * 43758.5453);
+	// (a grid of 76 x 127 m, turned by 22 degrees, that fits the world step: one step along x is 25
+	// and 6 parcels, along z -10 and 15, so a parcel's number counts modulo 25 * 15 + 10 * 6 = 435)
+	vec2 q = vec2(dot(p, vec2(25.0, -10.0)), dot(p, vec2(6.0, 15.0))) / WORLD_STEP;
+	vec2 size = WORLD_STEP / vec2(length(vec2(25.0, 10.0)), length(vec2(6.0, 15.0)));
+	float parcel = mod(dot(floor(q), vec2(-6.0, 25.0)), 435.0);
+	float crop = fract(sin(parcel * 12.99) * 43758.5453);
 	float field = greenness * smoothstep(0.3, 0.6, large.g + 0.25);
 	vec3 tone = crop < 0.4 ? vec3(1.0) : (crop < 0.6 ? vec3(0.76, 0.9, 0.8) :
 			(crop < 0.78 ? vec3(1.16, 1.14, 0.86) : (crop < 0.9 ? vec3(1.3, 1.24, 0.98) : vec3(0.92, 0.84, 0.76))));
 	colour = mix(colour, colour * tone, field * 0.85);
 	// drill rows in the sown fields, fading before they shimmer
 	if (crop > 0.6) {
-		float rows = q.x / 0.9;
+		float rows = q.x * 85.0;
 		float wide_px = fwidth(rows);
 		colour *= 1.0 - 0.14 * field * sin(rows * TAU) * (1.0 - smoothstep(0.12, 0.35, wide_px));
 	}
 	// a strip of rough grass between two parcels
-	vec2 inside = abs(fract(q / size) - 0.5) * size;
+	vec2 inside = abs(fract(q) - 0.5) * size;
 	float margin = smoothstep(size.x * 0.5 - 1.4, size.x * 0.5 - 0.7, inside.x);
 	margin = max(margin, smoothstep(size.y * 0.5 - 1.4, size.y * 0.5 - 0.7, inside.y));
 	colour = mix(colour, colour * vec3(0.7, 0.78, 0.62) * (0.7 + mid.g * 0.7), margin * field);
 	// mown strips and field boundaries in the meadows
-	float strip = floor((p.x * 0.8 + p.y * 0.6) / 5.5);
+	float strip = mod(floor(dot(p, vec2(300.0, 225.0)) / WORLD_STEP), 75.0);
 	colour *= 1.0 + (fract(sin(strip * 12.9) * 437.5) - 0.5) * 0.14 * greenness * smoothstep(8.0, 30.0, length(VERTEX));
 	float dist = length(VERTEX);
 	float close_up = 1.0 - smoothstep(14.0, 34.0, dist);
 	// meadow close to the road: clumps of herbs, clover and flowers
 	float sward = smoothstep(0.6, 1.0, greenness) * (1.0 - field * 0.6);
 	if (sward > 0.0) {
-		vec4 tuft = texture(wear_map, p / 1.7 + 0.53);
+		vec4 tuft = texture(wear_map, tiled(p, 1.7) + 0.53);
 		colour = mix(colour, colour * vec3(0.52, 0.72, 0.42), smoothstep(0.56, 0.72, tuft.g) * sward);
 		colour = mix(colour, colour * vec3(1.14, 1.17, 0.85), smoothstep(0.58, 0.76, tuft.b) * sward * 0.8);
-		float drift = smoothstep(0.55, 0.7, texture(wear_map, p / 13.0 + 0.71).g) * sward * close_up;
+		float drift = smoothstep(0.55, 0.7, texture(wear_map, tiled(p, 13.0) + 0.71).g) * sward * close_up;
 		if (drift > 0.0) {
-			vec2 at = p / 0.11;
-			float one = fract(sin(dot(floor(at), vec2(12.99, 78.23))) * 43758.5453);
+			vec2 at = tiled(p, 0.11);
+			float one = fract(sin(dot(tiled_cell(at, 0.11), vec2(12.99, 78.23))) * 43758.5453);
 			float dot_mask = 1.0 - smoothstep(0.16, 0.36, length(fract(at) - 0.5));
 			vec3 bloom = fract(one * 7.3) < 0.55 ? vec3(0.62, 0.62, 0.55) : vec3(0.75, 0.52, 0.03);
 			colour = mix(colour, bloom, dot_mask * step(0.86, one) * drift);
@@ -118,22 +121,22 @@ void fragment() {
 	if (wood > 0.0) {
 		// summer forest floor: grey-brown humus and old leaves, most of it under moss, ivy and
 		// low green, and far darker than the meadow beside it
-		float grain = dot(texture(soil_map, p / 1.6).rgb, vec3(0.33));
+		float grain = dot(texture(soil_map, tiled(p, 1.6)).rgb, vec3(0.33));
 		litter = vec3(grain) * vec3(0.06, 0.052, 0.038);
-		vec2 at = p / 0.13 + (texture(wear_map, p / 0.9).bg - 0.5) * 2.5;
-		float one = fract(sin(dot(floor(at), vec2(39.35, 11.13))) * 43758.5453);
+		vec2 at = tiled(p, 0.13) + (texture(wear_map, tiled(p, 0.9)).bg - 0.5) * 2.5;
+		float one = fract(sin(dot(tiled_cell(at, 0.13), vec2(39.35, 11.13))) * 43758.5453);
 		vec2 leaf = fract(at) - 0.5;
 		leaf = mat2(vec2(cos(one * 20.0), sin(one * 20.0)), vec2(-sin(one * 20.0), cos(one * 20.0))) * leaf;
 		float shape = 1.0 - smoothstep(0.35, 0.45, length(leaf * vec2(1.0, 1.9)));
 		vec3 old_leaf = mix(vec3(0.05, 0.036, 0.022), vec3(0.085, 0.068, 0.038), fract(one * 5.7));
 		litter = mix(litter, old_leaf * (0.75 + 0.5 * fract(one * 13.1)), shape * step(0.45, one) * close_up);
-		float cover = smoothstep(0.3, 0.6, mid.g * 0.5 + texture(wear_map, p / 2.7).b * 0.6);
-		vec3 green = mix(vec3(0.02, 0.036, 0.014), vec3(0.032, 0.055, 0.02), texture(wear_map, p / 4.4 + 0.19).g);
+		float cover = smoothstep(0.3, 0.6, mid.g * 0.5 + texture(wear_map, tiled(p, 2.7)).b * 0.6);
+		vec3 green = mix(vec3(0.02, 0.036, 0.014), vec3(0.032, 0.055, 0.02), texture(wear_map, tiled(p, 4.4) + 0.19).g);
 		litter = mix(litter, green * (0.6 + grain * 0.8), cover * 0.9);
 		// single ivy leaves over it
 		float ivy = shape * step(one, 0.4) * cover * close_up;
 		litter = mix(litter, vec3(0.034, 0.068, 0.022) * (0.7 + fract(one * 9.1)), ivy);
-		float root = texture(wear_map, p / 3.3 + (large.bg - 0.5) * 0.4).r;
+		float root = texture(wear_map, tiled(p, 3.3) + (large.bg - 0.5) * 0.4).r;
 		litter = mix(litter, vec3(0.05, 0.037, 0.024), smoothstep(0.25, 0.6, root) * 0.8 * close_up);
 		colour = mix(colour, litter * (0.75 + 0.5 * large.b), wood);
 	}
@@ -141,7 +144,7 @@ void fragment() {
 	// into it from outside, so that the edge is broken and no even band is left
 	float strip_here = 1.0 - smoothstep(0.004, 0.012, distance(base, vec3(0.107, 0.097, 0.102)));
 	if (strip_here > 0.0) {
-		float reach = UV.x - 5.9 + (texture(wear_map, p / 2.3).g - 0.5) * 2.2 + (texture(wear_map, p / 0.61).a - 0.5) * 0.7;
+		float reach = UV.x - 5.9 + (texture(wear_map, tiled(p, 2.3)).g - 0.5) * 2.2 + (texture(wear_map, tiled(p, 0.61)).a - 0.5) * 0.7;
 		colour = mix(colour, scan * grass_tint * (0.7 + 0.6 * mid.b), smoothstep(-0.12, 0.12, reach) * strip_here);
 	}
 	// dry meadows are straw yellow, never orange

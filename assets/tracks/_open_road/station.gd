@@ -65,16 +65,17 @@ static func _paving() -> Material:
 uniform sampler2D slabs : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D wear_map : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float wetness = 0.0;
+#include "res://assets/tracks/_open_road/shaders/tiled.gdshaderinc"
 varying vec3 world;
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 void fragment() {
 	vec2 p = world.xz;
-	vec4 large = texture(wear_map, p / 11.0);
-	vec4 small = texture(wear_map, p / 1.7 + 0.3);
-	vec3 colour = texture(slabs, p / 1.8).rgb * vec3(0.2, 0.197, 0.188) * (0.75 + 0.5 * large.b);
-	vec2 joint = abs(fract(p / 1.2) - 0.5) * 1.2;
+	vec4 large = texture(wear_map, tiled(p, 11.0));
+	vec4 small = texture(wear_map, tiled(p, 1.7) + 0.3);
+	vec3 colour = texture(slabs, tiled(p, 1.8)).rgb * vec3(0.2, 0.197, 0.188) * (0.75 + 0.5 * large.b);
+	vec2 joint = abs(fract(tiled(p, 1.2)) - 0.5) * 1.2;
 	float px = max(fwidth(p.x), fwidth(p.y));
 	colour *= 1.0 - 0.45 * smoothstep(0.6 - 0.012 - px, 0.6 - 0.004, max(joint.x, joint.y)) * (1.0 - smoothstep(0.01, 0.05, px));
 	float oil = smoothstep(0.72, 0.8, small.g * 0.7 + large.g * 0.35);

@@ -8,6 +8,8 @@ uniform sampler2D normal_map : filter_linear_mipmap, repeat_disable;
 uniform float translucency = 0.75;
 uniform float wetness = 0.0;
 
+#include "tiled.gdshaderinc"
+
 varying vec3 variation;
 
 float hash(vec2 p) {
@@ -16,14 +18,14 @@ float hash(vec2 p) {
 
 void vertex() {
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	vec2 root = floor(MODEL_MATRIX[3].xz * 4.0);
+	vec2 root = tiled_cell(MODEL_MATRIX[3].xz * 4.0, 0.25);
 	float n = hash(root);
 	float m = hash(root + 17.0);
 	// no two plants have quite the same green
 	variation = mix(vec3(0.86, 0.94, 1.02), vec3(1.16, 1.07, 0.82), n) * mix(0.82, 1.14, m);
-	float phase = TIME * 1.4 + dot(world.xz, vec2(0.23, 0.31));
-	float gust = sin(phase) * 0.6 + sin(phase * 2.3 + 1.7) * 0.4;
-	float flutter = sin(TIME * 5.3 + dot(world, vec3(3.1, 2.3, 2.7)));
+	float gust = sin(TIME * 1.4 + world_wave(world.xz, vec2(75.0, 101.0))) * 0.6
+			+ sin(TIME * 3.22 + world_wave(world.xz, vec2(172.0, 232.0)) + 1.7) * 0.4;
+	float flutter = sin(TIME * 5.3 + world_wave(world.xz, vec2(1010.0, 880.0)) + world.y * 2.3);
 	VERTEX.x += UV2.x * (gust * 0.045 + flutter * 0.008);
 	VERTEX.z += UV2.x * (gust * 0.025 + flutter * 0.008);
 }

@@ -16,8 +16,7 @@ func _run() -> void:
 	var track: Dictionary = root.get_node("GameData").call("get_track", "b14_long")
 	var path: TrackPath = TrackPath.from_track(track)
 	var spot: Vector3 = path.sample(float(args[2]))
-	path.move_origin(Vector3(snappedf(spot.x, 256.0), 0.0, snappedf(spot.z, 256.0)))
-	RenderingServer.global_shader_parameter_set("world_origin", path.origin)
+	path.move_origin(Vector3(snappedf(spot.x, WorldShift.STEP_M), 0.0, snappedf(spot.z, WorldShift.STEP_M)))
 	var world: Node3D = (load(track["model"]) as PackedScene).instantiate()
 	world.call("prepare", track, spot)
 	world.position = -path.origin

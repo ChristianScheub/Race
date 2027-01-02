@@ -1,6 +1,6 @@
 class_name WorldShift
 extends RefCounted
-## Keeps a long race near the origin. 32 bit positions have steps of millimetres some ten
+## Keeps a race on a generated road near the origin. 32 bit positions have steps of millimetres some ten
 ## kilometres out, and cars, camera and shadows tremble. When the player is too far away, everything
 ## with a world position moves by the same step within one physics frame, and nothing seems to happen.
 ##
@@ -10,8 +10,9 @@ extends RefCounted
 const AT_M: float = 2000.0
 ## Tyre smoke and sparks cannot be moved; for so long the shift waits until they are gone.
 const LATEST_M: float = 2400.0
-## Whole steps, so that moving rounds nothing.
-const STEP_M: float = 256.0
+## Whole steps along x and z. The shaders' patterns repeat in exactly this length, so that the ground
+## looks the same after a shift: WORLD_STEP in assets/tracks/_open_road/shaders/tiled.gdshaderinc.
+const STEP_M: float = 2048.0
 
 var count: int = 0
 
@@ -31,7 +32,6 @@ func _init(race: Node, path: TrackPath, on: bool) -> void:
 func begin(start: Vector3) -> void:
 	if _on:
 		_path.move_origin(_snapped(start))
-		_tell_shaders()
 
 
 func attach(world: Node3D) -> void:
@@ -40,11 +40,6 @@ func attach(world: Node3D) -> void:
 		# The world jumps; only the cars glide between two physics frames.
 		world.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		world.position = -_path.origin
-
-
-func end() -> void:
-	if _on:
-		RenderingServer.global_shader_parameter_set("world_origin", Vector3.ZERO)
 
 
 ## Call at the start of a physics frame, before anyone uses a position.
@@ -64,7 +59,6 @@ func move_by(step: Vector3, vehicles: Array[Node3D]) -> void:
 	count += 1
 	_path.move_origin(_path.origin + step)
 	_world.position = -_path.origin
-	_tell_shaders()
 	for vehicle: Node3D in vehicles:
 		if vehicle.has_method("shift_world"):
 			vehicle.call("shift_world", step)
@@ -72,10 +66,6 @@ func move_by(step: Vector3, vehicles: Array[Node3D]) -> void:
 			vehicle.global_position -= step
 			vehicle.reset_physics_interpolation()
 	_race.call("world_shifted", step)
-
-
-func _tell_shaders() -> void:
-	RenderingServer.global_shader_parameter_set("world_origin", _path.origin)
 
 
 static func _snapped(position: Vector3) -> Vector3:

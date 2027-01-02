@@ -29,13 +29,14 @@ static func _paint() -> ShaderMaterial:
 render_mode depth_draw_never;
 uniform sampler2D wear_map : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float wetness = 0.0;
+#include "res://assets/tracks/_open_road/shaders/tiled.gdshaderinc"
 varying vec3 world;
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 void fragment() {
-	vec4 fine = texture(wear_map, world.xz / 1.3);
-	vec4 wide = texture(wear_map, world.xz / 7.0 + 0.4);
+	vec4 fine = texture(wear_map, tiled(world.xz, 1.3));
+	vec4 wide = texture(wear_map, tiled(world.xz, 7.0) + 0.4);
 	float worn = smoothstep(0.08, 0.5, fine.a * 0.5 + fine.g * 0.28 + wide.g * 0.3);
 	ALBEDO = vec3(0.52, 0.52, 0.49) * (0.75 + 0.25 * fine.b) * (0.85 + 0.3 * wide.b) * mix(1.0, 0.7, wetness);
 	ALPHA = mix(0.5, 0.96, worn);

@@ -59,13 +59,14 @@ func _ready() -> void:
 	rules.racer_eliminated.connect(_on_eliminated)
 	rules.lap_completed.connect(_on_lap)
 	rules.split_passed.connect(_on_split)
-	_shift = WorldShift.new(self, path, is_long())
 	_resumed = _usable_save()
 	var start: Vector3 = _grid_position(0)
 	if not _resumed.is_empty():
 		start = path.sample(float(_saved_player()["s"]))
-	_shift.begin(start)
 	var world: Node3D = TrackWorld.build(track, path, start)
+	# Generated roads lie up to 30 km from the origin of their shared map.
+	_shift = WorldShift.new(self, path, world.get_child(0).has_method("show_around"))
+	_shift.begin(start)
 	_shift.attach(world)
 	add_child(world)
 	if is_long():
@@ -99,12 +100,8 @@ func _ready() -> void:
 			MenuGraphics.resolve(self, str(Profile.setting("quality"))), Time.get_ticks_msec()])
 
 
-func _exit_tree() -> void:
-	if _shift != null:
-		_shift.end()
-
-
-## A race over several sections: the world moves with the player, far rivals run without physics.
+## A race over several sections, of which only the near ones are in memory; far rivals run without
+## physics.
 func is_long() -> bool:
 	return track.has("sections")
 
@@ -250,8 +247,9 @@ func _physics_process(delta: float) -> void:
 			print("RACE_GO ms=%d" % Time.get_ticks_msec())
 		if countdown > 0.0:
 			return
+	_shift.update(player.vehicle, _vehicles())
 	if is_long():
-		_keep_world_near()
+		_mind_far_rivals()
 	var positions: Array[Vector3] = []
 	for racer: Racer in rules.racers:
 		positions.append(racer.vehicle.global_position)
@@ -268,13 +266,15 @@ func _physics_process(delta: float) -> void:
 			_send_result()
 
 
-## Long tracks, at the start of a physics frame: the world's origin, the ground below the cars, and
-## which rivals are real cars.
-func _keep_world_near() -> void:
+func _vehicles() -> Array[Node3D]:
 	var vehicles: Array[Node3D] = []
 	for racer: Racer in rules.racers:
 		vehicles.append(racer.vehicle)
-	_shift.update(player.vehicle, vehicles)
+	return vehicles
+
+
+## Long tracks, at the start of a physics frame: the ground below the cars, and which rivals are real.
+func _mind_far_rivals() -> void:
 	var here: Vector3 = player.vehicle.global_position
 	var real: Array[Node3D] = []
 	var ground := PackedVector3Array()
