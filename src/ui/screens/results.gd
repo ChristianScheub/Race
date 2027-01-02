@@ -117,6 +117,20 @@ func _build() -> void:
 			row.add_child(Ui.label("%d Punkte" % targets[i] if mode == "drift" else Hud.format_time(targets[i]), "Heading"))
 			table.add_child(row)
 
+	if not (result.get("splits", []) as Array).is_empty():
+		table.add_child(Ui.label("ZWISCHENZEITEN", "Accent"))
+		for split: Dictionary in result["splits"]:
+			var row: HBoxContainer = Ui.row(8)
+			var place_name: Label = Ui.label(str(split["name"]), "Heading")
+			place_name.size_flags_horizontal = SIZE_EXPAND_FILL
+			row.add_child(place_name)
+			if float(split["gap"]) > 0.0:
+				row.add_child(Ui.label("+" + Hud.format_time(split["gap"]), "Muted"))
+			var time: Label = Ui.label(Hud.format_time(split["time"]), "Heading", HORIZONTAL_ALIGNMENT_RIGHT)
+			time.custom_minimum_size.x = 132
+			row.add_child(time)
+			table.add_child(row)
+
 	var buttons: HBoxContainer = Ui.row(16)
 	buttons.alignment = BoxContainer.ALIGNMENT_END
 	var table_button: Button = Ui.button("TABELLE" if result["racers"].size() > 1 else "ZIELE", func() -> void:

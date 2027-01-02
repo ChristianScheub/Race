@@ -93,6 +93,8 @@ func _run() -> void:
 		await _shot("results")
 		_press("table")
 		await _shot("results_table")
+	if _wanted("long_race"):
+		await _long_race()
 	if _wanted("intro"):
 		for track: String in ["alpine_pass", "desert_loop", "harbor_night"]:
 			if _app.showroom == null:
@@ -105,6 +107,31 @@ func _run() -> void:
 			_app._loading.visible = false
 	DirAccess.remove_absolute("user://shots_profile.json")
 	quit(0)
+
+
+## What the long race adds: driving on from the menu, its card, the split time, the table.
+func _long_race() -> void:
+	SavedRace.path = "user://shots_long_race.json"
+	var splits: Array = [{"name": "Mainhardt", "time": 51.3, "gap": 3.1}, {"name": "Großerlach", "time": 170.2, "gap": 8.64},
+			{"name": "Sulzbach", "time": 349.8, "gap": 0.0}, {"name": "Oppenweiler", "time": 437.5, "gap": 2.9}]
+	SavedRace.write({"config": {}, "time": 400.0, "distance": 32743.0, "racers": [{"is_player": true, "progress": 17700.0}]})
+	await _screen("main", "long_race_menu")
+	SavedRace.clear()
+	_app._show("quick_race", {})
+	_press("b14_long")
+	await _shot("long_race_card")
+	var result: Dictionary = {"mode": "sprint", "track_id": "b14_long", "car_id": "lumo", "laps": 1, "difficulty": "medium",
+			"finished": true, "place": 2, "time": 722.4, "score": 0, "distance_m": 32743.0, "racers": [], "splits": splits}
+	for i in 3:
+		result["racers"].append({"name": ["Mara", "Du", "Jonas"][i], "car_id": "lumo", "is_player": i == 1,
+				"eliminated": false, "time": 719.5 + i * 2.9})
+	_app._show("results", {"result": result, "reward": {"medal": 2, "money": 8450, "record": false}})
+	_press("table")
+	await _shot("long_race_table")
+	await _race("long_race_split", {"track_id": "b14_long", "car_id": "lumo", "mode": "sprint", "opponents": 5}, 1.0)
+	_app.race.get("hud").announce("GROSSERLACH  2:50,20  +0:08,64", 9.0)
+	await _shot("long_race_split")
+	SavedRace.clear()
 
 
 func _wanted(name: String) -> bool:

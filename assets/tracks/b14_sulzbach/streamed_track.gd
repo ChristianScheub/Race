@@ -171,13 +171,22 @@ func _place(i: int, scene: PackedScene) -> void:
 		_set_range(instance, str(child.name), settings)
 		if str(child.name).begins_with("far_"):
 			node.add_child(_shadow_caster(instance, settings))
+	add_child(node)
+	_furnish(node)
+	_live[i] = node
+
+
+## Plants, signs and furniture of a chunk.
+func _furnish(node: Node3D) -> void:
+	Kit.add_instances(node, _items_of(node.get_meta("instances")))
+
+
+func _items_of(groups: Array) -> Array:
 	var items: Array = []
-	for group: Array in node.get_meta("instances"):
+	for group: Array in groups:
 		if str(group[0]) in Kit.KINDS:  # what the kit cannot draw yet is left out
 			_unpack(items, group[0], group[1], group[2])
-	add_child(node)
-	Kit.add_instances(node, items)
-	_live[i] = node
+	return items
 
 
 ## Houses near the road cast their shadow with the plainest mesh: a fraction of the triangles.

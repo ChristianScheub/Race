@@ -2,9 +2,12 @@ extends SceneTree
 ## The long B14 race with AI only, over all sections; every car must finish. Not part of run_tests.gd
 ## (it takes minutes). Run as fast as the machine allows:
 ##   godot --headless --fixed-fps 60 --path . --script res://tests/tracks/race_long.gd [-- <track> [<seconds>]]
-## Prints what was in memory on the way: sections, collision pieces, picture chunks, static memory.
+## The player's car dawdles for a while, so that the field pulls away, runs without physics and is
+## caught up with again. Prints what was in memory on the way: sections, collision pieces, picture chunks, static memory.
 
 const LIMIT_S: float = 2400.0
+const SLOW_FROM_S: float = 40.0
+const SLOW_TO_S: float = 160.0
 
 
 func _initialize() -> void:
@@ -32,12 +35,19 @@ func _run() -> void:
 	var last: Dictionary = {}
 	var was_far: Dictionary = {}
 	var put_back: Dictionary = {}
-	var slowest: int = 0
+	var slow: Array = []  # [ms, race time, metres, what changed]
+	var state: Array = []
 	var next_report: float = 60.0
 	while rules.time < limit and not rules.over:
 		var began: int = Time.get_ticks_usec()
 		await physics_frame
-		slowest = maxi(slowest, Time.get_ticks_usec() - began)
+		var took: float = (Time.get_ticks_usec() - began) / 1000.0
+		var now: Array = [world.call("sections_loaded"), world.call("pieces_loaded"),
+				(world.call("loaded_chunks") as Array).size(), shift.count]
+		if took > 12.0:
+			slow.append([snappedf(took, 0.1), snappedf(rules.time, 0.1), int(player.progress), state, now])
+		state = now
+		player.driver.boost = 0.6 if rules.time > SLOW_FROM_S and rules.time < SLOW_TO_S else 1.0
 		if player.finished:
 			race.set("_end_left", 1000.0)
 		var here: Vector3 = player.vehicle.global_position
@@ -53,12 +63,11 @@ func _run() -> void:
 			if was_far.get(racer, false) != far:
 				turned += 1
 			was_far[racer] = far
-			# Nobody moves faster than driving, whatever mode the car is in.
-			var at: Vector3 = racer.vehicle.global_position + path.origin
-			if last.has(racer) and at.distance_to(last[racer]) > 2.5 and put_back[racer] == racer.driver.resets:
+			# Nobody gains or loses ground except by driving, whatever mode the car is in.
+			if last.has(racer) and absf(racer.s - float(last[racer])) > 2.5 and put_back[racer] == racer.driver.resets:
 				jumps += 1
-				print("JUMP %s %.1f m at s=%.0f far=%s" % [racer.name, at.distance_to(last[racer]), racer.s, far])
-			last[racer] = at
+				print("JUMP %s %.1f m at s=%.0f far=%s" % [racer.name, racer.s - float(last[racer]), racer.s, far])
+			last[racer] = racer.s
 			put_back[racer] = racer.driver.resets
 		peak["real"] = maxi(peak["real"], real)
 		if rules.time > next_report:
@@ -80,8 +89,10 @@ func _run() -> void:
 				racer.finish_time, racer.driver.resets, Array(racer.splits).map(func(t: float) -> int: return int(t))])
 	print("PEAK memory %.0f MB, sections %d, collision pieces %d, chunks %d, real cars %d, distance from origin %.0f m" % [
 			peak["memory"] / 1e6, peak["sections"], peak["pieces"], peak["chunks"], peak["real"], peak["distance"]])
-	print("shifts %d, mode changes %d, jumps %d, hurried loads %d, longest frame %.0f ms" % [
-			shift.count, turned, jumps, world.get("hurried"), slowest / 1000.0])
+	print("shifts %d, mode changes %d, jumps %d, hurried loads %d" % [
+			shift.count, turned, jumps, world.get("hurried")])
+	slow.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	print("frames over 12 ms: %d; longest [ms, s, m, before, after of sections/pieces/chunks/shifts]: %s" % [slow.size(), slow.slice(0, 6)])
 	var ok: bool = finished == rules.racers.size() and jumps == 0 and int(world.get("hurried")) == 0
 	print("RACE_LONG %s: %d of %d finished in %.0f s, %d resets, length %.0f m" % [
 			"ok" if ok else "FAILED", finished, rules.racers.size(), rules.time, resets, rules.finish_distance])

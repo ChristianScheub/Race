@@ -4,14 +4,14 @@ extends RefCounted
 ## simple built road while the tracks package has not delivered.
 
 
-static func build(track: Dictionary, path: TrackPath) -> Node3D:
+## `start` (track coordinates): where the player begins; long tracks load what is around it.
+static func build(track: Dictionary, path: TrackPath, start := Vector3.ZERO) -> Node3D:
 	var model: String = str(track["model"])
 	if ResourceLoader.exists(model):
 		var world := Node3D.new()
 		var scene: Node = Models.load_scene(model).instantiate()
 		if scene.has_method("prepare"):
-			var grid: Array = track["start_grid"][0]["pos"]
-			scene.call("prepare", track, Vector3(grid[0], grid[1], grid[2]))
+			scene.call("prepare", track, start)
 		world.add_child(scene)
 		var environment: String = model.get_basename() + "_env.tscn"
 		if ResourceLoader.exists(environment):

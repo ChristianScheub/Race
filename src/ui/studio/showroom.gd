@@ -13,6 +13,8 @@ const PLACES: Dictionary = {
 	"alpine_pass": {"yaw": 0.86, "height": 1.6, "radius": 30.0, "exposure": 0.8, "light": 1.6, "mirror": 0.0},
 	"desert_loop": {"yaw": 0.5, "height": 1.6, "radius": 60.0, "exposure": 0.9, "light": 1.2, "mirror": 0.0},
 	"b14_mainhardt": {"yaw": 0.5, "height": 1.6, "radius": 30.0, "exposure": 0.9, "light": 1.4, "mirror": 0.0},
+	"b14_long": {"photo": "b14_mainhardt", "yaw": 0.5, "height": 1.6, "radius": 30.0, "exposure": 0.9, "light": 1.4,
+			"mirror": 0.0},
 	"b14_winnenden": {"yaw": 0.5, "height": 1.6, "radius": 30.0, "exposure": 0.9, "light": 1.4, "mirror": 0.0},
 	"b14_sulzbach": {"yaw": 0.5, "height": 1.6, "radius": 30.0, "exposure": 0.9, "light": 1.4, "mirror": 0.0},
 	"harbor_night": {"yaw": 0.63, "height": 1.6, "radius": 23.0, "exposure": 1.7, "light": 4.5, "mirror": 0.2},
@@ -92,7 +94,7 @@ func set_place(place: String) -> void:
 		return
 	_place = wanted
 	var spec: Dictionary = PLACES[_place]
-	_sky_material.set_shader_parameter("panorama", load(PHOTO % _place))
+	_sky_material.set_shader_parameter("panorama", load(PHOTO % spec.get("photo", _place)))
 	_sky_material.set_shader_parameter("yaw", spec["yaw"])
 	_sky_material.set_shader_parameter("photo_height", spec["height"])
 	_sky_material.set_shader_parameter("radius", spec["radius"])

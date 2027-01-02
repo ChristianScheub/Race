@@ -14,6 +14,8 @@ const GROUND_M: float = 350.0
 const GROUND_KEEP_M: float = 500.0
 ## Closer than this nobody waits for the background any more.
 const URGENT_M: float = 150.0
+## So many plants and things are handed to the kit per frame while driving.
+const PORTION: int = 220
 ## Room for the chunk numbers of each section.
 const NUMBERS: int = 1000
 
@@ -23,7 +25,11 @@ var hurried: int = 0
 var _sections: Array[Section] = []
 ## Where cars need ground (track coordinates).
 var _cars := PackedVector3Array()
+## Where rivals will soon turn into real cars: wanted, but never urgent.
+var _coming := PackedVector3Array()
 var _started: bool = false
+## Chunks waiting for their plants: {"node", "task", "items" (filled by the worker), "next"}
+var _furnishing: Array[Dictionary] = []
 var _ticks: int = 0
 var _look: float = 0.0
 
@@ -57,13 +63,19 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	for job: Dictionary in _furnishing:
+		if not job["done"]:
+			WorkerThreadPool.wait_for_task_completion(job["task"])
+	_furnishing.clear()
 	for section: Section in _sections:
 		section.free_all()
 
 
-## The race tells every physics frame where ground is needed (world positions).
-func set_cars(positions: PackedVector3Array) -> void:
-	_cars = Transform3D(Basis.IDENTITY, -global_position) * positions
+## The race tells every physics frame where ground is needed (world positions): below the real cars,
+## and where a rival will turn into one.
+func set_cars(real: PackedVector3Array, coming := PackedVector3Array()) -> void:
+	_cars = Transform3D(Basis.IDENTITY, -global_position) * real
+	_coming = Transform3D(Basis.IDENTITY, -global_position) * coming
 
 
 func sections_loaded() -> int:
@@ -99,7 +111,8 @@ func _physics_process(_delta: float) -> void:
 
 
 func _process(delta: float) -> void:
-	super(delta)
+	if not _furnish_a_bit():
+		super(delta)
 	for k: int in _sections.size():
 		if _sections[k].state in [Section.State.READING, Section.State.CUTTING] and _sections[k].poll():
 			_open(k)
@@ -117,6 +130,9 @@ func _process(delta: float) -> void:
 		var near: float = INF
 		for spot: Vector3 in spots:
 			near = minf(near, section.distance_to(spot))
+		var urgent: bool = near < URGENT_M
+		for spot: Vector3 in _coming:
+			near = minf(near, section.distance_to(spot))
 		match section.state:
 			Section.State.AWAY:
 				if near < READ_M:
@@ -125,9 +141,45 @@ func _process(delta: float) -> void:
 				if near > FORGET_M:
 					_forget(k)
 			_:
-				if near < URGENT_M:
+				if urgent:
 					hurried += 1
 					_load_now(k)
+
+
+## While driving, the list of a chunk's plants is unpacked in the background.
+func _furnish(node: Node3D) -> void:
+	if not _started:
+		super(node)
+		return
+	var job: Dictionary = {"node": node, "items": [], "next": 0, "done": false}
+	job["task"] = WorkerThreadPool.add_task(_unpack_job.bind(job, node.get_meta("instances")))
+	_furnishing.append(job)
+
+
+func _unpack_job(job: Dictionary, groups: Array) -> void:
+	(job["items"] as Array).append_array(_items_of(groups))
+
+
+## Hands one portion to the kit. True if it did something.
+func _furnish_a_bit() -> bool:
+	if _furnishing.is_empty():
+		return false
+	var job: Dictionary = _furnishing[0]
+	if not job["done"]:
+		if not WorkerThreadPool.is_task_completed(job["task"]):
+			return false
+		WorkerThreadPool.wait_for_task_completion(job["task"])
+		job["done"] = true
+	var items: Array = job["items"]
+	var from: int = job["next"]
+	job["next"] = from + PORTION
+	if is_instance_valid(job["node"]) and not (job["node"] as Node).is_queued_for_deletion():
+		Kit.add_instances(job["node"], items.slice(from, from + PORTION))
+	else:
+		job["next"] = items.size()
+	if job["next"] >= items.size():
+		_furnishing.pop_front()
+	return true
 
 
 func _load_now(k: int) -> void:
@@ -167,8 +219,11 @@ func _lay_ground(budget: int) -> void:
 			var near: float = INF
 			for car: Vector3 in _cars:
 				near = minf(near, Section.piece_distance(piece, car))
+			var urgent: bool = near < URGENT_M
+			for car: Vector3 in _coming:
+				near = minf(near, Section.piece_distance(piece, car))
 			if piece["body"] == null:
-				if near < GROUND_M and (budget > 0 or near < URGENT_M):
+				if near < GROUND_M and (budget > 0 or urgent):
 					if budget <= 0 and _started:
 						hurried += 1
 					budget -= 1
