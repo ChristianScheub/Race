@@ -5,6 +5,9 @@ extends RefCounted
 const Geo := preload("geo.gd")
 const Surfaces := preload("surfaces.gd")
 const Models := preload("res://src/core/models.gd")
+const Station := preload("station.gd")
+const Marks := preload("marks.gd")
+const MARKS: Array[String] = ["mark_arrow", "mark_stop", "mark_yield", "mark_hatch", "island"]
 const DIR := "res://assets/tracks/_open_road/"
 
 ## Where the light sits, relative to a lamp's foot (heading -Z = towards the road).
@@ -40,6 +43,10 @@ static func variants(kind: String) -> int:
 	if kind in VALUE_SIGNS:
 		return faces().size()
 	match kind:
+		"petrol_station":
+			return 2
+		"mark_arrow":
+			return 5
 		"bin":
 			return 3
 		"fence":
@@ -48,7 +55,11 @@ static func variants(kind: String) -> int:
 
 
 static func lod_ranges(kind: String) -> Array:
+	if kind in MARKS:
+		return [[0.0, 140.0]]
 	match kind:
+		"petrol_station":
+			return [[0.0, 90.0], [90.0, 500.0]]
 		"car_parked":
 			return [[0.0, 45.0], [45.0, 220.0]]
 		"fence", "bin":
@@ -144,6 +155,8 @@ static func _textured(slot: String) -> Material:
 ## Materials that change with the preset.
 static func set_preset(preset: String) -> void:
 	var night := preset == "night_rain"
+	Station.set_preset(night)
+	Marks.set_preset(night)
 	for name: String in _materials:
 		if name.begins_with("surface_"):
 			Surfaces.set_preset(_materials[name], preset)
@@ -160,7 +173,11 @@ static func set_preset(preset: String) -> void:
 
 static func mesh(kind: String, lod: int, variant: int) -> Mesh:
 	var result := ArrayMesh.new()
+	if kind in MARKS:
+		return Marks.mesh(kind, variant)
 	match kind:
+		"petrol_station":
+			return Station.mesh(lod, variant)
 		"car_parked":
 			return _car(lod)
 		"lamp":
