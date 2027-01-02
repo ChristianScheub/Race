@@ -10,9 +10,10 @@ import math
 import numpy as np
 
 import geodata
+from . import line as L
 
 CLASSES = ("primary", "secondary", "tertiary")
-RADIUS = 20.0
+RADIUS = 16.0
 
 
 def _along(line):
@@ -56,9 +57,10 @@ def find(raw, segs):
         d, i = tree.query(node["p"])
         if d > 30 or not 150 < dense_s[i] < s[-1] - 150:
             continue
-        # the shortest ways from the node back onto the route
+        on = d < 2.0
+        # a node on the route: the route is the way through it. Otherwise the shortest ways back onto it
         best, prev, heap, ends = {start: 0.0}, {}, [(0.0, start)], []
-        while heap:
+        while heap and not on:
             far, here = heapq.heappop(heap)
             off, j = tree.query(nodes[here]["p"])
             if off < 2.0 and here != start:
@@ -69,12 +71,16 @@ def find(raw, segs):
                 if step < 90 and step < best.get(nxt, 1e9):
                     best[nxt], prev[nxt] = step, here
                     heapq.heappush(heap, (step, nxt))
-        if len(ends) < 2:
-            continue
-        ends.sort()
-        (sa, first), (sb, last) = ends[0], ends[-1]
-        if sb - sa < 15 or sb - sa > 200:
-            continue
+        if on:
+            here = float(dense_s[i])
+            sa, sb = here - 40.0, here + 40.0
+        else:
+            if len(ends) < 2:
+                continue
+            ends.sort()
+            (sa, first), (sb, last) = ends[0], ends[-1]
+            if sb - sa < 15 or sb - sa > 200:
+                continue
 
         def way(end):
             out = [end]
@@ -82,10 +88,14 @@ def find(raw, segs):
                 out.append(prev[out[-1]])
             return [nodes[k]["p"] for k in out]
 
-        into, away = way(first), way(last)[::-1]  # route to node, node to route
-        before = np.array(into)
-        after = np.array(away)
-        u = _unit(before[-1] - _at(before, _along(before), max(_along(before)[-1] - 42, 0)))
+        if on:
+            own = lambda x, y: np.stack([np.interp(np.arange(x, y, 4.0), s, raw[:, c]) for c in (0, 1)], 1)
+            before = np.concatenate([own(sa, here), [node["p"]]])
+            after = np.concatenate([[node["p"]], own(here + 4.0, sb)])
+            u = _unit(node["p"] - _at(raw, s, here - 12))
+        else:
+            before, after = np.array(way(first)), np.array(way(last)[::-1])  # route to node, node to route
+            u = _unit(before[-1] - _at(before, _along(before), max(_along(before)[-1] - 42, 0)))
         v_from = _at(raw, s, sb + 30)
         v = _unit(v_from - node["p"])
         turn = math.atan2(u[0] * v[1] - u[1] * v[0], float(u @ v))
@@ -95,18 +105,21 @@ def find(raw, segs):
         h0 = _unit(_at(raw, s, sa - 20) - _at(raw, s, sa - 80))
         h1 = _unit(_at(raw, s, sb + 80) - _at(raw, s, sb + 20))
         bend = math.atan2(h0[0] * h1[1] - h0[1] * h1[0], float(h0 @ h1))
-        if bend * turn < 0 or abs(bend) < math.radians(28):
+        if bend * turn < 0 or abs(bend) < math.radians(25):
             continue
         if not any(float(arm @ -v) > math.cos(math.radians(30)) for arm in node["arms"]):
             continue  # no road goes on the other way: a bend, not a T
         found.append({"sa": float(sa), "sb": float(sb), "path": before.tolist() + after.tolist()[1:],
-                      "node": node["p"], "u": u, "v": v, "turn": turn, "length": best[first] + best[last]})
-    found.sort(key=lambda f: f["length"])
+                      "node": node["p"], "u": u, "v": v, "turn": turn, "on": on,
+                      "length": 0.0 if on else best[first] + best[last]})
+    found.sort(key=lambda f: (not f["on"], f["length"]))
     out = []
     for f in found:
         if all(abs(f["sa"] - o["sa"]) > 200 for o in out):
             out.append(f)
     for f in sorted(out, key=lambda f: -f["sa"]):  # from the end, so that distances stay valid
+        if f["on"]:
+            continue
         s = _along(raw)
         a, b = int(np.searchsorted(s, f["sa"])), int(np.searchsorted(s, f["sb"]))
         raw = np.concatenate([raw[:a], np.array(f["path"]), raw[b:]])
@@ -124,7 +137,7 @@ def splice(line, corner, raw, radius=RADIUS):
     own_dense_s = np.arange(0, own_s[-1], 1.0)
     own = np.stack([np.interp(own_dense_s, own_s, line[:, i]) for i in (0, 1)], 1)
     nearest = lambda q: int(np.argmin(np.linalg.norm(own - q, axis=1)))
-    t = int(round(radius * math.tan(abs(corner["turn"]) / 2) + 4))
+    t = int(round(radius * math.tan(abs(corner["turn"]) / 2)))
 
     def blend(j):
         """From the smoothed line (100 m out) onto the data (50 m out and closer)."""
@@ -135,8 +148,12 @@ def splice(line, corner, raw, radius=RADIUS):
 
     before = np.array([blend(j) for j in range(n - 100, n - t + 1)])
     after = np.array([blend(j) for j in range(n + t, n + 101)])
+    # the data's vertices are rounded off; the ends of the arc keep their place and direction
+    keep = lambda m: np.where(np.arange(m) > m - 5, 200.0, 1.0)
+    before = L.smooth(before, keep(len(before)), 25.0)
+    after = L.smooth(after, keep(len(after))[::-1], 25.0)
     p0, p3 = before[-1], after[0]
-    u, v = _unit(dense[n - t] - dense[n - t - 6]), _unit(dense[n + t + 6] - dense[n + t])
+    u, v = _unit(dense[n - t] - dense[n - t - 2]), _unit(dense[n + t + 2] - dense[n + t])
     turn = math.acos(float(np.clip(u @ v, -1, 1)))
     handle = 4.0 / 3.0 * math.tan(turn / 4) * np.linalg.norm(p3 - p0) / (2 * math.sin(turn / 2))
     k = np.linspace(0, 1, 40)[:, None]

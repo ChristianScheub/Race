@@ -236,6 +236,7 @@ class Surfaces:
         extra = np.zeros(n) if widen_corner is None else widen_corner
         self.half = HALF + extra  # a metre wider a side in the sharp corners
         self.edge, self.barrier = self.edge + extra, self.barrier + extra
+        self.junction_boxes = []  # sharp corners: no lines of our own inside
         self.openings = []  # (side, first sample, last sample, points): the barrier's way around a junction arm
         self.side_union = None
         polys = []
@@ -306,7 +307,14 @@ class Surfaces:
         for at in self.marks:
             code[(s0 >= at - 1.0) & (s0 < at + 1.0)] = 3
         code = code + 4 * self.town[:-1]  # the kit draws clean asphalt up to a kerb
-        uv2 = np.stack([np.full(n - 1, MARK), code], 1)
+        half_mark = np.full(n - 1, MARK)
+        # inside a junction of a sharp corner our own lines stop: a marking half width beyond the road
+        mid = (line.xy[:-1] + line.xy[1:]) / 2
+        for lay in self.junction_boxes:
+            rel = mid - lay["node"]
+            box = (np.abs(rel @ lay["near"]) < 6.6) & (np.abs(rel @ lay["v"]) < 14.0)
+            half_mark[box], code[box] = 30.0, 2.0 + 4 * self.town[:-1][box]
+        uv2 = np.stack([half_mark, code], 1)
         for a, b in zip(cols, cols[1:]):
             q = strip(line, 0, n - 1, a * half / HALF, b * half / HALF)
             uv = np.stack([np.stack([np.full(n - 1, a), s0], 1), np.stack([np.full(n - 1, b), s0], 1),
@@ -421,7 +429,7 @@ class Surfaces:
                 nrm = np.cross(p3[t][1] - p3[t][0], p3[t][2] - p3[t][0])
                 nrm = nrm / np.linalg.norm(nrm) * np.sign(nrm[2])
                 self.m.add(int(c), "road", "sideroad", p3[t][None], nrm, uv[None],
-                           (side["width"] / 2 - 0.25, mark), ASPHALT * 1.08)
+                           (side.get("mark_half", side["width"] / 2 - 0.25), mark), ASPHALT * 1.08)
 
     # ------------------------------------------------------------------ bridges
     def build_bridges(self, dgm):

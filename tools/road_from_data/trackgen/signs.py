@@ -112,3 +112,15 @@ class Towns:
         here = s[i]
         rest = [(abs(at - here), n) for at, n in self.along if (at - here) * forward > 700]
         return ["%s %d" % (n, max(1, round(d / 1000))) for d, n in sorted(rest)[:count]]
+
+def toward(places, p, direction, spread=45.0):
+    """'Name km' of the nearest of the places that lies that way, 2 to 30 km off: for the arm of a
+    junction the route does not take."""
+    best = None
+    for name, e, n in places:
+        dx, dy = e - p[0], n - p[1]
+        d = math.hypot(dx, dy)
+        if 2000 < d < 30000 and (dx * direction[0] + dy * direction[1]) / d > math.cos(math.radians(spread)):
+            if best is None or d < best[0]:
+                best = (d, name)
+    return "%s %d" % (best[1], round(best[0] / 1000)) if best else ""

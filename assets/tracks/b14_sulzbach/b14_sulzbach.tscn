@@ -4,5 +4,5 @@
 
 [node name="Track" type="Node3D"]
 script = ExtResource("1")
-sections = PackedStringArray("res://assets/tracks/b14_mainhardt", "res://assets/tracks/b14_sulzbach", "res://assets/tracks/b14_winnenden")
+sections = Array[String](["res://assets/tracks/b14_mainhardt", "res://assets/tracks/b14_sulzbach", "res://assets/tracks/b14_winnenden"])
 start_at = Vector3(3088.303, 66.626, -3095.403)

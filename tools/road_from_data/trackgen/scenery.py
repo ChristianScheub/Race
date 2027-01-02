@@ -508,13 +508,29 @@ class Scenery:
                 p = line.at(i, surf.barrier[i] + 0.9)
                 self.items = [it for it in self.items
                               if not (it[0].startswith("sign") and math.hypot(it[1] - p[0], it[2] - p[1]) < 30)]
-                put("sign_way", p[:2], line.dir[i], ("right|" if right else "left|") + towns[0])
+                other = G.toward(self.towns_named, node, -v)  # where the road we leave goes
+                text = ("right|" if right else "left|") + towns[0]
+                if other:
+                    text += "\n" + ("left|" if right else "right|") + other
+                # nothing grows between the driver and the plate
+                for j in range(max(i - 20, 0), i):
+                    q = line.at(j, surf.barrier[j] + 0.9)
+                    self.items = [it for it in self.items
+                                  if it[0].startswith("sign") or math.hypot(it[1] - q[0], it[2] - q[1]) > 3.5]
+                put("sign_way", p[:2], line.dir[i], text)
+            # rows of red and white boards on the rail, exactly where we look on the way in
+            u = lay["u"]
+            ahead = node + u * (7.0 / max(float(-u @ near), 0.35))
+            for t in (-5.0, 0.0, 5.0):
+                p = node - near * 7.0 + v * (float((ahead - node) @ v) + t)
+                put("curve_board", p[:2], u, "right-row" if right else "left-row",
+                    z=float(surf.height(p[None])[0]))
             d = np.array([near[1], -near[0]])  # the rail's beam then faces the road
             # nothing else stands on the far side, then the rail
             for t in np.arange(-18.0, 22.0, 4.0):
                 p = node - near * 7.2 + v * t
                 self.items = [it for it in self.items
-                              if it[0].startswith("sign") or math.hypot(it[1] - p[0], it[2] - p[1]) > 3.0]
+                              if it[0].startswith("sign") or it[0] == "curve_board" or math.hypot(it[1] - p[0], it[2] - p[1]) > 3.0]
                 put("guard_rail", p, d, z=float(surf.height(p[None])[0]))
             # and the road we do not drive is closed, 18 m from the node
             d = np.array([v[1], -v[0]])
@@ -540,7 +556,10 @@ class Scenery:
 
             def off_forecourt(it):
                 rel = np.array([it[1], it[2]]) - at
-                return abs(rel @ axis) > 14.5 or abs(rel @ across) > 12.0
+                if abs(rel @ axis) > 14.5 or rel @ across > 12.0:
+                    return True
+                # no hedge or bush between the forecourt and the road either
+                return rel @ across < (-18.0 if it[0] in ("hedge", "bush", "fence", "tree_broad") else -12.0)
 
             self.items = [it for it in self.items if off_forecourt(it)]
             self.texts[("petrol_station", round(float(at[0]), 2), round(float(at[1]), 2))] = str(n % 2)

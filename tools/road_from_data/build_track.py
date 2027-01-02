@@ -127,7 +127,7 @@ def generate(cfg, cache, out):
             if side["class"] in ("primary", "secondary") and np.linalg.norm(side["xy"] - lay["node"], axis=1).min() < 12:
                 rel = side["xy"][len(side["xy"]) // 2] - lay["node"]
                 if float(rel @ -lay["v"]) > 0.7 * np.linalg.norm(rel):
-                    side["width"] = 11.0
+                    side["width"], side["mark_half"] = 11.0, R.MARK
     for lay in layouts:
         N.open_slip(line, net, lay)
     stations = forecourts(cfg, cache, line, net, town)
@@ -153,6 +153,7 @@ def generate(cfg, cache, out):
         surf.edge = surf.edge * (1 - w) + end.edge * w
         surf.barrier = surf.barrier * (1 - w) + end.barrier * w
     surf.marks = (start_s, finish_s)
+    surf.junction_boxes = layouts
     surf.build()
     surf.build_sides()
     for lay in layouts:
@@ -247,6 +248,7 @@ def generate(cfg, cache, out):
         path = os.path.join(HERE, "data", name, "line.json")
         lines.append(line.xy if name == cfg["id"] else np.array(json.load(open(path))) if os.path.exists(path) else None)
     sc.towns = G.Towns(prepare.places(cfg, cache, cfg["release"]), [x for x in lines if x is not None])
+    sc.towns_named = prepare.places(cfg, cache, cfg["release"], ("town", "city"))
     sc.islands = isles
     sc.stations, sc.corners = stations, layouts
     sc.vegetation()

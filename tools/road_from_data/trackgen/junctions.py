@@ -11,7 +11,7 @@ from scipy.spatial import cKDTree
 import geodata
 from buildings import ears
 from .mesh import linear
-from .road import HALF, KERB_COL, chunk_of
+from .road import ASPHALT, HALF, KERB_COL, MARK, chunk_of
 
 REAL_WIDTH = {"primary": 7.5, "secondary": 7.0, "tertiary": 6.5, "unclassified": 5.5, "residential": 5.5}
 PAINT = linear([225, 225, 218])
@@ -169,13 +169,48 @@ def wedges(m, line, surf, lay):
     return out
 
 
+def _fillets(m, line, surf, lay):
+    """Asphalt in the inner corners between our road and the crossing road, with a rounded edge."""
+    node, v = lay["node"], lay["v"]
+    a, b = (int(np.clip(np.searchsorted(line.s, lay["s"] + d), 0, len(line) - 1)) for d in (-45.0, 45.0))
+    ours = LineString(line.xy[a:b + 1]).buffer(HALF, cap_style="flat")
+    arm = LineString([node, node - v * 35.0]).buffer(HALF, cap_style="flat")
+    both = ours.union(arm)
+    gaps = both.buffer(9.0, quad_segs=8).buffer(-9.0, quad_segs=8).difference(both.buffer(-0.15))
+    gaps = gaps.intersection(Point(node).buffer(24.0))
+    for g in getattr(gaps, "geoms", [gaps]):
+        if g.geom_type != "Polygon" or g.area < 2.0:
+            continue
+        for x in np.arange(g.bounds[0], g.bounds[2], 3.0):
+            for y in np.arange(g.bounds[1], g.bounds[3], 3.0):
+                cell = g.intersection(shapely.box(x, y, x + 3.0, y + 3.0))
+                for piece in getattr(cell, "geoms", [cell]):
+                    if piece.geom_type != "Polygon" or piece.area < 0.05:
+                        continue
+                    ring = np.array(shapely.geometry.polygon.orient(piece).exterior.coords)[:-1]
+                    z = surf.height(ring) + 0.009
+                    _, s, _ = line.project(np.array(piece.centroid.coords))
+                    for tri in ears(ring - ring[0]):
+                        t = list(tri)
+                        m.add(chunk_of(min(max(float(s[0]), 0), line.s[-1])), "road", "road",
+                              np.column_stack([ring[t], z[t]])[None], (0, 0, 1), np.stack(
+                                  [np.full(3, 1.8), (ring[t] - node) @ v], 1)[None], (30.0, 2.0), ASPHALT)
+
+
 def through_road(m, line, surf, lay):
-    """The crossing road's centre and edge lines run straight over the node: this is what makes the
-    T. Also the barrier's way around the arm we do not drive."""
+    """Inside the junction the crossing road has the say: its lines run over the node (broken across
+    our mouth), the inner corners are paved round. Also the barrier's way around the arm we do not drive."""
     node, v, near = lay["node"], lay["v"], lay["near"]
-    _paint(m, surf, line, [node + v * t for t in np.arange(-30.0, 26.0, 6.0)], v, 3.0, 0.14)
-    for side in (1, -1):
-        _paint(m, surf, line, [node + near * 5.05 * side + v * t for t in np.arange(-30.0, 28.0, 2.0)], v, 2.02, 0.14)
+    _paint(m, surf, line, [node + v * t for t in np.arange(-9.0, 12.0, 6.0)], v, 3.0, 0.14)
+    edge = MARK - 0.27
+    _paint(m, surf, line, [node - near * edge + v * t for t in np.arange(-9.0, 14.0, 2.0)], v, 2.02, 0.12)
+    for t in np.arange(-9.0, 14.0, 1.0):
+        p = node + near * edge + v * t
+        i, _, lat = line.project(p[None])
+        ours = abs(lat[0]) < surf.half[i[0]] - 0.4
+        if not ours or int(round(t)) % 2 == 0:
+            _paint(m, surf, line, [p], v, 0.5 if ours else 1.02, 0.12)
+    _fillets(m, line, surf, lay)
     outer, u = lay["outer"], lay["u"]
     back = -v  # along the arm we do not take
     left = np.array([-u[1], u[0]]) * (-outer)
