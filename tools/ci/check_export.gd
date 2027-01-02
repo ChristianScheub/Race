@@ -31,7 +31,8 @@ func _check(track: Dictionary) -> bool:
 	for slot: Dictionary in track["start_grid"]:
 		places.append(slot["pos"])
 	var line: Array = track["centerline"]
-	for i: int in range(0, line.size(), STEP):
+	# the very first and last point lie exactly on the edge of the built ground
+	for i: int in range(1, line.size() - 1, STEP):
 		places.append(line[i])
 	var holes: int = 0
 	var first: Variant = null
