@@ -90,6 +90,8 @@ def agreement(P):
     same = [de(a[0], b[0]) for q in P.values() for a, b in itertools.combinations(q.values(), 2)]
     rnd = random.Random(3)
     hs = list(P)
+    if len(hs) < 2 or not same:    # too few houses seen from two drives to compare
+        return 0.0, 0.0, 0
     other = []
     for _ in range(4000):
         a, b = rnd.sample(hs, 2)
