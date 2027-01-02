@@ -222,7 +222,7 @@ func _draw(key: Array) -> MultiMeshInstance3D:
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if shadow \
 			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# small things without a coarse stand-in cast their own
-	if not shadow and key[0] in ["lamp", "traffic_light", "guard_rail", "power_pole"]:
+	if not shadow and key[0] == "guard_rail":
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(node)

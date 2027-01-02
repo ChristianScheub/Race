@@ -118,10 +118,11 @@ void fragment() {
 	// the inner edge of the casement catches shade: it reads as a profile with depth
 	float bevel = 1.0 - 0.45 * smoothstep(0.045, 0.062, rim) * border;
 	inside *= mix(0.55, 1.0, smoothstep(0.07, 0.12, rim));
-	ALBEDO = mix(vec3(0.012), vec3(0.62, 0.63, 0.61) * bevel, frame) * shade * mix(0.6, 1.0, COLOR.a);
-	ROUGHNESS = mix(0.03, 0.4, frame);
-	SPECULAR = mix(0.9, 0.35, frame);
-	METALLIC = 0.0;
+	ALBEDO = mix(vec3(0.24, 0.29, 0.34), vec3(0.62, 0.63, 0.61) * bevel, frame) * shade * mix(0.6, 1.0, COLOR.a);
+	ROUGHNESS = mix(0.02, 0.4, frame);
+	SPECULAR = mix(1.0, 0.35, frame);
+	// panes are coated: they mirror the sky and the houses opposite clearly
+	METALLIC = mix(0.55, 0.0, frame);
 	// old panes are never quite flat
 	vec2 wobble = texture(wear_map, p * 0.6 + seed * 3.0).bg - 0.5;
 	NORMAL = normalize(NORMAL + (t * (wobble.x * 0.06 + (r1 - 0.5) * 0.03) + b * (wobble.y * 0.06 + (r2 - 0.5) * 0.03)) * (1.0 - frame));

@@ -254,6 +254,21 @@ Measured on the generated B14 (kit share and track together, software GPU, views
 Low 58-112k / 0 / 32-80; High 155-263k / 51-205k / 41-92; Ultra 310-360k / 220-370k / 46-92; texture
 memory about 150 MB. The village view exceeds the High shadow target.
 
+### Second round on the real B14
+
+![Before and after](previews/open_road/b14_round2_villages.jpg)
+
+- **Measured house colours vanished** although the data had them: AgX compresses pastels towards grey, and the
+  plaster scan added large blotches. Filmic tone mapping, an almost flat plaster and a little extra saturation
+  bring them back.
+- Roof scans must be almost colourless, or their orange overrides dark measured roofs.
+- `day` is now broken cloud with sun, `day_overcast` keeps the heavy sky with very soft shadows.
+- Check the vertex colours in the packed chunks before blaming the generator.
+
+Still looks fake: leaf clumps at the kerb are crisp and large, some lie on paving where instances are placed
+there; halls are plain grey; ground around houses is flat and featureless; pale slopes read as plastic; long
+straight house shadows have hard corners; night has no falling rain.
+
 ## 7. Working with few tokens
 
 - Write programs and run them. The two probes cost about 400,000 tokens together, almost all for writing, looking and fixing. Generating itself costs none.
