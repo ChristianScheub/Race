@@ -1,6 +1,6 @@
 extends RefCounted
 ## Street furniture of the kit, built by rule: unbranded cars, signs, lamps, traffic lights, guard
-## rails, fences, bins and wooden poles. See kit.gd for the conventions of position and yaw.
+## rails, garden fences and walls, bins and wooden poles. See kit.gd for the conventions of position and yaw.
 
 const Geo := preload("geo.gd")
 const Surfaces := preload("surfaces.gd")
@@ -18,6 +18,8 @@ static func variants(kind: String) -> int:
 		"sign_round", "sign_triangle", "sign_rect":
 			return 4
 		"bin":
+			return 3
+		"fence":
 			return 3
 	return 1
 
@@ -113,6 +115,9 @@ static func _textured(slot: String) -> Material:
 ## Materials that change with the preset.
 static func set_preset(preset: String) -> void:
 	var night := preset == "night_rain"
+	for name: String in _materials:
+		if name.begins_with("surface_"):
+			Surfaces.set_preset(_materials[name], preset)
 	for name: String in ["lamp_lens", "signal_green", "signal_red"]:
 		if _materials.has(name):
 			var m: StandardMaterial3D = _materials[name]
@@ -138,7 +143,7 @@ static func mesh(kind: String, lod: int, variant: int) -> Mesh:
 		"guard_rail":
 			_guard_rail(result)
 		"fence":
-			_fence(result)
+			_fence(result, variant)
 		"bin":
 			_bin(result, variant)
 		"power_pole":
@@ -288,14 +293,42 @@ static func _guard_rail(result: ArrayMesh) -> void:
 	g.commit(result, _galvanised())
 
 
-## 2 m of weathered wooden fence along Z: one post, two round rails.
-static func _fence(result: ArrayMesh) -> void:
+## 2 m of garden boundary along Z, as usual in German villages: 0 Jaegerzaun (crossed slats),
+## 1 picket fence, 2 metal bars on a concrete plinth. No walls: the generator's lines still step down
+## slopes and cross pavements, where a solid wall looks like loose blocks.
+static func _fence(result: ArrayMesh, variant: int) -> void:
 	var g := Geo.new()
-	var wood := Color(1.7, 1.55, 1.3)
-	g.tube(Vector3(0, -0.05, -0.98), Vector3(0.01, 1.12, -0.98), 0.065, 0.055, 7, wood, 0.0, true)
-	for y: float in [0.55, 0.98]:
-		g.tube(Vector3(0.06, y, -1.02), Vector3(0.06, y + 0.012, 1.02), 0.048, 0.045, 6, wood.lightened(0.1))
-	g.commit(result, load(DIR + "plants.gd").bark_material())
+	match variant:
+		0:
+			var wood := Color(0.2, 0.11, 0.055)
+			for i: int in 11:
+				var z := -1.0 + i * 0.2
+				for lean: float in [-1.0, 1.0]:
+					var turn := Basis(Vector3.RIGHT, lean * 0.62)
+					g.box(Vector3(lean * 0.012, 0.52, z), Vector3(0.022, 0.92, 0.045), wood, turn)
+			for y: float in [0.26, 0.74]:
+				g.box(Vector3(0.04, y, 0.0), Vector3(0.03, 0.07, 2.0), wood * 0.8)
+			g.box(Vector3(0.07, 0.5, -0.98), Vector3(0.09, 1.04, 0.09), wood * 0.7)
+			g.commit(result, _textured("timber"))
+		1:
+			var paint := Color(0.62, 0.6, 0.55)
+			for i: int in 14:
+				var z := -0.93 + i * 0.143
+				g.box(Vector3(0.0, 0.52, z), Vector3(0.022, 0.92, 0.075), paint * (0.9 + 0.1 * (i % 3) * 0.5))
+				g.box(Vector3(0.0, 1.0, z), Vector3(0.022, 0.05, 0.04), paint)
+			for y: float in [0.28, 0.76]:
+				g.box(Vector3(0.028, y, 0.0), Vector3(0.035, 0.07, 2.0), paint * 0.8)
+			g.box(Vector3(0.06, 0.54, -0.98), Vector3(0.08, 1.12, 0.08), paint * 0.85)
+			g.commit(result, _textured("concrete"))
+		2:
+			g.box(Vector3(0.0, 0.1, 0.0), Vector3(0.22, 0.32, 2.0), Color(0.22, 0.215, 0.2))
+			g.box(Vector3(0.0, 0.62, -0.97), Vector3(0.2, 0.9, 0.2), Color(0.25, 0.235, 0.21))
+			g.commit(result, _textured("concrete"))
+			for i: int in 13:
+				g.box(Vector3(0.0, 0.62, -0.8 + i * 0.143), Vector3(0.018, 0.74, 0.018), Color.WHITE)
+			for y: float in [0.34, 0.93]:
+				g.box(Vector3(0.0, y, 0.07), Vector3(0.028, 0.035, 1.86), Color.WHITE)
+			g.commit(result, _black())
 
 
 static func _bin(result: ArrayMesh, variant: int) -> void:

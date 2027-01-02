@@ -112,6 +112,16 @@ void fragment() {
 	float rim = min(min(p.x, w - p.x), min(p.y, h - p.y));
 	float border = 1.0 - smoothstep(0.066, 0.074, rim);
 	float frame = max(post, border);
+	// some houses have divided lights: thin bars across both casements
+	float house = fract(UV2.x * 41.3);
+	if (house < 0.38 && w > 0.5) {
+		float rows = h > 1.2 ? 3.0 : 2.0;
+		float bar = 1.0 - smoothstep(0.012, 0.018, abs(fract(p.y / h * rows + 0.5) - 0.5) * h / rows);
+		if (house < 0.16) {
+			bar = max(bar, 1.0 - smoothstep(0.012, 0.018, abs(abs(p.x - w * 0.5) - w * 0.25)));
+		}
+		frame = max(frame, bar * (1.0 - smoothstep(0.004, 0.02, fwidth(p.x))));
+	}
 	// the reveal shades the top and one side of the pane
 	float shade = mix(0.55, 1.0, smoothstep(0.0, 0.22, h - p.y)) * mix(0.75, 1.0, smoothstep(0.0, 0.12, p.x));
 

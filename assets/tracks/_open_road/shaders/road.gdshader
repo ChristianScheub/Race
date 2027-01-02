@@ -2,7 +2,8 @@ shader_type spatial;
 // Asphalt of a German country road: scanned aggregate, wheel tracks, repairs, cracks, the seam
 // in the middle, manhole covers, grit along the edges and worn markings. When wet, puddles and the
 // mirrored street lamps are computed from their known positions (no screen space needed).
-// UV.x metres from the centre line, UV.y metres along. UV2.x half width, UV2.y centre line style.
+// UV.x metres from the centre line, UV.y metres along. UV2.x half width, UV2.y centre line style
+// (0 dashed, 1 solid, 2 none, 3 start; + 4 where a kerb borders the road).
 
 #include "frame.gdshaderinc"
 #include "gravel.gdshaderinc"
@@ -30,7 +31,8 @@ void fragment() {
 	float across = UV.x;
 	float along = UV.y;
 	float half_w = UV2.x > 0.5 ? UV2.x : 3.5;
-	float side = across < 0.0 ? -1.0 : 1.0;
+	float built_up = step(3.5, UV2.y);
+	float style = UV2.y - 4.0 * built_up;
 	vec2 uv = vec2(across, -along) / 3.0;
 	vec3 scan = texture(albedo_map, uv).rgb * 2.0;
 	vec4 wide = texture(wear_map, vec2(across / 13.0, along / 17.0));
@@ -81,8 +83,8 @@ void fragment() {
 	float edge = smoothstep(half_w - 0.55, half_w - 0.02, abs(across) + (fine.g - 0.5) * 0.5);
 	colour = mix(colour, vec3(0.12, 0.1, 0.075) * (0.4 + fine.a * 1.2), edge * 0.45);
 	// outside the marked carriageway the asphalt crumbles into the gravel of the verge
-	float ragged_edge = abs(across) - half_w + (fine.g - 0.5) * 0.9 + (wide.a - 0.5) * 0.3;
-	float loose = UV2.x > 0.5 ? smoothstep(0.15, 0.65, ragged_edge) : 0.0;
+	float ragged_edge = abs(across) - half_w - 0.3 + (fine.g - 0.5) * 1.1 + (wide.a - 0.5) * 0.5;
+	float loose = UV2.x > 0.5 ? smoothstep(0.15, 0.4, ragged_edge) * (1.0 - built_up) : 0.0;
 	vec3 here = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	colour = mix(colour, shoulder_gravel(gravel_map, here.xz, wide.g), loose);
 
@@ -91,17 +93,17 @@ void fragment() {
 	float ragged = (fine.a - 0.5) * 0.012;
 	float edge_paint = line_at(abs(across) + ragged, half_w - 0.27, 0.06, soft);
 	float centre = line_at(across + ragged, 0.0, 0.06, soft);
-	if (UV2.y < 0.5) {
+	if (style < 0.5) {
 		float m = mod(along, 9.0);
 		float s = max(fwidth(along), 0.004);
 		centre *= smoothstep(0.0, s, m) * (1.0 - smoothstep(3.0 - s, 3.0 + s, m));
-	} else if (UV2.y > 1.5) {
+	} else if (style > 1.5) {
 		centre = 0.0;
 	}
 	float paint = max(edge_paint, centre) * markings;
 	// start and finish: a chequered strip across the whole carriageway
 	float board = 0.0;
-	if (UV2.y > 2.5) {
+	if (style > 2.5) {
 		centre = 0.0;
 		vec2 square = floor(vec2(across + half_w, along) / 0.6);
 		board = step(abs(across), half_w - 0.3);

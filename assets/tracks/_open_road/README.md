@@ -15,7 +15,8 @@ metal, concrete.
 - `UV2.x` random value 0..1 per house, `UV2.y` height above ground in metres.
 - `road` / `sideroad`: `UV.x` metres from the centre line (positive = right of the route),
   `UV.y` metres along the route. `UV2.x` = half width of the carriageway in metres (0 = 3.5),
-  `UV2.y` = centre line: 0 dashed, 1 solid, 2 none.
+  `UV2.y` = centre line: 0 dashed, 1 solid, 2 none;
+  add 4 where a kerb borders the road (no gravel at the asphalt edge there).
 - `glass`: `UV` in metres from the window's lower left corner; `COLOR.r` = window width / 4,
   `COLOR.g` = window height / 4 (used to hang curtains and blinds).
 
