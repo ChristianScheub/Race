@@ -51,6 +51,8 @@ func _run() -> void:
 		var view: Array = views[name]
 		camera.fov = view[2]
 		camera.look_at_from_position(view[0], view[1])
+		if preset == "night_rain":
+			_headlights(camera)
 		for i: int in 8:
 			await process_frame
 		await RenderingServer.frame_post_draw
@@ -64,6 +66,23 @@ func _run() -> void:
 				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576.0,
 				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576.0])
 	quit()
+
+
+## Stand-in for the player car's headlights, so that the night is judged as it will be driven.
+func _headlights(camera: Camera3D) -> void:
+	if camera.get_child_count() > 0:
+		return
+	for x: float in [-0.65, 0.65]:
+		var light := SpotLight3D.new()
+		light.light_color = Color(0.92, 0.95, 1.0)
+		light.light_energy = 14.0
+		light.spot_range = 45.0
+		light.spot_angle = 26.0
+		light.spot_attenuation = 0.7
+		light.light_specular = 0.2
+		camera.add_child(light)
+		light.position = Vector3(x, -0.7, -1.5)
+		light.rotation_degrees.x = -3.0
 
 
 func _geo(slot: String) -> Geo:
@@ -227,8 +246,10 @@ func _village() -> void:
 	while d < 160.0:
 		_item("fence", -6.1, d, 0.0)
 		d += 2.0
-	for at: float in [118.0, 150.0, 185.0]:
+	for at: float in [118.0, 150.0, 185.0, 215.0]:
 		_item("lamp", -4.6, at, -90.0)
+	for at: float in [134.0, 168.0, 200.0]:
+		_item("lamp", 4.3, at, 90.0)
 	_item("car_parked", -8.0, 136.0, 90.0, 1.0, Color(0.5, 0.52, 0.55))
 	_item("car_parked", 2.0 - 4.0, 176.0, 180.0, 1.0, Color(0.35, 0.02, 0.02))
 	_item("bin", -5.9, 137.5, 90.0)

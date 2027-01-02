@@ -92,8 +92,17 @@ void fragment() {
 		centre = 0.0;
 	}
 	float paint = max(edge_paint, centre) * markings;
+	// start and finish: a chequered strip across the whole carriageway
+	float board = 0.0;
+	if (UV2.y > 2.5) {
+		centre = 0.0;
+		vec2 square = floor(vec2(across + half_w, along) / 0.6);
+		board = step(abs(across), half_w - 0.3);
+		paint = mix(paint, mod(square.x + square.y, 2.0), board);
+	}
 	float worn = smoothstep(0.08, 0.5, fine.a * 0.5 + scan.g * 0.28 + wide.g * 0.3 - track * 0.12);
 	paint *= mix(0.45, 0.95, worn) * (1.0 - crack * 0.7);
+	colour = mix(colour, vec3(0.018), board * step(paint, 0.01) * 0.85);
 	colour = mix(colour, vec3(0.52, 0.52, 0.49) * (0.75 + 0.25 * scan.g) * (0.85 + 0.3 * drag.b), paint);
 
 	float rough = 0.86 - 0.14 * track - 0.1 * repair - 0.18 * paint - 0.3 * cover - 0.2 * oil + (scan.g - 1.0) * 0.1;
@@ -129,6 +138,8 @@ void fragment() {
 		float spread_side = mix(0.0011, 0.00008, puddle);
 		float spread_up = mix(0.03, 0.0012, puddle);
 		float shine = 0.0;
+		// ripples and the coarse stones tear the mirror image into flecks
+		vec2 ripple = texture(normal_map, uv * 2.7).rg - 0.5 + (texture(wear_map, vec2(across, along) / 1.9).bg - 0.5) * 0.5;
 		for (int i = 0; i < lamp_count; i++) {
 			vec3 to_lamp = lamps[i] - world;
 			float far_sq = dot(to_lamp, to_lamp);
@@ -137,12 +148,13 @@ void fragment() {
 			}
 			to_lamp *= inversesqrt(far_sq);
 			vec2 flat_dir = normalize(to_lamp.xz);
-			float turn = heading.x * flat_dir.y - heading.y * flat_dir.x + n.x * 0.05 * (1.0 - puddle);
-			float rise = ray.y - to_lamp.y + n.y * 0.22 * (1.0 - puddle);
+			float turn = heading.x * flat_dir.y - heading.y * flat_dir.x + ripple.x * mix(0.11, 0.01, puddle);
+			float rise = ray.y - to_lamp.y + ripple.y * mix(0.5, 0.04, puddle);
 			shine += step(0.0, dot(heading, flat_dir)) * exp(-turn * turn / spread_side - rise * rise / spread_up)
 					/ (1.0 + far_sq / 2500.0);
 		}
 		float fresnel = 0.25 + 0.75 * pow(1.0 - max(eye.y, 0.0), 4.0);
-		EMISSION = lamp_colour * shine * fresnel * wetness * mix(1.3, 3.0, puddle);
+		float patchy = smoothstep(0.25, 0.75, fine.a * 0.6 + wide.g * 0.5);
+		EMISSION = lamp_colour * shine * fresnel * wetness * mix(0.35 + 2.0 * patchy, 3.0, puddle);
 	}
 }

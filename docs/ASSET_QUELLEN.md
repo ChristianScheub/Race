@@ -134,7 +134,7 @@ work, built by rule; the sign faces are our own drawings of standard German road
 | https://polyhaven.com/a/grass_medium_01 | Rob Tuytel, Rico Cilliers | CC0 | verge and meadow grass |
 | https://polyhaven.com/a/nettle_plant | Rob Tuytel, Rico Cilliers | CC0 | herbs |
 | https://polyhaven.com/a/bark_brown_02 | Rob Tuytel | CC0 | trunks |
-| https://polyhaven.com/a/asphalt_02 | Rob Tuytel | CC0 | road |
+| https://polyhaven.com/a/asphalt_pit_lane | Dimitrios Savva | CC0 | road |
 | https://polyhaven.com/a/white_plaster_02 | Rob Tuytel | CC0 | plaster |
 | https://polyhaven.com/a/rustic_stone_wall_02 | Amal Kumar | CC0 | stone walls |
 | https://polyhaven.com/a/red_brick_03 | Rob Tuytel | CC0 | brick |

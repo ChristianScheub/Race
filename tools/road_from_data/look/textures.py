@@ -140,7 +140,7 @@ SURFACES = {
     "gravel": ("gravel_floor_02", 512, 512, 0.6, 0.6),
     "grass": ("leafy_grass", 1024, 512, 1.0, 0.7),
     "soil": ("forrest_ground_01", 512, 512, 1.0, 0.6),
-    "asphalt": ("asphalt_02", 1024, 1024, 0.25, 0.85),
+    "asphalt": ("asphalt_pit_lane", 1024, 1024, 0.15, 0.85),
 }
 
 

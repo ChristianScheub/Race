@@ -42,3 +42,11 @@ contact shading. Conventions for position, yaw, scale and tint are documented at
 `tools/road_from_data/look/build.sh <cache> <godot>` downloads the Poly Haven scans (CC0) and writes
 `tex/`. `tools/road_from_data/look/render.sh <out> [day|night_rain] [views] [godot]` renders the test road
 (`testscene.gd`) with the Mobile renderer.
+
+## Night
+
+`apply_lighting(root, "night_rain")` must be called after the instances are placed (it needs the lamp
+positions). It wets all surfaces, mirrors the 24 nearest lamps in the road, moves 6 spot lights and halos
+along with the camera and adds drops on the lens. `Kit.set_lens_drops(root, false)` switches the drops off;
+make it a setting. The player car's headlights are the car's business. Call `apply_lighting` again with
+"day" to switch back.

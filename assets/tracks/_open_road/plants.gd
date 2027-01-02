@@ -226,8 +226,8 @@ static func _broadleaf(wood: Geo, leaves: Geo, rng: RandomNumberGenerator, lod: 
 			wood.tube(bend, clumps[i], thick * 0.65, thick * 0.2, 5 if lod == 0 else 3,
 					bark.darkened(0.25))
 	var cells: Array = p["cells"]
-	var total: int = p["cards"] if lod == 0 else p["cards"] / 4
-	var grow := 1.0 if lod == 0 else 1.75
+	var total: int = p["cards"] if lod == 0 else p["cards"] / 3
+	var grow := 1.0 if lod == 0 else 1.5
 	for i: int in total:
 		var which := i % clumps.size()
 		var c: Vector3 = clumps[which]

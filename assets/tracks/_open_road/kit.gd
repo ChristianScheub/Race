@@ -20,6 +20,7 @@ const Plants := preload("plants.gd")
 const Props := preload("props.gd")
 const Surfaces := preload("surfaces.gd")
 const Lighting := preload("lighting.gd")
+const Night := preload("night.gd")
 
 const SLOTS: PackedStringArray = ["road", "sideroad", "pavement", "kerb", "ground",
 		"plaster", "stone", "brick", "timber", "cladding", "roof_tile", "roof_flat",
@@ -76,6 +77,8 @@ static func add_instances(parent: Node3D, instances: Array, chunk: float = 24.0)
 		var yaw: float = deg_to_rad(float(item.get("yaw", 0.0)))
 		var size: float = float(item.get("scale", 1.0))
 		var pick: int = hash(Vector3i((at * 10.0).round())) % variants(kind)
+		if kind == "grass" and size < 0.75:
+			pick = 0
 		var basis := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size)
 		var cell := Vector2i(floori(at.x / chunk), floori(at.z / chunk))
 		var key := [kind, posmod(pick, variants(kind)), cell]
@@ -140,7 +143,8 @@ static func _multimesh(source: Mesh, list: Array) -> MultiMeshInstance3D:
 	return node
 
 
-## Adds sky, sun, fog and grading below track_root. preset: "day" or "night_rain".
+## Adds sky, sun, fog and grading below track_root. preset: "day" or "night_rain". Call it after
+## the instances are placed, so that the night knows where the lamps are.
 static func apply_lighting(track_root: Node3D, preset: String) -> void:
 	for slot: String in SLOTS:
 		Surfaces.set_preset(material(slot), preset)
@@ -148,4 +152,24 @@ static func apply_lighting(track_root: Node3D, preset: String) -> void:
 	for plant: ShaderMaterial in [Plants.leaf_material(), Plants.bark_material()]:
 		plant.set_shader_parameter("wetness", wet)
 	Props.set_preset(preset)
-	Lighting.apply(track_root, preset)
+	var holder: Node3D = Lighting.apply(track_root, preset)
+	if preset == "night_rain":
+		var night := Night.new()
+		night.lamps = _lamps_below(track_root)
+		for slot: String in ["road", "sideroad"]:
+			night.road_materials.append(material(slot) as ShaderMaterial)
+		holder.add_child(night)
+
+
+## Rain drops on the camera lens in the night preset; a setting, so that players can switch it off.
+static func set_lens_drops(track_root: Node3D, on: bool) -> void:
+	var drops := track_root.find_child("KitLens", true, false) as CanvasLayer
+	if drops != null:
+		drops.visible = on
+
+
+static func _lamps_below(node: Node) -> PackedVector3Array:
+	var all: PackedVector3Array = node.get_meta("kit_lamps", PackedVector3Array())
+	for child: Node in node.get_children():
+		all.append_array(_lamps_below(child))
+	return all
