@@ -90,6 +90,11 @@ func test_light_and_rain_in_a_tunnel() -> void:
 	assert_almost(tunnels.depth_at(path.distance_of(60) - 1.0), 0.0)
 	assert_almost(tunnels.depth_at(path.distance_of(60) + 7.5), 0.5, 0.01)
 	assert_almost(tunnels.depth_at(middle), 1.0)
+	var lamps: PackedVector3Array = tunnels.lamps_near(middle, 4)
+	assert_eq(lamps.size(), 4)
+	for lamp: Vector3 in lamps:
+		assert_almost(path.project(lamp)["distance"], Tunnels.HEIGHT_M - 0.5, 0.1)
+	assert_eq(tunnels.lamps_near(path.distance_of(400), 4).size(), 0)
 	var environment: Environment = (race.find_children("*", "WorldEnvironment", true, false)[0] as WorldEnvironment).environment
 	var outside: float = environment.ambient_light_energy
 	var player: Racer = race.get("player")

@@ -25,6 +25,7 @@ static func compose(entry: Dictionary, load_stage: Callable) -> String:
 		if line.is_empty():
 			entry["start_grid"] = data["start_grid"]
 			entry["road_width_m"] = data["road_width_m"]
+			entry["kit"] = data.get("kit", "")
 		else:
 			var cut: int = _nearest(line, next[0][0], next[0][2])
 			if _gap(line[cut], next[0]) > MAX_GAP_M:

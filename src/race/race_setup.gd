@@ -21,7 +21,7 @@ const MAX_OPPONENTS: int = 7
 
 ## Tracks built with the road kit can also be driven at night in the rain.
 static func has_night(track: Dictionary) -> bool:
-	return str(track.get("id", "")).begins_with("b14_")
+	return str(track.get("kit", "")) == "open_road"
 
 
 ## Modes that make sense on a track of this type ("circuit" or "sprint").

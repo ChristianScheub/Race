@@ -47,6 +47,16 @@ One line in `data/tracks/b14_long.json`, in driving order:
 Single stages use the same world and the origin shift, but all their rivals stay real cars. The world streams only
 after `prepare()`, which the race calls; tools and tests that just load the scene get the whole road.
 
+## Optional keys in a stage file
+
+- `"kit": "open_road"`: a generated road; offers night and rain, and the export check drives along it.
+- `"tunnels": [{"from": 812, "to": 1043, "height_m": 5.2}]`: first and last centreline point under the roof.
+  `src/race/tunnels.gd` dims sun, sky light and lens drops inside, hangs lamps every 16 m and switches the player's
+  headlights on. The long race shifts the numbers itself. Underpasses shorter than 30 m need no entry. Known
+  weakness: the light changes for the whole picture, so the day beyond the exit looks too dim.
+- Bridges need no key: 4.6 m clear height, and the centreline is the raced surface. Cars more than 3 m below it are
+  put back.
+
 ## Checks
 
 ```
