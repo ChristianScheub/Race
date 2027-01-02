@@ -37,7 +37,7 @@ func _run() -> void:
 	var env: String = (_track["model"] as String).get_basename() + "_env.tscn"
 	root.add_child((load(env) as PackedScene).instantiate())
 	root.add_child(_camera)
-	_camera.far = 900.0
+	_camera.far = 2500.0
 	_camera.make_current()
 	var spots: Array = []
 	for i: int in range(3, args.size()):

@@ -102,14 +102,12 @@ Tiles: UTM 32N (EPSG:25832), `<E>` odd km, `<N>` even km. Baden-Württemberg onl
   - Pushing the centre line away from houses creates kinks of 11 m radius; they have to be eased afterwards.
   - Aerial photo colours are too bright as ground colour; they are darkened by 0.68.
   - Long straights reach speeds no other track has; the AI weaved there until its steering got a damping term.
-- Quality levels: the track switches how far chunks, ground and house details reach (`LEVELS` in
-  `streamed_track.gd`); the kit scales plants, furniture and shadows itself. `check_track.py` measures high and low
-  from positions every 100 m: high p95 342k visible and 71k shadow triangles, median 151 draw calls (worst 231);
-  low p95 96k visible, no shadows, median 88 draw calls. Its own meshes loaded at once: about 21 MB (kit textures
-  not counted).
-- Size 25 MB for 10.1 km (2.5 MB per km) plus the kit; generating takes about 14 s per km once the data is cached.
-- Not checked: nothing was measured on a phone; collision, picture and frame rate only in headless runs and software
-  rendering. Rail tracks and water are not drawn. Road widths of the main road are not taken from data (Overture has none).
+- Horizon: DGM1 thinned to 25 m out to 2.8 km (`prepare_far.py`), forest, field and settlement polygons from Overture,
+  woods raised into a canopy (`trackgen/horizon.py`, about 42,000 triangles, always loaded).
+- Guard rails only above drops and outside curves; elsewhere the invisible wall stands 2 m further out behind grass,
+  a ditch and marker posts. The start moves up to 300 m to avoid a dark wood.
+- Measured on "high" from positions every 100 m: p95 371k visible and 66k shadow triangles, median 169 draw calls;
+  "low" 125k visible, no shadows. 28 MB for 9.8 km race length. Nothing measured on a phone.
 
 ## 5c. Phase 2: the whole route (ordered, not started)
 

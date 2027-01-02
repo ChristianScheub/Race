@@ -7,10 +7,13 @@ import argparse, json, math, os, shutil, subprocess, sys, time
 
 import numpy as np
 import shapely
+from scipy.spatial import cKDTree
 from shapely.ops import unary_union
 
 import geodata
 import prepare
+import prepare_far
+from trackgen import horizon as Z
 from trackgen import houses as H
 from trackgen import line as L
 from trackgen import road as R
@@ -70,7 +73,11 @@ def generate(cfg, cache, out):
     finish_s = line.s[-1] - cfg["finish_before_end_m"]
 
     # --- road
-    surf = R.Surfaces(line, net, town, m, cfg)
+    near_house = np.zeros(len(line), bool)
+    dots = cKDTree(np.array([h.c[:2] for h in houses]))
+    near_house[[i for i, x in enumerate(dots.query_ball_point(line.xy, 18.0)) if x]] = True
+    surf = R.Surfaces(line, net, town, m, cfg, R.rails(line, town, data.dgm), near_house)
+    start_s = open_start(data, line, start_s)
     surf.marks = (start_s, finish_s)
     surf.build()
     surf.build_sides()
@@ -84,6 +91,11 @@ def generate(cfg, cache, out):
     strtree = shapely.STRtree(footprints)
     union = unary_union(footprints)
     shapely.prepare(union)
+    ground_tris, ground_holes, ground = T.build(line, surf, data, m, union)
+    log("terrain %d triangles" % ground_tris)
+    far = prepare_far.prepare_far(cfg, cache, info["line"], log)
+    log("horizon %d triangles" % Z.build(line, far["work"], m))
+    wall_gaps = 0
     stats = {"near": 0, "mid": 0, "dist": 0, "dropped": 0}
     side_lines = [shapely.LineString(s["xy"]) for s in net.sides] + [shapely.LineString(line.xy)]
     side_tree = shapely.STRtree(side_lines)
@@ -99,6 +111,10 @@ def generate(cfg, cache, out):
             stats["dropped"] += 1
             continue
         built.append(h)
+        h.settle(ground)
+        for w in h.walls:
+            if "ground" in w:
+                wall_gaps += int((w["ground"][1] < 0.45).sum())
         cell = int(min(max(s[0], 0), line.s[-1]) // HOUSE_CELL)
         chunk = R.chunk_of((cell + 0.5) * HOUSE_CELL)
 
@@ -140,8 +156,6 @@ def generate(cfg, cache, out):
             stats["dist"] += 1
     log("houses", stats)
 
-    ground_tris, ground = T.build(line, surf, data, m, union)
-    log("terrain %d triangles" % ground_tris)
 
     sc = S.Scenery(line, surf, data, built, union, m, ground)
     sc.start_s = start_s
@@ -160,8 +174,22 @@ def generate(cfg, cache, out):
     json.dump({"houses": stats, "instances": kinds, "bridges": bridges, "overpasses": over,
                "length_m": float(line.s[-1]), "race_m": float(finish_s - start_s),
                "built_up_share": float(town.mean())}, open(out + "/stats.json", "w"), indent=1)
-    check_input(out, line, surf, built, sc.items, frame, start_s, finish_s)
+    check_input(out, line, surf, built, sc.items, frame, start_s, finish_s, ground_holes, wall_gaps)
     log("generated %d triangles" % m.triangles())
+
+
+def open_start(data, line, wanted):
+    """The first place from `wanted` on, within 300 m, where no wood darkens the start grid."""
+    best = None
+    for s in np.arange(wanted, wanted + 301.0, 20.0):
+        i = np.nonzero((line.s > s - 45) & (line.s < s + 25))[0]
+        pts = np.concatenate([line.xy[i] + line.right[i] * off for off in (-16, -11, -8, 8, 11, 16)])
+        cover = float((data.dom(pts[:, 0], pts[:, 1]) - data.dgm(pts[:, 0], pts[:, 1]) > 4.0).mean())
+        if cover < 0.15:
+            return float(s)
+        if best is None or cover < best[0]:
+            best = (cover, float(s))
+    return best[1]
 
 
 def pitch_of(item, line, ground):
@@ -272,6 +300,11 @@ def export(cfg, out, line, frame, m, items, surf):
     collide = [[] for _ in chunks]
     # far houses need few materials, which saves draw calls: the colour is in the vertices anyway
     merged = {}
+    horizon = []
+    for (c, node, slot), lists in list(m.parts.items()):
+        if c < 0:
+            horizon.append((node, slot, np.concatenate(lists)))
+            del m.parts[(c, node, slot)]
     for (c, node, slot), lists in m.parts.items():
         level = node.split("_")[0]
         if level == "mid":
@@ -316,20 +349,32 @@ def export(cfg, out, line, frame, m, items, surf):
         chunks[c]["instances"].append(group)
     for c, chunk in enumerate(chunks):
         open("%s/chunks/%03d.bin" % (out, c), "wb").write(bytes(blobs[c]))
+    far = {"id": -1, "origin": [0, 0, 0], "nodes": {}, "instances": [], "collision": None}
+    blob = bytearray()
+    for node, slot, v in horizon:
+        uniq, first, inverse = np.unique(np.ascontiguousarray(v).view(np.dtype((np.void, 56))).ravel(),
+                                         return_index=True, return_inverse=True)
+        verts, index = v[first], inverse.astype(np.int32)
+        entry = {"slot": slot, "vertices": len(verts), "v_off": len(blob), "indices": index.size}
+        blob += verts.tobytes()
+        entry["i_off"] = len(blob)
+        blob += index.tobytes()
+        far["nodes"].setdefault(node, []).append(entry)
+    open(out + "/chunks/horizon.bin", "wb").write(bytes(blob))
     walls = []
     for a, b, half in surf.barriers():
         ga, gb = frame.g(a), frame.g(b)
         walls.append([*ga.tolist(), *gb.tolist(), half])
-    json.dump({"chunks": chunks, "walls": walls, "chunk_m": R.CHUNK_M}, open(out + "/index.json", "w"))
+    json.dump({"chunks": chunks, "horizon": far, "walls": walls, "chunk_m": R.CHUNK_M}, open(out + "/index.json", "w"))
 
 
-def check_input(out, line, surf, built, items, frame, start_s, finish_s):
+def check_input(out, line, surf, built, items, frame, start_s, finish_s, ground_holes, wall_gaps):
     """What check_track.py needs beside the packed scenes."""
     import pickle
     pickle.dump({"xy": line.xy, "z": line.z, "s": line.s, "bank": line.bank, "bridge": line.bridge,
                  "curvature": line.curvature, "barrier": surf.barrier, "town": surf.town, "origin": frame.o,
                  "footprints": [(h.footprint, h.ground, min(float(w["o"][2]) for w in h.walls), h.kind) for h in built],
-                 "items": items, "marks": (start_s, finish_s),
+                 "items": items, "marks": (start_s, finish_s), "ground_holes": ground_holes, "wall_gaps": wall_gaps,
                  "sides": len(surf.net.sides)}, open(out + "/check.pkl", "wb"), protocol=4)
 
 
