@@ -19,17 +19,19 @@ func _run() -> void:
 	var number := 0
 	for spot: String in args.slice(3):
 		var player: RefCounted = race.get("player")
-		var pose: Transform3D = AiDriver.pose_on_track(race.get("path"), float(spot))
-		player.get("vehicle").call("reset_to", pose)
-		# any opponents drive just ahead, left and right, so that their lamps are in the picture
-		var path: TrackPath = race.get("path")
-		var ahead := 0
-		for racer: RefCounted in race.get("rules").get("racers"):
-			if racer != player:
-				var other: Transform3D = AiDriver.pose_on_track(path, float(spot) + 11.0 + ahead * 9.0)
-				other.origin += other.basis.x * (2.4 if ahead % 2 == 0 else -2.4)
-				racer.get("vehicle").call("reset_to", other)
-				ahead += 1
+		var pose: Transform3D = (player.get("vehicle") as Node3D).global_transform
+		if spot != "start":  # "start": the real grid, nothing is moved
+			pose = AiDriver.pose_on_track(race.get("path"), float(spot))
+			player.get("vehicle").call("reset_to", pose)
+			# any opponents drive just ahead, left and right, so that their lamps are in the picture
+			var path: TrackPath = race.get("path")
+			var ahead := 0
+			for racer: RefCounted in race.get("rules").get("racers"):
+				if racer != player:
+					var other: Transform3D = AiDriver.pose_on_track(path, float(spot) + 11.0 + ahead * 9.0)
+					other.origin += other.basis.x * (2.4 if ahead % 2 == 0 else -2.4)
+					racer.get("vehicle").call("reset_to", other)
+					ahead += 1
 		for node: Node in race.find_children("*", "Node3D", true, false):
 			if node.has_method("show_around"):
 				node.call("show_around", pose.origin)

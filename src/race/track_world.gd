@@ -51,31 +51,11 @@ static func widen_headlights(visuals: Node) -> void:
 		lamp.add_to_group("kit_headlights")  # the road kit draws their cones on the wet road
 
 
-## Beyond this distance rivals on a road-kit track are drawn with their light copy (9 thousand
-## triangles), per quality level. ULTRA keeps the usual FarModel.DISTANCE.
-const RIVAL_NEAR_M: Array[float] = [9.0, 9.0, 20.0]
-## How readily the full model of a rival uses its coarser versions, per quality level.
-const RIVAL_LOD_BIAS: Array[float] = [0.25, 0.25, 0.5]
-
-
-static func lighten_rival(vehicle: Node) -> void:
-	var level: int = Graphics.quality
-	if level >= RIVAL_NEAR_M.size():
-		return
-	for node: Node in vehicle.find_children("*", "GeometryInstance3D", true, false):
-		var part := node as GeometryInstance3D
-		if is_equal_approx(part.visibility_range_end, FarModel.DISTANCE):
-			part.visibility_range_end = RIVAL_NEAR_M[level]
-			part.lod_bias = RIVAL_LOD_BIAS[level]
-		elif is_equal_approx(part.visibility_range_begin, FarModel.DISTANCE):
-			part.visibility_range_begin = RIVAL_NEAR_M[level]
-
-
 ## The player's car on a road-kit track: it stays at full detail (see VehicleVisuals.set_full_detail),
-## but its shadow is cast by the light copy; the full model would spend the shadow budget on it.
+## but its shadow is cast by the plain shell; the full model would spend the shadow budget on it.
 static func lighten_player(vehicle: Vehicle, car: Dictionary) -> void:
 	var visuals: VehicleVisuals = vehicle.get_visuals()
-	var path: String = FarModel.path_for(car)
+	var path: String = FarModel.path_for(car, "shell")
 	if visuals == null or not CarVisual.uses_model(car) or not ResourceLoader.exists(path):
 		return
 	for node: Node in visuals.find_children("*", "GeometryInstance3D", true, false):
@@ -93,8 +73,8 @@ static func lighten_player(vehicle: Vehicle, car: Dictionary) -> void:
 static func glow_headlamps(visuals: Node) -> void:
 	for node: Node in visuals.find_children("*", "MeshInstance3D", true, false):
 		var part := node as MeshInstance3D
-		if part.visibility_range_begin > 0.0:
-			continue  # on the light copy of a car the number plate wears this material
+		if part.has_meta("plate"):
+			continue  # on the plain copy of a car the number plate wears this material
 		for surface: int in part.mesh.get_surface_count():
 			var material := part.get_active_material(surface) as BaseMaterial3D
 			if material == null:
