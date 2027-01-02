@@ -114,9 +114,26 @@ done
 # with the cheapest settings (feature "ci_lowgfx"); the player's APK does not.
 # Positions are for the 2400x1080 screen of the device profile.
 seen() { adb logcat -d -s godot | grep -q "$1"; }
+# Where the app stood when the system called it stuck: its own messages, the
+# reason the system gives, and the stacks of the main and the drawing thread.
+where_it_stands() {
+	echo "messages of the app:"
+	adb logcat -d -s godot | grep -E "RACE_|ERROR" | tail -30 || true
+	echo "what the system says:"
+	adb logcat -d -s ActivityManager | grep -A 14 "ANR in" | head -40 || true
+	# The system image lets adb read the traces; a released phone would not.
+	adb root >/dev/null 2>&1 || true
+	ADB_TIMEOUT=60 adb wait-for-device || true
+	adb shell 'cat /data/anr/anr_*' >"$out/anr.txt" 2>/dev/null || true
+	echo "stacks:"
+	main_threads "$out/anr.txt" | cut -c1-200 | head -160 || true
+}
+# Threads are blocks between empty lines that begin with the quoted name.
+main_threads() { awk 'BEGIN { RS = ""; ORS = "\n\n" } /^"(main|VkThread|GLThread|Thread-)/' "$1"; }
 # A crash or "app not responding" is always a failure.
 healthy() {
 	if adb logcat -d | grep -E "FATAL EXCEPTION|Fatal signal|ANR in $package" | head -5 | grep .; then
+		where_it_stands
 		echo "::error::the app crashed or stopped responding"
 		exit 1
 	fi

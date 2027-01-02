@@ -87,6 +87,12 @@ func _relax(sides: PackedVector3Array, limit: float) -> void:
 			points[i] = path.points[i] + sides[i] * offsets[i]
 
 
+## The same line for a path whose world has been moved (see WorldShift).
+func belongs_to(other: TrackPath) -> void:
+	points = Transform3D(Basis.IDENTITY, path.origin - other.origin) * points
+	path = other
+
+
 ## Radius of the circle through three points, seen from above.
 static func _radius(a: Vector3, b: Vector3, c: Vector3) -> float:
 	var ab := Vector2(b.x - a.x, b.z - a.z)
