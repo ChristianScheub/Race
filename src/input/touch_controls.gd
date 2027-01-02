@@ -57,6 +57,9 @@ var _buttons: Dictionary = {}
 ## finger index -> button name
 var _fingers: Dictionary = {}
 var _reported: bool = false
+## The safe area of the last layout, and the time since it was last compared.
+var _laid_out_area := Rect2()
+var _since_check: float = 0.0
 
 
 func _init() -> void:
@@ -70,6 +73,18 @@ func _init() -> void:
 func _ready() -> void:
 	get_viewport().size_changed.connect(_layout)
 	_layout()
+
+
+func _process(delta: float) -> void:
+	# A phone turned over keeps its size but moves the cut-out to the other side.
+	_since_check += delta
+	if _since_check < 0.5:
+		return
+	_since_check = 0.0
+	if _safe_area(get_viewport().get_visible_rect().size) != _laid_out_area:
+		# A button that moved away from a finger must not stay pressed.
+		_fingers.clear()
+		_layout()
 
 
 func is_down(button: String) -> bool:
@@ -144,7 +159,8 @@ func _safe_area(view: Vector2) -> Rect2:
 func _layout() -> void:
 	if not is_inside_tree():
 		return
-	var area: Rect2 = _safe_area(get_viewport().get_visible_rect().size).grow(-MARGIN)
+	_laid_out_area = _safe_area(get_viewport().get_visible_rect().size)
+	var area: Rect2 = _laid_out_area.grow(-MARGIN)
 	var size: float = SIZE * button_scale
 	var r: float = size * 0.5
 	area = area.grow_individual(-inset.x, 0.0, -inset.x, -inset.y)
