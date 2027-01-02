@@ -1,0 +1,63 @@
+{
+ "before_drive_alignment": {
+  "same_house_dE": 16.5,
+  "different_house_dE": 25.7
+ },
+ "white_balance_rgb": [
+  1.042,
+  1.008,
+  0.823
+ ],
+ "buildings": 194,
+ "seen_by_segmentation": 33,
+ "with_two_drives": 25,
+ "accepted_photo_colour": 18,
+ "rule": 176,
+ "share_photo": 0.093,
+ "normalisation": "road_half",
+ "normalisations_tried": {
+  "none": {
+   "same_house_dE": 15.2,
+   "different_house_dE": 22.2,
+   "pairs": 375
+  },
+  "road": {
+   "same_house_dE": 19.0,
+   "different_house_dE": 26.0,
+   "pairs": 375
+  },
+  "road_half": {
+   "same_house_dE": 16.5,
+   "different_house_dE": 25.7,
+   "pairs": 375
+  },
+  "sky": {
+   "same_house_dE": 16.3,
+   "different_house_dE": 24.1,
+   "pairs": 375
+  }
+ },
+ "accepted_same_house_dE": 12.3,
+ "accepted_different_house_dE": 21.8,
+ "roof_from_aerial": 189,
+ "roof_gain_rgb": [
+  1.021,
+  0.998,
+  0.965
+ ],
+ "roof_scale": 0.41,
+ "held_out_drive_dE": 10.0,
+ "photo_palette": {
+  "lightness_p10_50_90": [
+   48,
+   74,
+   93
+  ],
+  "chroma_p50_p90": [
+   7.3,
+   18.0
+  ],
+  "share_chroma_over_35": 0.0,
+  "share_green_or_violet": 0.0
+ }
+}

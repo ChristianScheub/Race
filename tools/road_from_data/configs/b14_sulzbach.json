@@ -11,5 +11,6 @@
   "road_width_m": 11.0,
   "finish_before_end_m": 380,
   "start_line_m": 70,
+  "joins_start": "b14_mainhardt",
   "places": [["Sulzbach an der Murr", 49.0009, 9.4990], ["Oppenweiler", 48.9817, 9.4590], ["Backnang", 48.9470, 9.4330]]
 }

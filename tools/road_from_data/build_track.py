@@ -18,6 +18,7 @@ from trackgen import houses as H
 from trackgen import line as L
 from trackgen import road as R
 from trackgen import scenery as S
+from trackgen import sections as J
 from trackgen import terrain as T
 from trackgen.data import Data
 from trackgen.mesh import Builder, Frame, hexlin
@@ -38,7 +39,16 @@ def generate(cfg, cache, out):
     work = info["work"]
     data = Data(work, info["line"])
     log("data loaded: %d buildings" % len(data.buildings))
-    datadir = os.path.join(HERE, "data", cfg["id"])
+    datadir = os.path.join(HERE, "data", cfg.get("data", cfg["id"]))
+    home = os.path.join(HERE, "data", cfg["id"])
+    os.makedirs(home, exist_ok=True)
+    joints, neighbour = [], None
+    if cfg.get("joins_end"):
+        other = load_other(cfg["joins_end"])
+        neighbour = J.read(os.path.join(HERE, "data", other.get("data", other["id"])))
+        if neighbour is None:
+            raise SystemExit("build %s first: its joint.json is what this section is pinned to" % other["id"])
+        joints.append(J.Joint(neighbour["start"], 1))
     measured_attr = {}
     if os.path.exists(datadir + "/attributes.json"):
         raw = json.load(open(datadir + "/attributes.json"))
@@ -57,16 +67,26 @@ def generate(cfg, cache, out):
     near_union = unary_union([h.footprint for h in houses if tree.query(h.c)[0] < 60])
     shapely.prepare(near_union)
     xy = L.plan(data.raw_line, near_union, R.TOWN_BARRIER + 0.45)
+    end = joints[0] if cfg.get("joins_end") else None
+    if end:
+        xy = L.resample(J.pin_plan(xy, end), L.STEP)
+        xy[-1] = end.p
     probe = L.Line(xy, np.zeros(len(xy)), np.zeros(len(xy), bool))
     segs = info["segments"]
     first = R.Network(segs, probe, data.dgm)
     z, bridge = L.profile(xy, data.dgm, first.known_bridges)
+    if end:
+        z = J.pin_profile(xy, z, end)
     line = L.Line(xy, z, bridge)
+    if end:
+        w = np.clip((line.s - (line.s[-1] - 100.0)) / 100.0, 0, 1)
+        line.bank = line.bank * (1 - w) + end.bank * w
+        line.dir[-1], line.right[-1] = end.d, end.r
     net = R.Network(segs, line, data.dgm)
     log("line %.2f km, %d side roads, %d crossings above" % (line.s[-1] / 1000, len(net.sides), len(net.over)))
 
     mid = line.xy.mean(0)
-    frame = Frame(round(mid[0], -1), round(mid[1], -1), math.floor(line.z.min()))
+    frame = Frame(*neighbour["frame"]) if neighbour else Frame(round(mid[0], -1), round(mid[1], -1), math.floor(line.z.min()))
     m = Builder(frame)
     town = R.towns(line, data.buildings)
     start_s = cfg["start_line_m"]
@@ -78,6 +98,13 @@ def generate(cfg, cache, out):
     near_house[[i for i, x in enumerate(dots.query_ball_point(line.xy, 18.0)) if x]] = True
     surf = R.Surfaces(line, net, town, m, cfg, R.rails(line, town, data.dgm), near_house)
     start_s = open_start(data, line, start_s)
+    if cfg.get("joins_start"):
+        joints.append(J.Joint(J.record(line, surf, 0), -1))
+    surf.joints = joints
+    if end:
+        w = np.clip((line.s - (line.s[-1] - 120.0)) / 100.0, 0, 1)
+        surf.edge = surf.edge * (1 - w) + end.edge * w
+        surf.barrier = surf.barrier * (1 - w) + end.barrier * w
     surf.marks = (start_s, finish_s)
     surf.build()
     surf.build_sides()
@@ -91,10 +118,10 @@ def generate(cfg, cache, out):
     strtree = shapely.STRtree(footprints)
     union = unary_union(footprints)
     shapely.prepare(union)
-    ground_tris, ground_holes, ground = T.build(line, surf, data, m, union)
+    ground_tris, ground_holes, ground = T.build(line, surf, data, m, union, joints)
     log("terrain %d triangles" % ground_tris)
     far = prepare_far.prepare_far(cfg, cache, info["line"], log)
-    log("horizon %d triangles" % Z.build(line, far["work"], m))
+    log("horizon %d triangles" % Z.build(line, far["work"], m, J.other_lines(home)))
     wall_gaps = 0
     stats = {"near": 0, "mid": 0, "dist": 0, "dropped": 0}
     side_lines = [shapely.LineString(s["xy"]) for s in net.sides] + [shapely.LineString(line.xy)]
@@ -103,7 +130,7 @@ def generate(cfg, cache, out):
     built = []
     for h in houses:
         dist = race.distance(h.footprint)
-        if dist > 280:
+        if dist > 280 or not J.owned(joints, h.c[:2])[0]:
             continue
         # nothing may stand in the corridor
         i, s, lat = line.project(np.array(h.footprint.centroid.coords))
@@ -162,6 +189,9 @@ def generate(cfg, cache, out):
     sc.vegetation()
     sc.road_furniture(S.load_measured(datadir))
     sc.parked_cars()
+    if joints and sc.items:
+        keep = J.owned(joints, np.array([(it[1], it[2]) for it in sc.items]))
+        sc.items = [it for it, k in zip(sc.items, keep) if k]
     sc.items = [it + (pitch_of(it, line, ground),) for it in sc.items]
     garden_walls(m, line, frame, sc.walls)
     kinds = {}
@@ -169,6 +199,9 @@ def generate(cfg, cache, out):
         kinds[it[0]] = kinds.get(it[0], 0) + 1
     log("instances", kinds)
 
+    json.dump({"frame": frame.o.tolist(), "start": J.record(line, surf, 0), "end": J.record(line, surf, len(line) - 1)},
+              open(home + "/joint.json", "w"), indent=1)
+    json.dump([[round(float(v), 1) for v in p] for p in line.xy[::10]], open(home + "/line.json", "w"))
     write_track_json(cfg, line, frame, start_s, finish_s)
     export(cfg, out, line, frame, m, sc.items, surf)
     json.dump({"houses": stats, "instances": kinds, "bridges": bridges, "overpasses": over,
@@ -176,6 +209,31 @@ def generate(cfg, cache, out):
                "built_up_share": float(town.mean())}, open(out + "/stats.json", "w"), indent=1)
     check_input(out, line, surf, built, sc.items, frame, start_s, finish_s, ground_holes, wall_gaps)
     log("generated %d triangles" % m.triangles())
+
+
+def write_scenes(cfg):
+    """The scene of a race over this section: the shared streaming script with its sections."""
+    folder = "res://assets/tracks/" + cfg["id"]
+    names = [cfg["id"]]
+    if cfg.get("joins_end"):
+        names.append(cfg["joins_end"])
+    if cfg.get("joins_start") and os.path.exists("%s/assets/tracks/%s/base.scn" % (REPO, cfg["joins_start"])):
+        names.insert(0, cfg["joins_start"])
+    track = json.load(open("%s/data/tracks/%s.json" % (REPO, cfg["id"])))
+    os.makedirs("%s/assets/tracks/%s" % (REPO, cfg["id"]), exist_ok=True)
+    sections = ", ".join('"res://assets/tracks/%s"' % n for n in names)
+    with open("%s/assets/tracks/%s/%s.tscn" % (REPO, cfg["id"], cfg["id"]), "w") as f:
+        f.write('[gd_scene format=3]\n\n[ext_resource type="Script" path="res://assets/tracks/b14_sulzbach/streamed_track.gd" '
+                'id="1"]\n\n[node name="Track" type="Node3D"]\nscript = ExtResource("1")\n'
+                'sections = PackedStringArray(%s)\nstart_at = Vector3(%s)\n'
+                % (sections, ", ".join(str(v) for v in track["start_grid"][0]["pos"])))
+    with open("%s/assets/tracks/%s/%s_env.tscn" % (REPO, cfg["id"], cfg["id"]), "w") as f:
+        f.write('[gd_scene format=3]\n\n[ext_resource type="Script" path="res://assets/tracks/b14_sulzbach/lighting.gd" '
+                'id="1"]\n\n[node name="Lighting" type="Node3D"]\nscript = ExtResource("1")\n')
+
+
+def load_other(track):
+    return prepare.load_config("%s/configs/%s.json" % (HERE, track))
 
 
 def open_start(data, line, wanted):
@@ -251,6 +309,12 @@ def write_track_json(cfg, line, frame, start_s, finish_s):
     xy = np.stack([np.interp(s, line.s, line.xy[:, i]) for i in (0, 1)], 1)
     pts = frame.g(np.column_stack([xy, np.interp(s, line.s, line.z)]))
     first, last = int(round(start_s / 5)), int(round(finish_s / 5))
+    if cfg.get("joins_end"):
+        # the race runs over the joint: finish 150 m into the next section, roll out behind it
+        ahead = json.load(open("%s/data/tracks/%s.json" % (REPO, cfg["joins_end"])))["centerline"][:130]
+        keep = pts[np.linalg.norm(pts - np.array(ahead[0]), axis=1) > 2.5]
+        pts = np.concatenate([keep, ahead])
+        last = len(keep) + 30
     checkpoints = list(range(first, last, 80)) + [last]
     if last - checkpoints[-2] < 20:
         del checkpoints[-2]
@@ -392,6 +456,7 @@ def main():
     generate(cfg, a.cache, out)
     if a.no_pack:
         return
+    write_scenes(cfg)
     r = subprocess.run([a.godot, "--headless", "--path", REPO, "--script", "res://tools/road_from_data/godot_pack/pack.gd",
                         "--", out, "res://assets/tracks/" + cfg["id"]])
     if r.returncode:

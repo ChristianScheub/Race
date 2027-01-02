@@ -122,6 +122,15 @@ def centre_line(cfg, segs):
     return extend(head, cfg["extend_end_m"])
 
 
+def cut(line, a, b):
+    """The part of a line of (lon, lat) between a and b metres from its start."""
+    d = [0.0]
+    for u, v in zip(line, line[1:]):
+        d.append(d[-1] + metres(u, v))
+    at = lambda m: tuple(float(np.interp(m, d, [p[i] for p in line])) for i in (0, 1))
+    return [at(a)] + [p for p, x in zip(line, d) if a < x < b] + [at(b)]
+
+
 def dense_utm(line, step=5.0):
     x, y = geodata.utm32([p[1] for p in line], [p[0] for p in line])
     p = np.stack([x, y], 1)
@@ -225,11 +234,14 @@ def prepare(cfg, cache, log=print):
     seg_file = work + "/segments.pkl"
     if not os.path.exists(seg_file):
         lat, lon = zip(cfg["start"], cfg["end"])
-        box = (min(lon) - 0.02, min(lat) - 0.015, max(lon) + 0.02, max(lat) + 0.015)
+        box = tuple(cfg.get("segments_box")
+                    or (min(lon) - 0.02, min(lat) - 0.015, max(lon) + 0.02, max(lat) + 0.015))
         pickle.dump(fetch_segments(box, cfg["release"] or route.latest_release()), open(seg_file, "wb"))
         log("road data fetched")
     segs = pickle.load(open(seg_file, "rb"))
     line = centre_line(cfg, segs)
+    if cfg.get("km"):
+        line = cut(line, cfg["km"][0] * 1000.0, cfg["km"][1] * 1000.0)
     json.dump([{"pts": line}], open(work + "/route.json", "w"))
     xy = dense_utm(line)
     log("route %.2f km" % (len(xy) * 5 / 1000))
