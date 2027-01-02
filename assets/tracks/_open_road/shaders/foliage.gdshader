@@ -47,6 +47,6 @@ void fragment() {
 	AO = COLOR.a;
 	AO_LIGHT_AFFECT = 0.15;
 	// light that has bounced between the leaves: without it a crown against the sun turns black
-	EMISSION = colour * vec3(0.95, 1.05, 0.8) * 0.1 * COLOR.a * (1.0 - wetness);
+	EMISSION = colour * vec3(0.95, 1.05, 0.8) * 0.15 * COLOR.a * (1.0 - wetness);
 	BACKLIGHT = colour * vec3(1.1, 1.25, 0.55) * translucency * COLOR.a;
 }

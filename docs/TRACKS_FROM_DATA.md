@@ -265,6 +265,19 @@ Still looks fake: leaf clumps at the kerb are crisp and large, some lie on pavin
 there; halls are plain grey; ground around houses is flat and featureless; pale slopes read as plastic; long
 straight house shadows have hard corners; night has no falling rain.
 
+### Third round: what the real data needed
+
+![Round 4](previews/open_road/b14_round4.jpg)
+
+- **Bright slits across shadows** came from one-sided walls: drawing built surfaces double-sided closes the
+  shadow casters. A lower shadow bias did not help.
+- **Shoulder seam:** the asphalt edge and the ground now call the same gravel function in world space.
+- **Grey streets:** most walls that measure neutral grey are repainted in the shader from a palette by the
+  house's random value (`repaint`). This overrides the measurement on purpose: photos under a grey sky lose
+  colour, and the owner wants a varied street. About one house in five stays as measured.
+- **Pink banks** were the `pavement` slot, laid from grey aerial-photo areas onto slopes with the photo's tint.
+  The kit desaturates paving and grows grass where it is steep.
+
 ## 7. Working with few tokens
 
 - Write programs and run them. The two probes cost about 400,000 tokens together, almost all for writing, looking and fixing. Generating itself costs none.
