@@ -35,6 +35,13 @@ func _ready() -> void:
 	var base: Node3D = (load(_folder().path_join("base.scn")) as PackedScene).instantiate()
 	add_child(base)
 	_chunks = base.get_meta("chunks")
+	var horizon: Node3D = (load(_folder().path_join("horizon.scn")) as PackedScene).instantiate()
+	horizon.name = "Horizon"
+	for child: Node in horizon.get_children():
+		var mesh: Mesh = (child as MeshInstance3D).mesh
+		for s: int in mesh.get_surface_count():
+			mesh.surface_set_material(s, Kit.material("ground"))
+	add_child(horizon)
 	# The picture at the start line is there before the first frame.
 	var at: Vector3 = _chunks[0]["origin"]
 	show_around(at)
@@ -133,12 +140,25 @@ func _place(i: int, scene: PackedScene) -> void:
 		for s: int in mesh.get_surface_count():
 			mesh.surface_set_material(s, Kit.material(mesh.surface_get_name(s)))
 		_set_range(instance, str(child.name), settings)
+		if str(child.name).begins_with("far_"):
+			node.add_child(_shadow_caster(instance, settings))
 	var items: Array = []
 	for group: Array in node.get_meta("instances"):
 		_unpack(items, group[0], group[1], group[2])
 	add_child(node)
 	Kit.add_instances(node, items)
 	_live[i] = node
+
+
+## Houses near the road cast their shadow with the plainest mesh: a fraction of the triangles.
+func _shadow_caster(far: MeshInstance3D, settings: Dictionary) -> MeshInstance3D:
+	var caster := MeshInstance3D.new()
+	caster.name = "shadow_" + str(far.name).get_slice("_", 1)
+	caster.mesh = far.mesh
+	caster.custom_aabb = far.custom_aabb
+	caster.visibility_range_end = settings["mid"]
+	caster.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	return caster
 
 
 ## The distances of the road, ground and house meshes on this level.
@@ -166,6 +186,8 @@ func _set_range(instance: MeshInstance3D, name: String, settings: Dictionary) ->
 			to = settings["road"] if name == "ground_far" else settings["ground"]
 	instance.visibility_range_begin = from
 	instance.visibility_range_end = to
+	if name.begins_with("near_") or name.begins_with("mid_"):
+		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## `data`: x y z yaw scale r g b pitch per instance, relative to the chunk.

@@ -72,7 +72,9 @@ def build(line, surf, data, m, buildings_union):
     w = np.clip((np.abs(lat) - surf.edge[i]) / 7.0, 0, 1)
     blended = road_z * (1 - w) + z * w - 0.05
     # under a bridge the terrain stays where it is
-    z = np.where(near & ~line.bridge[i], blended, z)
+    # a shallow ditch beside open stretches
+    ditch = np.clip(1.0 - np.abs(np.abs(lat) - surf.edge[i] - 1.8) / 1.5, 0, 1) * surf.open[i] * ~is_edge
+    z = np.where(near & ~line.bridge[i], blended - 0.35 * ditch, z)
     z = np.where(near & line.bridge[i], np.minimum(z, road_z - 1.2), z)
     side_near = ~is_edge & ~near & (j_d < 8)
     w = np.clip((j_d - 3.0) / 5.0, 0, 1)
@@ -95,7 +97,7 @@ def build(line, surf, data, m, buildings_union):
     if buildings_union is not None:
         far_from_houses = shapely.distance(shapely.points(pts), buildings_union) > 6.0
     wood = (canopy > 3.0) & far_from_houses
-    col = np.where(wood[:, None], np.array([0.085, 0.062, 0.032]), col)
+    col = np.where(wood[:, None], np.array([0.042, 0.068, 0.028]), col)  # undergrowth
     # grey patches in open country are shadow or bare fields, not gravel: lean them to meadow
     sat = (col.max(1) - col.min(1)) / (col.max(1) + 1e-6)
     dull = far_from_houses & ~wood & (sat < 0.3)
@@ -122,7 +124,7 @@ def build(line, surf, data, m, buildings_union):
     # grey, level ground close to houses is yard or driveway
     mean = rgb[tri].mean(1)
     sat = (mean.max(1) - mean.min(1)) / (mean.max(1) + 1)
-    greyish = (sat < 0.13) & (mean.mean(1) > 95) & (ao[tri].mean(1) < 0.97) & (rel < 60)
+    greyish = (sat < 0.13) & (mean.mean(1) > 95) & (ao[tri].mean(1) < 0.8) & (rel < 60)
     slot = np.where(greyish, "pavement", "ground")
     base = np.floor(p3[tri][:, :, :2].min(1) / 256.0) * 256.0
     uv = (p3[tri][:, :, :2] - base[:, None, :]) * np.array([1.0, -1.0])
@@ -133,7 +135,16 @@ def build(line, surf, data, m, buildings_union):
                 sel = (chunk == c) & (node == nd) & (slot == sl)
                 if sel.any():
                     m.add(int(c), nd, sl, t3[sel], vn[tri[sel]], uv[sel], uv2, col[tri[sel]])
+    # is there ground everywhere within 60 m of the road?
+    flat = shapely.polygons(pts[tri])
+    ids = np.arange(0, len(line), 10)
+    probes = np.concatenate([line.xy[ids] + line.right[ids] * off_ for off_ in
+                             (-60, -45, -30, -18, -11, -8, 8, 11, 18, 30, 45, 60)])
+    covered = np.zeros(len(probes), bool)
+    covered[shapely.STRtree(flat).query(shapely.points(probes), predicate="intersects")[0]] = True
+    covered |= shapely.contains_xy(surf.paved.buffer(0.3), probes[:, 0], probes[:, 1])
+    holes = int((~covered).sum())
     # what is placed on the ground later asks the same triangles for its height
     from scipy.interpolate import LinearNDInterpolator
     surface = LinearNDInterpolator(pts - off, z)
-    return len(tri), lambda x, y: float(np.nan_to_num(surface(x - off[0], y - off[1]), nan=float(data.dgm(x, y))))
+    return len(tri), holes, lambda x, y: float(np.nan_to_num(surface(x - off[0], y - off[1]), nan=float(data.dgm(x, y))))

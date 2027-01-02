@@ -80,9 +80,21 @@ def main():
     short = dist < d["barrier"][i] + 0.5
     check("furniture closer than 0.5 m to the barrier", not short.any(), int(short.sum()))
     lights = np.array([(it[1], it[2]) for it in d["items"] if it[0] == "traffic_light"])
-    most = max((len(x) for x in cKDTree(lights).query_ball_point(lights, 25.0)), default=0) if len(lights) else 0
-    check("traffic lights within 25 m (<= 8)", most <= 8, most)
+    most = max((len(x) for x in cKDTree(lights).query_ball_point(lights, 60.0)), default=0) if len(lights) else 0
+    check("traffic lights within 60 m (<= 4)", most <= 4, most)
 
+    check("spots without ground within 60 m", d["ground_holes"] == 0, d["ground_holes"])
+    check("house walls ending above the ground", d["wall_gaps"] == 0, d["wall_gaps"])
+    limits = {"tree_broad": (0.3, 1.5), "tree_conifer": (0.3, 1.5), "bush": (0.4, 1.8), "grass": (0.5, 1.4),
+              "hedge": (0.5, 1.7)}
+    wrong = sum(1 for it in d["items"] if it[0] in limits and not limits[it[0]][0] <= it[5] <= limits[it[0]][1])
+    check("plants outside their natural size", wrong == 0, wrong)
+    bins = np.array([(it[1], it[2]) for it in d["items"] if it[0] == "bin"])
+    if len(bins):
+        houses = shapely.union_all([f[0] for f in d["footprints"]])
+        near = shapely.distance(shapely.points(bins), houses)
+        badly = int(((near < 0.4) | (near > 3.5) | (shapely.distance(shapely.points(bins), race) < 7.5)).sum())
+        check("bins away from their house or by the road", badly == 0, badly)
     out = a.build + "/godot_report.json"
     if os.path.exists(out):
         os.remove(out)

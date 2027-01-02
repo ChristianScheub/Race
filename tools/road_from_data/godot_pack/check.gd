@@ -169,11 +169,17 @@ func _visible(world: Node3D, line: PackedVector3Array, level: int) -> Dictionary
 					total["instances"] += count
 			items.append([box, instance.visibility_range_begin, instance.visibility_range_end, triangles,
 					mesh.get_surface_count(), instance.name.get_slice("_", 0) if instance is MeshInstance3D else "plants",
-					instance.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, chunk])
+					instance.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, chunk,
+					instance.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY])
 		per_chunk.append(total)
+	# the horizon is always there
+	var horizon: Array = []
+	for node: Node in world.get_node("Horizon").get_children():
+		var mi := node as MeshInstance3D
+		horizon.append([mi.global_transform * mi.mesh.get_aabb(), _triangles(mi.mesh)])
 	var camera := Camera3D.new()
 	camera.fov = FOV_DEG
-	camera.far = 800.0
+	camera.far = 2500.0
 	root.add_child(camera)
 	var samples: Array = []
 	var worst: Dictionary = {"triangles": 0}
@@ -199,11 +205,16 @@ func _visible(world: Node3D, line: PackedVector3Array, level: int) -> Dictionary
 			# casters around the car are drawn into the shadow map, in view or not
 			if level > 0 and item[6] and distance < SHADOW_M + box.size.length() * 0.5:
 				sum["shadow"] += item[3]
-			if not _in_view(box, planes):
+			if item[8] or not _in_view(box, planes):
 				continue
 			sum["triangles"] += item[3]
 			sum["draws"] += item[4]
 			sum["by"][item[5]] = int(sum["by"].get(item[5], 0)) + item[3]
+		for piece: Array in horizon:
+			if _in_view(piece[0], planes):
+				sum["triangles"] += piece[1]
+				sum["draws"] += 1
+				sum["by"]["horizon"] = int(sum["by"].get("horizon", 0)) + piece[1]
 		manager.call("refresh", origin, -camera.global_basis.z)
 		for node: Node in manager.get_children():
 			var drawn := node as MultiMeshInstance3D

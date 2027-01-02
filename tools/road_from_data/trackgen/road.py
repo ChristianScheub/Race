@@ -16,7 +16,10 @@ MARK = 4.6            # half width between the edge lines
 TOWN_BARRIER = 5.85   # invisible wall just behind the kerb face
 RURAL_BARRIER = 6.4
 TOWN_EDGE = 7.5       # outer edge of the pavement
-RURAL_EDGE = 6.7      # outer edge of the gravel shoulder
+RURAL_EDGE = 6.7      # outer edge beside a guard rail
+OPEN_BARRIER = 7.6    # open country without a rail: the invisible wall stands further out
+OPEN_EDGE = 7.9
+GRAVEL_EDGE = 6.4     # outer edge of the gravel shoulder; grass beyond
 KERB = 0.12
 CHUNK_M = 250.0
 SIDE_WIDTH = {"primary": 7.5, "secondary": 7.0, "tertiary": 6.5, "unclassified": 5.5, "residential": 5.5,
@@ -24,7 +27,8 @@ SIDE_WIDTH = {"primary": 7.5, "secondary": 7.0, "tertiary": 6.5, "unclassified":
 ASPHALT = linear([78, 79, 82])
 KERB_COL = linear([168, 166, 160])
 PAVE_COL = linear([140, 136, 130])
-GRAVEL_COL = np.array([0.10, 0.095, 0.085])  # neutral grey-brown, the kit's wish
+GRAVEL_COL = np.array([0.107, 0.097, 0.102])  # grey: the ground shader turns browner values orange
+VERGE_COL = np.array([0.072, 0.108, 0.043])
 CONCRETE_COL = linear([160, 158, 150])
 METAL_COL = linear([140, 144, 148])
 
@@ -51,6 +55,29 @@ def towns(line, buildings):
             town[i:j] = town[i - 1]
         i = j
     return town
+
+
+def rails(line, town, dgm):
+    """Where a guard rail is needed, per side: above a drop and on the outside of curves."""
+    out = {}
+    for side in (-1, 1):
+        probe = line.xy + line.right * side * 13.0
+        drop = line.z - dgm(probe[:, 0], probe[:, 1]) > 2.0
+        outer = side * line.curvature > 1.0 / 220.0
+        need = (drop | outer) & ~town & ~line.bridge
+        k = int(20 / STEP)
+        need = np.convolve(need.astype(float), np.ones(2 * k + 1), "same") > k * 0.6
+        need &= ~town & ~line.bridge
+        i = 0
+        while i < len(need):
+            j = i
+            while j < len(need) and need[j] == need[i]:
+                j += 1
+            if need[i] and (j - i) * STEP < 30:
+                need[i:j] = False
+            i = j
+        out[side] = need
+    return out
 
 
 def polyline_utm(seg):
@@ -186,11 +213,16 @@ def up_quads(m, chunks, node, slot, quads, uv, uv2, col):
 class Surfaces:
     """Builds the road meshes and remembers the height of everything paved."""
 
-    def __init__(self, line, net, town, m, cfg):
+    def __init__(self, line, net, town, m, cfg, rail, houses_near):
         self.line, self.net, self.town, self.m = line, net, town, m
         n = len(line)
-        self.edge = np.where(town, TOWN_EDGE, RURAL_EDGE)
-        self.barrier = np.where(town, TOWN_BARRIER, RURAL_BARRIER)
+        self.rail = rail
+        self.open = ~town & ~rail[-1] & ~rail[1] & ~line.bridge & ~houses_near
+        k = int(16 / STEP)
+        widen = np.convolve(np.pad(self.open.astype(float), k, mode="edge"), np.ones(2 * k + 1) / (2 * k + 1), "valid")
+        widen = np.where(town | houses_near | line.bridge, 0.0, widen)
+        self.edge = np.where(town, TOWN_EDGE, RURAL_EDGE + widen * (OPEN_EDGE - RURAL_EDGE))
+        self.barrier = np.where(town, TOWN_BARRIER, RURAL_BARRIER + widen * (OPEN_BARRIER - RURAL_BARRIER))
         self.side_union = None
         polys = []
         for s in net.sides:
@@ -276,19 +308,21 @@ class Surfaces:
                     face = strip(line, 0, n - 1, side * HALF, side * HALF, -0.01, KERB)[sel]
                     self._walls(face, chunks[sel], "road", "kerb", -side, KERB_COL, s0[sel], s1[sel])
                 else:
-                    self._edge(side, sel, chunks, "ground", HALF, RURAL_EDGE, 0.0, -0.01, GRAVEL_COL)
+                    self._edge(side, sel, chunks, "ground", HALF, GRAVEL_EDGE, 0.0, -0.005, GRAVEL_COL)
+                    self._edge(side, sel, chunks, "ground", GRAVEL_EDGE, self.edge, -0.005, -0.012, VERGE_COL)
             # where town and country meet, the step is bridged by a gravel quad
             sel = keep & (self.town[:-1] != self.town[1:])
-            self._edge(side, sel, chunks, "ground", HALF, RURAL_EDGE, 0.0, 0.0, GRAVEL_COL)
+            self._edge(side, sel, chunks, "ground", HALF, self.edge, 0.0, 0.0, GRAVEL_COL)
 
     def _edge(self, side, sel, chunks, slot, a, b, lift_a, lift_b, col):
         line, n = self.line, len(self.line)
         if not sel.any():
             return
-        q = strip(line, 0, n - 1, side * a, side * b, lift_a, lift_b)[sel]
+        off_a, off_b = np.broadcast_to(a, n), np.broadcast_to(b, n)
+        q = strip(line, 0, n - 1, side * off_a, side * off_b, lift_a, lift_b)[sel]
         s0, s1 = line.s[:-1][sel], line.s[1:][sel]
-        uv = np.stack([np.stack([np.full(len(s0), a), s0], 1), np.stack([np.full(len(s0), b), s0], 1),
-                       np.stack([np.full(len(s0), b), s1], 1), np.stack([np.full(len(s0), a), s1], 1)], 1)
+        a0, a1, b0, b1 = off_a[:-1][sel], off_a[1:][sel], off_b[:-1][sel], off_b[1:][sel]
+        uv = np.stack([np.stack([a0, s0], 1), np.stack([b0, s0], 1), np.stack([b1, s1], 1), np.stack([a1, s1], 1)], 1)
         up_quads(self.m, chunks[sel], "road", slot, q, uv, np.array([0.0, 0.0]), col)
 
     def _walls(self, q, chunks, node, slot, facing, col, s0, s1):
