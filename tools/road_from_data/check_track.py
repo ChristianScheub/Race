@@ -95,6 +95,29 @@ def main():
         near = shapely.distance(shapely.points(bins), houses)
         badly = int(((near < 0.4) | (near > 3.5) | (shapely.distance(shapely.points(bins), race) < 7.5)).sum())
         check("bins away from their house or by the road", badly == 0, badly)
+    import ground_check
+    cfg = json.load(open("%s/configs/%s.json" % (HERE, a.id)))
+    builds = [a.build] + [os.path.join(os.path.dirname(os.path.dirname(a.build)), n, "build")
+                          for n in (cfg.get("joins_start"), cfg.get("joins_end")) if n]
+    builds = [b for b in builds if os.path.exists(b + "/index.json")]
+    track = json.load(open("%s/data/tracks/%s.json" % (REPO, a.id)))
+    origin = d["origin"]
+    plants = np.array([(it[1] - origin[0], it[3] - origin[2], -(it[2] - origin[1])) for it in d["items"]
+                       if it[0] not in ("guard_rail", "fence", "delineator")])
+    ground = ground_check.run(builds, track["centerline"], plants)
+    check("no drawn ground (%d probes to 200 m)" % ground["probes"], ground["missing"] == 0,
+          [ground["missing"], ground["missing_at"]])
+    check("ground too pale", ground["pale"] == 0, [ground["pale"], ground["pale_at"]])
+    check("standing in the air (%d things)" % ground["standing"], ground["in_the_air"] <= max(10, 0.0002 * ground["standing"]),
+          ground["in_the_air"])
+    wide = 0.0
+    for c in json.load(open(a.build + "/index.json"))["chunks"]:
+        blob = open("%s/chunks/%03d.bin" % (a.build, c["id"]), "rb").read()
+        for node, surfaces in c["nodes"].items():
+            v = np.concatenate([np.frombuffer(blob, np.float32, s["vertices"] * 14, s["v_off"]).reshape(-1, 14)[:, :3]
+                                for s in surfaces])
+            wide = max(wide, float((v.max(0) - v.min(0)).max()))
+    check("largest chunk mesh, m (<= 1000)", wide <= 1000, round(wide))
     out = a.build + "/godot_report.json"
     if os.path.exists(out):
         os.remove(out)

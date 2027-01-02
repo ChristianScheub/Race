@@ -6,12 +6,12 @@ extends Node3D
 
 const Kit := preload("res://assets/tracks/_open_road/kit.gd")
 ## Per level of Graphics (low, medium, high, ultra): how far chunks are loaded, where the three
-## house details end, and how far the ground and road are drawn.
+## house details end.
 const LEVELS: Array[Dictionary] = [
-	{"load": 350.0, "near": 40.0, "mid": 140.0, "far": 350.0, "ground": 300.0, "road": 400.0},
-	{"load": 450.0, "near": 70.0, "mid": 200.0, "far": 500.0, "ground": 450.0, "road": 600.0},
-	{"load": 550.0, "near": 95.0, "mid": 250.0, "far": 650.0, "ground": 550.0, "road": 800.0},
-	{"load": 750.0, "near": 140.0, "mid": 380.0, "far": 850.0, "ground": 700.0, "road": 900.0},
+	{"load": 350.0, "near": 40.0, "mid": 140.0, "far": 350.0},
+	{"load": 450.0, "near": 70.0, "mid": 200.0, "far": 500.0},
+	{"load": 550.0, "near": 95.0, "mid": 250.0, "far": 650.0},
+	{"load": 750.0, "near": 140.0, "mid": 380.0, "far": 850.0},
 ]
 ## The generated sections that make up this world, in driving order. They share one coordinate
 ## origin, so that a race can cross from one into the next.
@@ -194,11 +194,10 @@ func _set_range(instance: MeshInstance3D, name: String, settings: Dictionary) ->
 		"props":
 			to = settings["mid"]
 		"road":
-			to = settings["road"]
+			# never hidden by distance: loading chunks already limits that, and a range measured
+			# from a large mesh's centre once hid all the ground beside the start
 			# a flat road shadows nothing, and its triangles are many
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		"ground":
-			to = settings["road"] if name == "ground_far" else settings["ground"]
 	instance.visibility_range_begin = from
 	instance.visibility_range_end = to
 	if name.begins_with("near_") or name.begins_with("mid_"):
