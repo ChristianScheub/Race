@@ -232,6 +232,52 @@ func test_the_race_goes_on_after_the_app_was_closed() -> void:
 	assert_true((me.vehicle as Vehicle).is_grounded())
 
 
+## Gold is a little slower than a good driver of the computer, and far faster than a share of top speed.
+func test_time_trial_targets_fit_the_road() -> void:
+	var track: Dictionary = Catalog.track(ID)
+	var path: TrackPath = TrackPath.from_track(track)
+	var rules := RaceRules.new(track, path, "time_trial", 1)
+	var script: GDScript = load("res://src/race/race.gd")
+	var targets: Array = script.call("long_targets", RacingLine.new(path), Catalog.car("strix"), rules.start_s, rules.finish_distance)
+	var pace: float = rules.finish_distance / float(targets[0]) * 3.6
+	assert_true(pace > 160.0 and pace < 200.0, "gold at %.0f km/h" % pace)
+	assert_true(targets[0] < targets[1] and targets[1] < targets[2])
+
+
+## Night and rain: the lamps, their light and the mirror images on the road move with the world.
+func test_night_lamps_stay_over_the_road_after_a_shift() -> void:
+	var race: Node = (load("res://scenes/race/race.tscn") as PackedScene).instantiate()
+	race.set("config", {"track_id": ID, "car_id": "lumo", "color": "#c8102e", "mode": "sprint", "opponents": 1, "night": true,
+			"resume": {"time": 430.0, "distance": RaceRules.new(Catalog.track(ID), TrackPath.from_track(Catalog.track(ID)), "sprint", 1)
+			.finish_distance, "racers": [_standing(17950.0, false), _standing(17940.0, true)]}})
+	add_node(race)
+	await wait_frames(40)
+	var path: TrackPath = race.get("path")
+	var kit: Node3D = tree.get_first_node_in_group("kit_manager")
+	var before: PackedVector3Array = kit.call("lamps")
+	assert_true(before.size() > 5, "%d lamps in the village" % before.size())
+	var step := Vector3(WorldShift.STEP_M, 0.0, -WorldShift.STEP_M)
+	(race.get("_shift") as WorldShift).move_by(step, race.call("_vehicles"))
+	await wait_frames(3)
+	var near: int = 0
+	for lamp: Vector3 in kit.call("lamps"):
+		if path.project(lamp)["distance"] < 25.0:
+			near += 1
+	assert_true(near > 5, "%d lamps beside the road" % near)
+	var lit: int = 0
+	for light: Node in race.find_children("*", "SpotLight3D", true, false):
+		var lamp := light as SpotLight3D
+		if lamp.visible and not lamp.is_in_group("kit_headlights") and lamp.is_visible_in_tree():
+			lit += 1
+			assert_true(path.project(lamp.global_position)["distance"] < 25.0, "light at %s" % lamp.global_position)
+	assert_true(lit > 0, "street lamps are lit")
+
+
+func _standing(progress: float, is_player: bool) -> Dictionary:
+	return {"is_player": is_player, "s": progress + 170.0, "progress": progress, "lateral": 0.0, "splits": [], "finished": false,
+			"finish_time": 0.0, "nitro": 1.0, "speed": 0.0, "pace": 1.0}
+
+
 func test_a_save_of_another_version_is_dropped() -> void:
 	var file: FileAccess = FileAccess.open(SavedRace.path, FileAccess.WRITE)
 	file.store_string('{"version": 0}')

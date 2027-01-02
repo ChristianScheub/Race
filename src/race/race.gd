@@ -202,6 +202,17 @@ func _spawn_player_parts() -> void:
 		_controls.call("calibrate_tilt")
 
 
+## Medal times for a long track, from what a good driver of the computer manages there: a share of the
+## top speed is far too easy where the road is mostly fast.
+static func long_targets(line: RacingLine, car: Dictionary, start_s: float, metres: float) -> Array:
+	var driver := AiDriver.new(line, null, car, AiPersona.make({}, "hard"), 0.0, 1)
+	var speeds := PackedFloat32Array()
+	for i in line.path.size():
+		speeds.append(driver.target_speed(i))
+	var time: float = line.time_over(speeds, DriveSpecs.from_car_data(car), start_s, metres)
+	return [roundf(time * 1.03), roundf(time * 1.12), roundf(time * 1.3)]
+
+
 func _setup_time_trial() -> void:
 	var key: String = "%s:time_trial:%d" % [config["track_id"], config["laps"]]
 	var car: Dictionary = Profile.tuned(Catalog.car(str(config["car_id"])))
@@ -209,6 +220,8 @@ func _setup_time_trial() -> void:
 	var pace: float = float(car["top_speed_kmh"]) / 3.6 * 0.6
 	var base: float = rules.finish_distance / pace + 3.0
 	time_targets = [roundf(base), roundf(base * 1.1), roundf(base * 1.25)]
+	if is_long():
+		time_targets = long_targets(_line, car, rules.start_s, rules.finish_distance)
 	_recording = Ghost.new()
 	var rival: String = config["ghost_driver"]
 	if rival.is_empty():

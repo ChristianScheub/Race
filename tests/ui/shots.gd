@@ -113,7 +113,8 @@ func _run() -> void:
 func _long_race() -> void:
 	SavedRace.path = "user://shots_long_race.json"
 	var splits: Array = [{"name": "Mainhardt", "time": 51.3, "gap": 3.1}, {"name": "Großerlach", "time": 170.2, "gap": 8.64},
-			{"name": "Sulzbach", "time": 349.8, "gap": 0.0}, {"name": "Oppenweiler", "time": 437.5, "gap": 2.9}]
+			{"name": "Sulzbach", "time": 349.8, "gap": 0.0}, {"name": "Oppenweiler", "time": 437.5, "gap": 2.9},
+			{"name": "Backnang", "time": 587.1, "gap": 4.4}, {"name": "Nellmersbach", "time": 702.0, "gap": 2.1}]
 	SavedRace.write({"config": {}, "time": 400.0, "distance": 32743.0, "racers": [{"is_player": true, "progress": 17700.0}]})
 	await _screen("main", "long_race_menu")
 	SavedRace.clear()

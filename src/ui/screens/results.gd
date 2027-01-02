@@ -96,8 +96,8 @@ func _build() -> void:
 			row.add_child(time)
 			if racer["is_player"]:
 				# The own line stands out by size and a plate, not by colour alone.
-				for label: Node in row.get_children():
-					(label as Label).add_theme_font_size_override("font_size", 40)
+				for label: Label in [place_label, who, time]:
+					label.add_theme_font_size_override("font_size", 40)
 				var plate := PanelContainer.new()
 				plate.add_theme_stylebox_override("panel", UiTheme.box(Color(1.0, 0.39, 0.08, 0.22), UiTheme.ACCENT, 0.0, 6, 4.0))
 				plate.add_child(row)
@@ -118,18 +118,7 @@ func _build() -> void:
 			table.add_child(row)
 
 	if not (result.get("splits", []) as Array).is_empty():
-		table.add_child(Ui.label("ZWISCHENZEITEN", "Accent"))
-		for split: Dictionary in result["splits"]:
-			var row: HBoxContainer = Ui.row(8)
-			var place_name: Label = Ui.label(str(split["name"]), "Heading")
-			place_name.size_flags_horizontal = SIZE_EXPAND_FILL
-			row.add_child(place_name)
-			if float(split["gap"]) > 0.0:
-				row.add_child(Ui.label("+" + Hud.format_time(split["gap"]), "Muted"))
-			var time: Label = Ui.label(Hud.format_time(split["time"]), "Heading", HORIZONTAL_ALIGNMENT_RIGHT)
-			time.custom_minimum_size.x = 132
-			row.add_child(time)
-			table.add_child(row)
+		_add_splits(table, result["splits"])
 
 	var buttons: HBoxContainer = Ui.row(16)
 	buttons.alignment = BoxContainer.ALIGNMENT_END
@@ -145,6 +134,30 @@ func _build() -> void:
 	next.name = "continue"
 	buttons.add_child(next)
 	right.add_child(buttons)
+
+
+## Split times in two columns, each with the time behind the best car there.
+func _add_splits(table: VBoxContainer, splits: Array) -> void:
+	table.add_child(Ui.label("ZWISCHENZEITEN  ·  RÜCKSTAND", "Accent"))
+	var grid := GridContainer.new()
+	grid.name = "splits"
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 40)
+	grid.add_theme_constant_override("v_separation", 0)
+	table.add_child(grid)
+	for split: Dictionary in splits:
+		var row: HBoxContainer = Ui.row(8)
+		row.size_flags_horizontal = SIZE_EXPAND_FILL
+		var town: Label = Ui.label(str(split["name"]), "Muted")
+		town.size_flags_horizontal = SIZE_EXPAND_FILL
+		row.add_child(town)
+		row.add_child(Ui.label(Hud.format_time(split["time"]), "Heading"))
+		var gap: float = split["gap"]
+		var behind: Label = Ui.label("+" + Hud.format_time(gap) if gap > 0.0 else "Bester",
+				"Muted" if gap > 0.0 else "Accent", HORIZONTAL_ALIGNMENT_RIGHT)
+		behind.custom_minimum_size.x = 104
+		row.add_child(behind)
+		grid.add_child(row)
 
 
 static func headline(result: Dictionary, medal: int) -> String:
