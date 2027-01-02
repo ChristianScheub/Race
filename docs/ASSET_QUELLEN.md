@@ -102,3 +102,32 @@ Selbst modelliert (`tools/blender/props/build.py`). Die Fototexturen sind alle C
 ## Limousine „Valden S 30“
 
 Grundlage: [„Generic Electric sedan vector“](https://sketchfab.com/3d-models/95f32d0d23bf4db48b1b28843385685f) von **Antonis_zks**, Lizenz [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), bezogen aus [Objaverse](https://huggingface.co/datasets/allenai/objaverse) (`glbs/000-013/95f32d0d23bf4db48b1b28843385685f.glb`). Geändert durch `tools/blender/cars/saloon.py`: Ausrichtung und Maße, Materialien, andere Räder, Innenraum und Fahrer, Leuchteneinsätze, Kennzeichen, erfundenes Emblem. Der Autor steht im Credits-Bildschirm.
+
+## Open-road look kit (`assets/tracks/_open_road/`)
+
+All from Poly Haven, CC0. Downloaded at build time by `tools/road_from_data/look/build.sh`; the repo holds the
+textures made from them (leaf clusters, impostors, tinted-detail maps, sky). Trees, props and road signs are our own
+work, built by rule; the sign faces are our own drawings of standard German road signs (font Barlow Condensed, see above).
+
+| Asset | Author | Licence | Used for |
+|---|---|---|---|
+| https://polyhaven.com/a/overcast_soil_puresky | Jarod Guest, Sergej Majboroda | CC0 | sky and ambient light |
+| https://polyhaven.com/a/island_tree_02 | Rob Tuytel, Rico Cilliers | CC0 | leaves: beech, willow, hedge |
+| https://polyhaven.com/a/jacaranda_tree | Rob Tuytel, Rico Cilliers | CC0 | leaves: ash |
+| https://polyhaven.com/a/shrub_01 | Rico Cilliers | CC0 | leaves: hazel |
+| https://polyhaven.com/a/shrub_03 | Rico Cilliers | CC0 | leaves: lime |
+| https://polyhaven.com/a/fir_tree_01 | Rob Tuytel, Rico Cilliers | CC0 | conifer sprigs |
+| https://polyhaven.com/a/grass_medium_01 | Rob Tuytel, Rico Cilliers | CC0 | verge and meadow grass |
+| https://polyhaven.com/a/nettle_plant | Rob Tuytel, Rico Cilliers | CC0 | herbs |
+| https://polyhaven.com/a/bark_brown_02 | Rob Tuytel | CC0 | trunks |
+| https://polyhaven.com/a/asphalt_02 | Rob Tuytel | CC0 | road |
+| https://polyhaven.com/a/white_plaster_02 | Rob Tuytel | CC0 | plaster |
+| https://polyhaven.com/a/rustic_stone_wall_02 | Amal Kumar | CC0 | stone walls |
+| https://polyhaven.com/a/red_brick_03 | Rob Tuytel | CC0 | brick |
+| https://polyhaven.com/a/weathered_brown_planks | Dimitrios Savva, Rico Cilliers | CC0 | timber, cladding, doors, fences |
+| https://polyhaven.com/a/clay_roof_tiles_02 | Amal Kumar | CC0 | tiled roofs |
+| https://polyhaven.com/a/concrete_wall_003 | Dimitrios Savva, Rico Cilliers | CC0 | kerbs, concrete, metal detail |
+| https://polyhaven.com/a/concrete_pavement | Charlotte Baglioni | CC0 | pavement |
+| https://polyhaven.com/a/gravel_floor_02 | Jenelle van Heerden, Dimitrios Savva | CC0 | flat roofs, gravel |
+| https://polyhaven.com/a/leafy_grass | Charlotte Baglioni | CC0 | grass ground |
+| https://polyhaven.com/a/forrest_ground_01 | Rob Tuytel | CC0 | soil |

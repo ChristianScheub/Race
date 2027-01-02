@@ -25,3 +25,20 @@ Normals are needed, tangents are not.
 
 Use `add_instances`: it builds chunked MultiMeshes with distance LODs, shadow settings and
 contact shading. Conventions for position, yaw, scale and tint are documented at the top of `kit.gd`.
+
+## What the generator should know
+
+- **Parked cars** near the camera are the game's own saloon; tint = paint, so pass muted colours.
+- **guard_rail**: the beam faces local -X. On the right of the road use the road heading, on the left heading + 180.
+- **Signs** face traffic whose driving heading equals `yaw`.
+- **Grass density** that closes a verge: one `grass` every 0.9 m along per 0.8 m of width. Keep it within
+  about 8 m of the kerb; the `ground` material carries the meadow beyond that.
+- **Forest edge** that reads as a wood, from the road outwards: `bush` every 1.7 m (scale 0.7-1.6),
+  small `tree_broad` (scale 0.6-0.85) every 7 m, full-size ones every 3.4 m in two rows, some `tree_conifer`.
+- `tree_broad`, `bush` etc. pick a species from their position; nothing needs to be passed.
+
+## Rebuilding the assets
+
+`tools/road_from_data/look/build.sh <cache> <godot>` downloads the Poly Haven scans (CC0) and writes
+`tex/`. `tools/road_from_data/look/render.sh <out> [day|night_rain] [views] [godot]` renders the test road
+(`testscene.gd`) with the Mobile renderer.

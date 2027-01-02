@@ -1,0 +1,50 @@
+shader_type spatial;
+// Walls, roofs, kerbs, paving and other built things. The albedo picture is a scan normalised to
+// mid grey, tinted by the measured colour of the mesh. Weathering comes from one noise picture:
+// dirt above the ground, streaks, moss, a slightly different shade per house.
+// UV metres (y up), COLOR.rgb colour, COLOR.a occlusion, UV2.x house, UV2.y height.
+render_mode cull_back;
+
+#include "frame.gdshaderinc"
+
+uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D normal_map : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D wear_map : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec2 tile = vec2(2.0, 2.0);
+uniform float normal_strength = 1.0;
+uniform float roughness = 0.85;
+uniform float specular = 0.3;
+uniform float metallic = 0.0;
+uniform float dirt = 0.5;
+uniform float streaks = 0.25;
+uniform float moss = 0.0;
+uniform float blotches = 0.16;
+uniform float wetness = 0.0;
+
+void fragment() {
+	vec2 uv = vec2(UV.x, -UV.y) / tile + vec2(UV2.x * 7.31, UV2.x * 3.17);
+	vec3 scan = texture(albedo_map, uv).rgb * 2.0;
+	vec4 large = texture(wear_map, UV * vec2(0.11, 0.13) + vec2(UV2.x, UV2.x * 5.0));
+	vec3 colour = scan * COLOR.rgb;
+	colour *= 1.0 + (large.b - 0.5) * blotches * 2.0 + (UV2.x - 0.5) * 0.1;
+	// rain streaks: noise squeezed sideways and drawn out downwards
+	float run = texture(wear_map, vec2(UV.x * 0.9 + UV2.x * 3.0, UV.y * 0.07)).g;
+	colour *= 1.0 - streaks * smoothstep(0.5, 0.85, run) * (0.4 + large.g);
+	float splash = (1.0 - smoothstep(0.05, 0.75, UV2.y + (large.g - 0.5) * 0.5)) * step(0.001, UV2.y);
+	colour = mix(colour, colour * vec3(0.55, 0.5, 0.42), splash * dirt);
+	float green = smoothstep(0.52, 0.72, large.g * 0.6 + large.a * 0.25 + (1.0 - scan.g * 0.5) * 0.25) * moss;
+	colour = mix(colour, vec3(0.045, 0.055, 0.022) * (0.6 + scan.g * 0.5), green);
+	float open = mix(0.4, 1.0, COLOR.a);
+	ALBEDO = colour * open * mix(1.0, 0.65, wetness);
+	AO = COLOR.a;
+	AO_LIGHT_AFFECT = 0.3;
+	ROUGHNESS = mix(roughness + (large.a - 0.5) * 0.1, roughness * 0.4, wetness);
+	SPECULAR = specular;
+	METALLIC = metallic;
+	vec3 t;
+	vec3 b;
+	uv_frame(VERTEX, UV, NORMAL, t, b);
+	vec3 n = texture(normal_map, uv).rgb * 2.0 - 1.0;
+	n.xy *= normal_strength;
+	NORMAL = normalize(t * n.x + b * n.y + NORMAL * max(n.z, 0.1));
+}
