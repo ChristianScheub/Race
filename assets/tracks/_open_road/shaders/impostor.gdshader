@@ -8,6 +8,8 @@ uniform sampler2D albedo_map : source_color, filter_linear_mipmap, repeat_disabl
 uniform sampler2D normal_map : filter_linear_mipmap, repeat_disable;
 
 uniform float fill = 1.0;
+#include "tiled.gdshaderinc"
+
 varying vec3 right_world;
 varying vec3 ahead_world;
 varying vec3 variation;
@@ -34,7 +36,7 @@ void vertex() {
 	UV = vec2((view + clamp(UV.x, 0.004, 0.996)) / 8.0, (UV2.x + clamp(UV.y, 0.004, 0.996)) / 8.0);
 	right_world = right;
 	ahead_world = ahead;
-	vec2 root = floor(origin.xz * 4.0);
+	vec2 root = tiled_cell(origin.xz * 4.0, 0.25);
 	variation = mix(vec3(0.86, 0.94, 1.02), vec3(1.16, 1.07, 0.82), hash(root))
 			* mix(0.82, 1.14, hash(root + 17.0));
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(world, 1.0)).xyz;
