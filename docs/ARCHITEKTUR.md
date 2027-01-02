@@ -135,10 +135,11 @@ KI-Fahrer steuern ihre Fahrzeuge ausschließlich über `set_input`.
 
 ```json
 {"track_id": "harbor_night", "car_id": "lumo", "color": "#c8102e",
- "mode": "circuit", "laps": 3, "opponents": 5, "difficulty": "medium"}
+ "mode": "circuit", "laps": 3, "opponents": 5, "difficulty": "medium", "night": false}
 ```
 
-`mode`: `circuit`, `sprint`, `time_trial`, `elimination`, `drift`.
+`mode`: `circuit`, `sprint`, `time_trial`, `elimination`, `drift`. `night` (rain at night) only works on tracks
+built with the road kit (`RaceSetup.has_night`).
 
 ## Platzhalter
 

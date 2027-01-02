@@ -6,6 +6,8 @@ extends Node3D
 const MIRRORED := 24
 const LIT := 6
 const MAX_LIT := 8
+## Lamps of the player's car: whoever switches them on puts the two lights into this group.
+const HEADLIGHTS := "kit_headlights"
 
 var road_materials: Array[ShaderMaterial] = []
 var lamps := PackedVector3Array()
@@ -54,7 +56,25 @@ void fragment() {
 		_lights.append(light)
 
 
+func _feed_headlights() -> void:
+	var at := PackedVector3Array()
+	var heading := Vector3.FORWARD
+	for node: Node in get_tree().get_nodes_in_group(HEADLIGHTS):
+		var light := node as SpotLight3D
+		if light != null and light.is_visible_in_tree() and at.size() < 2:
+			var place := light.get_global_transform_interpolated()
+			at.append(place.origin)
+			heading = -place.basis.z
+	var count := at.size()
+	at.resize(2)
+	for material: ShaderMaterial in road_materials:
+		material.set_shader_parameter("car_lamp_count", count)
+		material.set_shader_parameter("car_lamps", at)
+		material.set_shader_parameter("car_heading", heading)
+
+
 func _process(_delta: float) -> void:
+	_feed_headlights()
 	var camera := get_viewport().get_camera_3d()
 	var manager := get_tree().get_first_node_in_group("kit_manager")
 	if camera == null or manager == null:
