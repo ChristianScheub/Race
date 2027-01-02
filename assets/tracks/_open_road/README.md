@@ -48,6 +48,15 @@ and LOD, sorted by 24 m cell around the camera, and removes them when their pare
 - **Forest edge** that reads as a wood, from the road outwards: `bush` every 1.7 m (scale 0.7-1.6),
   small `tree_broad` (scale 0.6-0.85) every 7 m, full-size ones every 3.4 m in two rows, some `tree_conifer`.
 - `tree_broad`, `bush` etc. pick a species from their position; nothing needs to be passed.
+- **petrol_station**: no brand; origin in the middle of the forecourt on the ground, `yaw` = heading from
+  the forecourt towards the road, footprint 20 x 17 m (pylon at the front right). Colours from the position,
+  or pass `variant` 0 (navy) / 1 (green). Keep buildings and plants out of the footprint. A parked car comes
+  with it.
+- **Road paint** (`mark_arrow`, `mark_stop`, `mark_yield`, `mark_hatch`) and **island**: origin on the road
+  surface, `yaw` = driving direction. `mark_arrow` takes `text` "0".."4": straight, left, right, straight
+  and right, straight and left. Arrows are 7.5 m long; other sizes: see `marks.gd`.
+- **sign_way** (yellow direction plates): `left|Name 6`, `right|Name` or `ahead|Name` per line, one plate
+  each, at most 3; without a direction no plate.
 
 ## Rebuilding the assets
 

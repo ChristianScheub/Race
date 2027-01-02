@@ -5,6 +5,9 @@ extends RefCounted
 const Geo := preload("geo.gd")
 const Surfaces := preload("surfaces.gd")
 const Models := preload("res://src/core/models.gd")
+const Station := preload("station.gd")
+const Marks := preload("marks.gd")
+const MARKS: Array[String] = ["mark_arrow", "mark_stop", "mark_yield", "mark_hatch", "island"]
 const DIR := "res://assets/tracks/_open_road/"
 
 ## Where the light sits, relative to a lamp's foot (heading -Z = towards the road).
@@ -19,7 +22,10 @@ const VALUE_SIGNS: Array[String] = ["sign", "sign_round", "sign_triangle", "sign
 ## Kinds lettered with the instance's text (place names from open data): face in the atlas, plate
 ## width and height of its centre.
 const PLATES: Dictionary = {"sign_town": ["town", 1.5, 1.85], "sign_town_end": ["town-end", 1.5, 1.85],
-		"sign_way": ["way", 1.7, 2.1]}
+		"sign_way": ["way", 1.7, 1.9], "sign_way_plate": ["way", 1.7, 1.9]}
+const WAY_DIRECTIONS: Array[String] = ["left", "right", "ahead"]
+## Height of one direction plate.
+const WAY_STEP := 0.52
 
 
 ## Most plates on one post, the highest top edge of such a post and the lowest free edge, in metres.
@@ -44,6 +50,8 @@ static func size_of(cell: int) -> float:
 ## lowest plate stands on the post, the others continue it upwards; a tall stack starts lower, so that
 ## its top stays at a usual height. Values without a picture are left out; nothing left = no sign.
 static func plates_of(item: Dictionary) -> Array:
+	if item["kind"] == "sign_way":
+		return _way_plates_of(item)
 	var cells: Array[int] = []
 	for line: String in str(item.get("text", "")).split("\n", false):
 		var cell := face_of(line.strip_edges())
@@ -69,6 +77,26 @@ static func plates_of(item: Dictionary) -> Array:
 	return result
 
 
+## One plate per "direction|name" line, the last line lowest; lines without a direction are left out.
+static func _way_plates_of(item: Dictionary) -> Array:
+	var found: Array = []
+	for line: String in str(item.get("text", "")).split("\n", false):
+		var parts := line.split("|")
+		if parts.size() == 2 and parts[0].strip_edges() in WAY_DIRECTIONS and not parts[1].strip_edges().is_empty() \
+				and found.size() < STACK:
+			found.append([WAY_DIRECTIONS.find(parts[0].strip_edges()), parts[1].strip_edges()])
+	found.reverse()
+	var result: Array = []
+	for i: int in found.size():
+		var copy := item.duplicate()
+		copy["kind"] = "sign_way" if i == 0 else "sign_way_plate"
+		copy["variant"] = found[i][0]
+		copy["text"] = found[i][1]
+		copy["position"] = (item["position"] as Vector3) + Vector3.UP * WAY_STEP * i * float(item.get("scale", 1.0))
+		result.append(copy)
+	return result
+
+
 ## value -> cell of the sign atlas.
 static func faces() -> Dictionary:
 	if _faces.is_empty():
@@ -87,6 +115,12 @@ static func variants(kind: String) -> int:
 	if kind in VALUE_SIGNS or kind == "sign_plate":
 		return faces().size()
 	match kind:
+		"petrol_station":
+			return 2
+		"mark_arrow":
+			return 5
+		"sign_way", "sign_way_plate":
+			return WAY_DIRECTIONS.size()
 		"bin":
 			return 3
 		"fence":
@@ -95,7 +129,11 @@ static func variants(kind: String) -> int:
 
 
 static func lod_ranges(kind: String) -> Array:
+	if kind in MARKS:
+		return [[0.0, 140.0]]
 	match kind:
+		"petrol_station":
+			return [[0.0, 90.0], [90.0, 500.0]]
 		"car_parked":
 			return [[0.0, 45.0], [45.0, 220.0]]
 		"fence", "bin":
@@ -104,7 +142,8 @@ static func lod_ranges(kind: String) -> Array:
 			return [[0.0, 130.0]]
 		"guard_rail":
 			return [[0.0, 160.0]]
-		"sign", "sign_plate", "sign_round", "sign_triangle", "sign_rect", "sign_town", "sign_town_end", "sign_way":
+		"sign", "sign_plate", "sign_round", "sign_triangle", "sign_rect", "sign_town", "sign_town_end", "sign_way", \
+				"sign_way_plate":
 			return [[0.0, 150.0]]
 	return [[0.0, 300.0]]
 
@@ -147,24 +186,52 @@ void fragment() {
 
 
 ## The lettering of a town sign or direction plate, one name per line.
-static func plate_label(kind: String, text: String, at: Transform3D) -> Label3D:
+static func plate_label(kind: String, text: String, at: Transform3D, direction: int = -1) -> Label3D:
 	var label := Label3D.new()
 	label.text = text
 	label.font = load("res://src/ui/fonts/BarlowCondensed-Bold.ttf")
 	label.font_size = 96
 	# long names shrink to the width of the plate
-	var room: float = float(PLATES[kind][1]) - 0.14
+	var room: float = float(PLATES[kind][1]) - (0.5 if direction >= 0 else 0.14)
+	# a long name on a direction plate breaks into two lines rather than shrinking to a thread
+	if direction >= 0 and " " in text \
+			and label.font.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1, 96).x * 0.0021 > room:
+		var cut := text.rfind(" ", text.length() / 2 + 2)
+		if cut < 0:
+			cut = text.find(" ")
+		text = text.substr(0, cut) + "\n" + text.substr(cut + 1)
+		label.text = text
 	var widest := 1.0
 	for line: String in text.split("\n"):
 		widest = maxf(widest, label.font.get_string_size(line, HORIZONTAL_ALIGNMENT_CENTER, -1, 96).x)
-	label.pixel_size = minf(0.0027, room / widest)
+	label.pixel_size = minf(0.0021 if "\n" in text and direction >= 0 else 0.0027, room / widest)
+	# beside the arrow
+	var shift := 0.0 if direction < 0 else (-0.16 if direction == 1 else 0.16)
 	label.modulate = Color(0.015, 0.015, 0.015)
 	label.outline_size = 0
 	label.double_sided = false
 	label.line_spacing = -12.0
-	label.transform = at * Transform3D(Basis.IDENTITY, Vector3(0.0, float(PLATES[kind][2]), 0.035))
+	label.transform = at * Transform3D(Basis.IDENTITY, Vector3(shift, float(PLATES[kind][2]), 0.035))
 	label.visibility_range_end = 90.0
 	return label
+
+
+## The neutral word on the canopy edge of a station, front and back.
+static func station_lettering(at: Transform3D) -> Array[Label3D]:
+	var result: Array[Label3D] = []
+	for side: Array in [[Vector3(0.0, 5.32, -4.72), PI], [Vector3(0.0, 5.32, 2.72), 0.0]]:
+		var label := Label3D.new()
+		label.text = "TANKSTELLE"
+		label.font = load("res://src/ui/fonts/BarlowCondensed-Bold.ttf")
+		label.font_size = 96
+		label.pixel_size = 0.0036
+		label.modulate = Color(0.85, 0.86, 0.86)
+		label.outline_size = 0
+		label.double_sided = false
+		label.transform = at * Transform3D(Basis(Vector3.UP, side[1]), side[0])
+		label.visibility_range_end = 120.0
+		result.append(label)
+	return result
 
 
 ## A plain material whose colour ignores the instance tint (unless `tinted`).
@@ -191,6 +258,8 @@ static func _textured(slot: String) -> Material:
 ## Materials that change with the preset.
 static func set_preset(preset: String) -> void:
 	var night := preset == "night_rain"
+	Station.set_preset(night)
+	Marks.set_preset(night)
 	for name: String in _materials:
 		if name.begins_with("surface_"):
 			Surfaces.set_preset(_materials[name], preset)
@@ -207,14 +276,19 @@ static func set_preset(preset: String) -> void:
 
 static func mesh(kind: String, lod: int, variant: int) -> Mesh:
 	var result := ArrayMesh.new()
+	if kind in MARKS:
+		return Marks.mesh(kind, variant)
 	match kind:
+		"petrol_station":
+			return Station.mesh(lod, variant)
 		"car_parked":
 			return _car(lod)
 		"lamp":
 			_lamp(result)
 		"traffic_light":
 			_traffic_light(result)
-		"sign", "sign_plate", "sign_round", "sign_triangle", "sign_rect", "sign_town", "sign_town_end", "sign_way":
+		"sign", "sign_plate", "sign_round", "sign_triangle", "sign_rect", "sign_town", "sign_town_end", "sign_way", \
+				"sign_way_plate":
 			_sign(result, kind, variant)
 		"guard_rail":
 			_guard_rail(result)
@@ -305,20 +379,24 @@ static func _sign(result: ArrayMesh, kind: String, variant: int) -> void:
 	var height := 2.25
 	var posts: Array[float] = [0.0]
 	if PLATES.has(kind):
-		cell_index = faces()[PLATES[kind][0]]
+		var face_name: String = PLATES[kind][0]
+		if face_name == "way":
+			face_name = "way-" + WAY_DIRECTIONS[variant]
+		cell_index = faces()[face_name]
 		size = PLATES[kind][1]
 		height = PLATES[kind][2]
 		posts = [-0.5, 0.5]
 	else:
 		size = size_of(variant)
 	# a plate above another one only needs the piece of post down to it
-	var foot := height - size * 0.9 if kind == "sign_plate" else 0.0
+	var foot := height - (size * 0.9 if kind == "sign_plate" else WAY_STEP) if kind.ends_with("_plate") else 0.0
+	var tall := WAY_STEP * 0.5 if kind.begins_with("sign_way") else size * 0.5
 	for x: float in posts:
-		g.tube(Vector3(x, foot, -0.045), Vector3(x, height + size * 0.12, -0.045), 0.032, 0.032, 8, Color.WHITE,
+		g.tube(Vector3(x, foot, -0.045), Vector3(x, height + tall * 0.24, -0.045), 0.032, 0.032, 8, Color.WHITE,
 				0.0, true)
 		# the two clamps that hold the plate
-		for y: float in [-0.14, 0.1]:
-			g.box(Vector3(x, height + y * size, -0.018), Vector3(size * 0.34 / posts.size(), 0.04, 0.035),
+		for y: float in [-0.28, 0.2]:
+			g.box(Vector3(x, height + y * tall, -0.018), Vector3(size * 0.34 / posts.size(), 0.04, 0.035),
 					Color.WHITE)
 	g.commit(result, _galvanised())
 	var cell := Vector2(cell_index % 8, cell_index / 8) * 0.125
