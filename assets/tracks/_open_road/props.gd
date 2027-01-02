@@ -24,6 +24,8 @@ const VALUE_SIGNS: Array[String] = ["sign", "sign_round", "sign_triangle", "sign
 const PLATES: Dictionary = {"sign_town": ["town", 1.5, 1.85], "sign_town_end": ["town-end", 1.5, 1.85],
 		"sign_way": ["way", 1.7, 1.9], "sign_way_plate": ["way", 1.7, 1.9]}
 const WAY_DIRECTIONS: Array[String] = ["left", "right", "ahead"]
+## Red and white curve boards: one chevron plate or a row of four, pointing the way the bend goes.
+const CURVE_BOARDS: Array[String] = ["right", "left", "right-row", "left-row"]
 ## Height of one direction plate.
 const WAY_STEP := 0.52
 
@@ -116,7 +118,9 @@ static func variants(kind: String) -> int:
 		return faces().size()
 	match kind:
 		"petrol_station":
-			return 2
+			return 4  # two colour schemes, without and with shop
+		"curve_board":
+			return CURVE_BOARDS.size()
 		"mark_arrow":
 			return 5
 		"sign_way", "sign_way_plate":
@@ -132,6 +136,8 @@ static func lod_ranges(kind: String) -> Array:
 	if kind in MARKS:
 		return [[0.0, 140.0]]
 	match kind:
+		"curve_board":
+			return [[0.0, 220.0]]
 		"petrol_station":
 			return [[0.0, 90.0], [90.0, 500.0]]
 		"car_parked":
@@ -268,6 +274,10 @@ static func set_preset(preset: String) -> void:
 			var m: StandardMaterial3D = _materials[name]
 			m.emission_energy_multiplier = (6.0 if name == "lamp_lens" else 3.0) if night \
 					else (0.0 if name == "lamp_lens" else 1.2)
+	for name: String in ["board_red", "board_white"]:
+		if _materials.has(name):
+			# reflective sheeting, like the signs
+			(_materials[name] as StandardMaterial3D).emission_energy_multiplier = 0.08 if night else 0.0
 	if _materials.has("sign_face"):
 		# retroreflective sheeting: signs stay readable at night
 		(_materials["sign_face"] as ShaderMaterial).set_shader_parameter("glow", 0.05 if night else 0.0)
@@ -280,6 +290,8 @@ static func mesh(kind: String, lod: int, variant: int) -> Mesh:
 	match kind:
 		"petrol_station":
 			return Station.mesh(lod, variant)
+		"curve_board":
+			_curve_board(result, variant)
 		"car_parked":
 			return _car(lod)
 		"lamp":
@@ -441,6 +453,36 @@ void fragment() {
 		_materials["sign_back_shader"] = m
 		back.set_meta("set", true)
 	g.commit(result, _materials["sign_back_shader"])
+
+
+## Red plates with a white chevron, facing +Z like the signs: one, or four side by side on two posts.
+static func _curve_board(result: ArrayMesh, variant: int) -> void:
+	var row := CURVE_BOARDS[variant].ends_with("row")
+	var way := -1.0 if CURVE_BOARDS[variant].begins_with("left") else 1.0
+	var count := 4 if row else 1
+	const SIDE := 0.6
+	var wide := SIDE * count
+	var g := Geo.new()
+	for x: float in ([-wide * 0.3, wide * 0.3] if row else [0.0]):
+		g.tube(Vector3(x, 0, -0.04), Vector3(x, 1.5, -0.04), 0.032, 0.032, 8, Color.WHITE, 0.0, true)
+	g.commit(result, _galvanised())
+	g.box(Vector3(0.0, 1.35, 0.0), Vector3(wide, SIDE, 0.025), Color.WHITE)
+	g.commit(result, _flat("board_red", Color(0.45, 0.012, 0.012), 0.35, 0.0, false,
+			{"emission_enabled": true, "emission": Color(0.45, 0.012, 0.012), "emission_energy_multiplier": 0.0}))
+	for i: int in count:
+		var c := Vector3((i - (count - 1) * 0.5) * SIDE, 1.35, 0.016)
+		# two slanted bars that meet in a point
+		for up: float in [1.0, -1.0]:
+			var tip := c + Vector3(0.17 * way, 0.0, 0.0)
+			var end := c + Vector3(-0.09 * way, 0.26 * up, 0.0)
+			var back := Vector3(-0.17 * way, 0.0, 0.0)
+			var quad: Array[Vector3] = [tip, tip + back, end + back, end]
+			# Geo.quad wants the corners counter-clockwise seen from the front (+Z)
+			if (quad[1] - quad[0]).cross(quad[2] - quad[0]).z < 0.0:
+				quad.reverse()
+			g.quad(quad[0], quad[1], quad[2], quad[3], Color.WHITE, [], Vector3.BACK)
+	g.commit(result, _flat("board_white", Color(0.72, 0.72, 0.7), 0.35, 0.0, false,
+			{"emission_enabled": true, "emission": Color(0.72, 0.72, 0.7), "emission_energy_multiplier": 0.0}))
 
 
 ## 4 m of W-beam along Z on posts; the beam faces -X (the road, when placed on its right).

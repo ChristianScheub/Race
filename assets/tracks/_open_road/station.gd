@@ -1,6 +1,7 @@
 extends RefCounted
-## A petrol station without a brand: canopy on posts over two islands with four pumps, a shop one can
-## look into, a price pylon, an air and vacuum stand. Origin at the middle of the forecourt, -Z
+## A petrol station without a brand: canopy on posts over two islands with four pumps, a price pylon, an
+## air and vacuum stand, and on request a shop one can look into (variants 2 and 3; left out by default,
+## since the map data usually has the station's building already). Origin at the middle of the forecourt, -Z
 ## towards the road. Footprint 20 x 17 m. Two neutral colour schemes (variant): dark navy with light
 ## grey and a thin orange stripe, dark green with cream.
 
@@ -109,6 +110,8 @@ static func set_preset(night: bool) -> void:
 
 static func mesh(lod: int, variant: int) -> Mesh:
 	var result := ArrayMesh.new()
+	var shop := variant >= 2
+	variant %= 2
 	var scheme: Array = SCHEMES[variant]
 	var main := _flat("station_main_%d" % variant, scheme[0], 0.3, 0.15, "sign")
 	var second := _flat("station_second_%d" % variant, scheme[1], 0.35, 0.1, "sign")
@@ -154,7 +157,8 @@ static func mesh(lod: int, variant: int) -> Mesh:
 				g.box(Vector3(x, 4.84, z), Vector3(1.1, 0.03, 0.6), Color.WHITE)
 		g.commit(result, _flat("station_panel", Color(0.92, 0.93, 0.9), 0.4, 0.0, "panel"))
 	_pumps(result, near, main, second, steel, dark, rubber)
-	_shop(result, near, main, stripe, dark)
+	if shop:
+		_shop(result, near, main, stripe, dark)
 	_pylon(result, near, variant, main, second, stripe, steel, dark)
 	if near:
 		_yard(result, second, stripe, steel, dark, rubber)
@@ -297,7 +301,7 @@ static func _pylon(result: ArrayMesh, near: bool, variant: int, main: Material, 
 	g.commit(result, _flat("station_digit", Color(0.95, 0.9, 0.75), 0.4, 0.0, "digit"))
 
 
-## Air and vacuum stand, bins, a rack by the door and a bucket for the windscreen at each island.
+## Air and vacuum stand, bins, a rack and a bucket for the windscreen at each island.
 static func _yard(result: ArrayMesh, second: Material, stripe: Material, steel: Material, dark: Material,
 		rubber: Material) -> void:
 	var g := Geo.new()
