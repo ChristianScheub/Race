@@ -135,7 +135,10 @@ func _process(delta: float) -> void:
 			near = minf(near, section.distance_to(spot))
 		match section.state:
 			Section.State.AWAY:
-				if near < READ_M:
+				if urgent:
+					hurried += 1
+					_load_now(k)
+				elif near < READ_M:
 					section.start_reading()
 			Section.State.READY:
 				if near > FORGET_M:
