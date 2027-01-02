@@ -77,6 +77,8 @@ class House:
         self.pitch = max((math.degrees(math.acos(min(abs(newell(p)[2]), 1))) for p in roofs), default=0)
         area = self.footprint.area
         self.kind = kind_of(b, area, self.eave - self.ground)
+        if area < 130 and self.eave - self.ground > 17 and self.kind != "church":
+            self.kind = "stack"  # a chimney or silo
         self.storeys = int((measured or {}).get("storeys") or max(1, round((self.eave - self.ground) / 2.85)))
         self.rand = float(rng.random())
         self.c = b["c"]
@@ -148,6 +150,8 @@ class House:
             self.slot = slot
         if self.slot == "brick" and self.seed % 12:
             self.slot = "timber" if k in ("barn", "shed") else "plaster"
+        if k == "stack":
+            self.slot, self.wall_col = ("brick", hexlin("#8d4f3c")) if self.seed % 2 else ("concrete", hexlin("#c4c2bc"))
         self.measured_roof = measured.get("roof_color")
         if k == "hall":
             self.slot = "frame"
@@ -179,6 +183,8 @@ def openings(h, w, street, blocked):
     ww, wh, step = h.window
     out = []
     width, top = w["width"], w["top"]
+    if h.kind == "stack":
+        return out
 
     def fits(r, grow=0.2):
         g = np.array([(u, v) for u in (r[0] - grow, r[1] + grow) for v in (r[2], r[3] + grow)])
@@ -326,6 +332,13 @@ def panels(x, w):
         x.slab(w, "metal", 0.0, w["width"], top - 0.4, top + 0.02, 0.0, 0.08, h.wall_col * 0.45, ends=False)
 
 
+def cap(x, w):
+    """The dark rim at the top of a chimney or silo."""
+    top = w["top"]
+    if inside(w["q"], np.array([(w["width"] / 2, top - 0.8)])).all():
+        x.slab(w, "metal", 0.0, w["width"], top - 0.9, top + 0.15, 0.0, 0.2, hexlin("#4a4744"), ends=False)
+
+
 def near_wall(x, w, holes):
     h = x.h
     base = base_of(h, w)
@@ -404,6 +417,8 @@ def near_wall(x, w, holes):
                     x.rect(w, "timber", a + 0.07, a + sw - 0.07, y, y + 0.09, 0.05, h.shutter_col * 0.65)
     if h.kind == "hall":
         panels(x, w)
+    if h.kind == "stack":
+        cap(x, w)
     plinth(x, w, holes)
 
 
@@ -431,6 +446,8 @@ def plinth(x, w, holes):
 
 def mid_wall(x, w, holes):
     wall_polygon(x, w, w["q"], x.h.slot, x.h.wall_col)
+    if x.h.kind == "stack":
+        cap(x, w)
     if x.h.kind == "hall":
         panels(x, w)
     for u0, u1, v0, v1, kind in holes:
@@ -634,6 +651,8 @@ def build(m, chunk, node, h, level, dop, street_wall, blocked):
     for k, w in enumerate(h.walls):
         if level == 2:
             wall_polygon(x, w, w["q"], h.slot, h.wall_col)
+            if h.kind == "stack":
+                cap(x, w)
             continue
         holes = openings(h, w, k == street_wall, lambda u, v, w=w: blocked(h, w, u, v))
         (near_wall if level == 0 else mid_wall)(x, w, holes)

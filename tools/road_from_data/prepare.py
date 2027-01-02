@@ -230,6 +230,30 @@ def places(cfg, cache, release):
     return [(f[0], float(a), float(b)) for f, a, b in zip(main, x, y)]
 
 
+def petrol_stations(cfg, cache, release):
+    """[(easting, northing)] of the petrol stations around the whole route (Overture places)."""
+    path = os.path.join(cache, "stations.pkl")
+    if not os.path.exists(path):
+        import pyarrow.compute as pc, pyarrow.dataset as ds, pyarrow.fs as fs
+        s3 = fs.S3FileSystem(anonymous=True, region="us-west-2", proxy_options=os.environ.get("HTTPS_PROXY"),
+                             tls_ca_file_path=os.environ.get("SSL_CERT_FILE"))
+        data = ds.dataset("%s/release/%s/theme=places/type=place/" % (route.BUCKET, release), filesystem=s3,
+                          format="parquet")
+        hit = ((pc.field("bbox", "xmin") < 9.78) & (pc.field("bbox", "xmax") > 9.15)
+               & (pc.field("bbox", "ymin") < 49.14) & (pc.field("bbox", "ymax") > 48.75))
+        found = []
+        for r in data.to_table(columns=["basic_category", "geometry"], filter=hit).to_pylist():
+            g = r["geometry"]
+            if r["basic_category"] in ("gas_station", "fueling_station") and len(g) >= 21:
+                found.append(struct.unpack(("<" if g[0] == 1 else ">") + "dd", g[5:21]))
+        pickle.dump(found, open(path, "wb"))
+    found = pickle.load(open(path, "rb"))
+    if not found:
+        return []
+    x, y = geodata.utm32([p[1] for p in found], [p[0] for p in found])
+    return [(float(a), float(b)) for a, b in zip(x, y)]
+
+
 def parse_buildings(folder, keep):
     out = []
     tag = lambda el: el.tag.rsplit("}", 1)[-1]
