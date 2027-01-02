@@ -61,11 +61,14 @@ godot --headless --path . -s tools/ci/check_export.gd -- b14_long               
 
 Software only, desktop processor; **nothing on a phone**.
 
-- Whole race, 8 AI cars, the player dawdling for two minutes: all finish, 14 shifts, 26 changes between real and
-  far, no car moved otherwise than by driving.
+- Whole race, 8 AI cars, the player dawdling for two minutes: all finish in 753 s, 11 shifts, 32 changes
+  between real and far, no car moved otherwise than by driving.
 - Memory: peak 206 MB static memory above the empty game (172 to 196 MB most of the time, flat over the route);
   at most 2 of 3 sections, 10 collision pieces, 8 picture chunks. Headless, so without textures and meshes on the GPU.
   Video memory in the rendered views: 212 to 257 MB.
+- Single stages load whole sections. The same field after 20 s: Mainhardt (2 sections) 208 MB and 8,158 nodes,
+  Sulzbach (3) 235 MB and 11,835 nodes, Winnenden (2) 207 MB and 7,783 nodes, long race 174 MB and 521 nodes.
+  The stages could use the sectioned world too.
 - The same drive with and without a shift: path 1 mm apart, velocity 0.0001 m/s, springs 0.02 mm. The same drive
   23 km away from the origin: 4 mm.
 - Longest frame while streaming past a border: 7 ms, about half of it the kit sorting its plants.
