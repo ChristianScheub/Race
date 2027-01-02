@@ -19,6 +19,15 @@ func _build() -> void:
 		header.add_child(button)
 		header.move_child(button, header.get_child_count() - 2)
 
+	var saved: Dictionary = SavedRace.read()
+	if not saved.is_empty():
+		var resume: Button = Ui.button("WEITERFAHREN  %d %%" % int(SavedRace.share(saved) * 100.0),
+				func() -> void: app.call("resume_race"), "Primary", Vector2(300, 96))
+		resume.name = "resume"
+		resume.add_theme_font_size_override("font_size", 30)
+		header.add_child(resume)
+		header.move_child(resume, header.get_child_count() - 4)
+
 	var layout: HBoxContainer = Ui.row(16)
 	layout.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	body.add_child(layout)

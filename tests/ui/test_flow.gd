@@ -220,7 +220,7 @@ func test_every_track_and_car_has_its_photo_and_shadow() -> void:
 	for track: Dictionary in Catalog.tracks():
 		assert_true(places.has(track["id"]), str(track["id"]))
 	for place: String in places:
-		assert_true(ResourceLoader.exists("res://src/ui/studio/photo/%s.jpg" % place), place)
+		assert_true(ResourceLoader.exists("res://src/ui/studio/photo/%s.jpg" % places[place].get("photo", place)), place)
 	for car: Dictionary in Catalog.cars():
 		assert_true(ResourceLoader.exists("res://src/ui/studio/shadow/%s.png" % car["id"]), str(car["id"]))
 

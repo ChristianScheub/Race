@@ -89,6 +89,11 @@ func set_track(centerline: PackedVector3Array) -> void:
 	_nearest = -1
 
 
+## The same line with new numbers, after the world's origin moved.
+func move_track(centerline: PackedVector3Array) -> void:
+	_track = centerline
+
+
 ## Takes the current way of holding the phone as straight ahead.
 func calibrate_tilt() -> void:
 	_tilt_zero = _roll_deg()

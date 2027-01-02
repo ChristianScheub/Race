@@ -97,6 +97,12 @@ func _load_file(path: String, required: PackedStringArray) -> Dictionary:
 		_fail("%s: top level must be a JSON object" % path)
 		return {}
 	var entry: Dictionary = parser.data
+	if entry.has("stages"):
+		var problem: String = LongTrack.compose(entry, func(id: String) -> Dictionary:
+			return _load_file(path.get_base_dir().path_join(id + ".json"), required))
+		if not problem.is_empty():
+			_fail("%s: %s" % [path, problem])
+			return {}
 	var missing: PackedStringArray = []
 	for key: String in required:
 		if not entry.has(key):

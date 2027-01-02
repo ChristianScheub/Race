@@ -130,9 +130,10 @@ Tiles: UTM 32N (EPSG:25832), `<E>` odd km, `<N>` even km. Baden-Württemberg onl
   first chunk; its mesh centre then lay beyond the mesh's own view range and the engine hid the whole ground there.
   Ray casts against the geometry saw nothing wrong. Side roads now end 200 m beside the road, ground and road have no
   view range, and `ground_check.py` probes the drawn meshes every 5 m out to 200 m and limits the size of chunk meshes.
-- What is not done: **origin shifting** (not needed for 22 km around one origin, needed before the 67 km),
+- The long race over the finished stages, origin shifting and loading by sections exist: [LONG_RACE.md](LONG_RACE.md).
+- What is not done:
   generating from one command for all sections, tunnels, separate carriageways with several lanes, grade-separated
-  junctions, dense city, stages 1 and 4 to 6, the long race, a quick race menu with room for seven tracks.
+  junctions, dense city, the missing stages.
 
 - Stage 4 (`b14_winnenden`, km 34.3 to 45, 10.7 km) hangs onto the other end: pinned at its start (`starts_at`),
   the 10 km cuts itself at its end (`joins_next`). It is built as one 11 m carriageway; the real road has two
