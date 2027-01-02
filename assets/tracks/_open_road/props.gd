@@ -269,9 +269,8 @@ static func set_preset(preset: String) -> void:
 			m.emission_energy_multiplier = (6.0 if name == "lamp_lens" else 3.0) if night \
 					else (0.0 if name == "lamp_lens" else 1.2)
 	if _materials.has("sign_face"):
-		var face: StandardMaterial3D = _materials["sign_face"]
 		# retroreflective sheeting: signs stay readable at night
-		face.emission_energy_multiplier = 0.05 if night else 0.0
+		(_materials["sign_face"] as ShaderMaterial).set_shader_parameter("glow", 0.05 if night else 0.0)
 
 
 static func mesh(kind: String, lod: int, variant: int) -> Mesh:
@@ -367,13 +366,26 @@ static func _traffic_light(result: ArrayMesh) -> void:
 ## Sign faces look towards +Z.
 static func _sign(result: ArrayMesh, kind: String, variant: int) -> void:
 	var g := Geo.new()
-	var face := _flat("sign_face", Color.WHITE, 0.4, 0.0, false, {
-			"albedo_texture": load(DIR + "tex/signs.png"),
-			"transparency": BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR,
-			"texture_filter": BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC,
-			"emission_enabled": true, "emission_texture": load(DIR + "tex/signs.png"),
-			"emission_energy_multiplier": 0.0, "emission_operator": BaseMaterial3D.EMISSION_OP_MULTIPLY,
-			"emission": Color.WHITE})
+	# its own shader: a StandardMaterial3D with alpha scissor got no light at all on the software
+	# Vulkan driver (black signs), this one is lit everywhere
+	if not _materials.has("sign_face"):
+		var face_shader := Shader.new()
+		face_shader.code = """shader_type spatial;
+uniform sampler2D faces : source_color, filter_linear_mipmap_anisotropic;
+uniform float glow = 0.0; // retroreflective sheeting at night
+void fragment() {
+	vec4 c = texture(faces, UV);
+	ALBEDO = c.rgb;
+	ALPHA = c.a;
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
+	ROUGHNESS = 0.4;
+	EMISSION = c.rgb * glow;
+}"""
+		var made := ShaderMaterial.new()
+		made.shader = face_shader
+		made.set_shader_parameter("faces", load(DIR + "tex/signs.png"))
+		_materials["sign_face"] = made
+	var face: ShaderMaterial = _materials["sign_face"]
 	var cell_index: int = variant
 	var size := 0.75
 	var height := 2.25
