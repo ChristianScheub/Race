@@ -11,12 +11,35 @@ const DIR := "res://assets/tracks/_open_road/"
 const LAMP_HEAD := Vector3(0.0, 7.86, -1.35)
 
 static var _materials: Dictionary = {}
+static var _faces: Dictionary = {}
+
+## Kinds whose picture is chosen by the sign value in the instance's text. The old names by shape
+## stay valid.
+const VALUE_SIGNS: Array[String] = ["sign", "sign_round", "sign_triangle", "sign_rect"]
+## Kinds lettered with the instance's text (place names from open data): face in the atlas, plate
+## width and height of its centre.
+const PLATES: Dictionary = {"sign_town": ["town", 1.5, 1.85], "sign_town_end": ["town-end", 1.5, 1.85],
+		"sign_way": ["way", 1.7, 2.1]}
+
+
+## value -> cell of the sign atlas.
+static func faces() -> Dictionary:
+	if _faces.is_empty():
+		var parsed: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + "tex/signs.json"))
+		_faces = parsed["faces"]
+	return _faces
+
+
+## Cell of a sign value such as "regulatory--maximum-speed-limit-50--g1", -1 if there is no picture.
+static func face_of(value: String) -> int:
+	var cut := value.rfind("--g")
+	return int(faces().get(value.substr(0, cut) if cut > 0 else value, -1))
 
 
 static func variants(kind: String) -> int:
+	if kind in VALUE_SIGNS:
+		return faces().size()
 	match kind:
-		"sign_round", "sign_triangle", "sign_rect":
-			return 4
 		"bin":
 			return 3
 		"fence":
@@ -34,7 +57,7 @@ static func lod_ranges(kind: String) -> Array:
 			return [[0.0, 130.0]]
 		"guard_rail":
 			return [[0.0, 160.0]]
-		"sign_round", "sign_triangle", "sign_rect", "sign_town":
+		"sign", "sign_round", "sign_triangle", "sign_rect", "sign_town", "sign_town_end", "sign_way":
 			return [[0.0, 150.0]]
 	return [[0.0, 300.0]]
 
@@ -76,17 +99,23 @@ void fragment() {
 	return plane
 
 
-static func town_label(text: String, at: Transform3D) -> Label3D:
+## The lettering of a town sign or direction plate, one name per line.
+static func plate_label(kind: String, text: String, at: Transform3D) -> Label3D:
 	var label := Label3D.new()
 	label.text = text
 	label.font = load("res://src/ui/fonts/BarlowCondensed-Bold.ttf")
 	label.font_size = 96
-	label.pixel_size = 0.0027
+	# long names shrink to the width of the plate
+	var room: float = float(PLATES[kind][1]) - 0.14
+	var widest := 1.0
+	for line: String in text.split("\n"):
+		widest = maxf(widest, label.font.get_string_size(line, HORIZONTAL_ALIGNMENT_CENTER, -1, 96).x)
+	label.pixel_size = minf(0.0027, room / widest)
 	label.modulate = Color(0.015, 0.015, 0.015)
 	label.outline_size = 0
 	label.double_sided = false
 	label.line_spacing = -12.0
-	label.transform = at * Transform3D(Basis.IDENTITY, Vector3(0.0, 1.85, 0.035))
+	label.transform = at * Transform3D(Basis.IDENTITY, Vector3(0.0, float(PLATES[kind][2]), 0.035))
 	label.visibility_range_end = 90.0
 	return label
 
@@ -138,7 +167,7 @@ static func mesh(kind: String, lod: int, variant: int) -> Mesh:
 			_lamp(result)
 		"traffic_light":
 			_traffic_light(result)
-		"sign_round", "sign_triangle", "sign_rect", "sign_town":
+		"sign", "sign_round", "sign_triangle", "sign_rect", "sign_town", "sign_town_end", "sign_way":
 			_sign(result, kind, variant)
 		"guard_rail":
 			_guard_rail(result)
@@ -224,37 +253,44 @@ static func _sign(result: ArrayMesh, kind: String, variant: int) -> void:
 			"emission_enabled": true, "emission_texture": load(DIR + "tex/signs.png"),
 			"emission_energy_multiplier": 0.0, "emission_operator": BaseMaterial3D.EMISSION_OP_MULTIPLY,
 			"emission": Color.WHITE})
-	var row: int = ["sign_round", "sign_triangle", "sign_rect", "sign_town"].find(kind)
-	var size := Vector2(0.7, 0.7)
+	var cell_index: int = variant
+	var size := 0.75
 	var height := 2.25
 	var posts: Array[float] = [0.0]
-	if kind == "sign_triangle":
-		size = Vector2(0.9, 0.9)
-		height = 2.3
-	elif kind == "sign_rect":
-		size = Vector2(1.5, 1.5)
-		height = 2.2
+	if PLATES.has(kind):
+		cell_index = faces()[PLATES[kind][0]]
+		size = PLATES[kind][1]
+		height = PLATES[kind][2]
 		posts = [-0.5, 0.5]
-	elif kind == "sign_town":
-		size = Vector2(1.5, 1.5)
-		height = 1.85
-		posts = [-0.48, 0.48]
+	else:
+		var value: String = faces().find_key(float(variant))
+		if value.begins_with("warning--"):
+			size = 0.95
+		elif value.ends_with("yield"):
+			size = 0.95
+			height = 2.2
+		elif value.begins_with("information--") or value.ends_with("priority-road") or value.ends_with("zone"):
+			size = 0.66
 	for x: float in posts:
-		g.tube(Vector3(x, 0, -0.04), Vector3(x, height + 0.25, -0.04), 0.035, 0.035, 8, Color.WHITE,
+		g.tube(Vector3(x, 0, -0.045), Vector3(x, height + size * 0.12, -0.045), 0.032, 0.032, 8, Color.WHITE,
 				0.0, true)
+		# the two clamps that hold the plate
+		for y: float in [-0.14, 0.1]:
+			g.box(Vector3(x, height + y * size, -0.018), Vector3(size * 0.34 / posts.size(), 0.04, 0.035),
+					Color.WHITE)
 	g.commit(result, _galvanised())
-	var cell := Vector2(variant, row) * 0.25
+	var cell := Vector2(cell_index % 8, cell_index / 8) * 0.125
 	var h := size * 0.5
-	var corners := [Vector2(-h.x, -h.y), Vector2(h.x, -h.y), Vector2(h.x, h.y), Vector2(-h.x, h.y)]
+	var corners := [Vector2(-h, -h), Vector2(h, -h), Vector2(h, h), Vector2(-h, h)]
 	var uvs := [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)]
 	for i: int in [0, 2, 1, 0, 3, 2]:
 		var p: Vector2 = corners[i]
-		g.vertex(Vector3(p.x, height + p.y, 0.012), Vector3.BACK, cell + uvs[i] * 0.25, Color.WHITE)
+		g.vertex(Vector3(p.x, height + p.y, 0.012), Vector3.BACK, cell + uvs[i] * 0.125, Color.WHITE)
 	g.commit(result, face)
 	# the grey back, cut to the same outline by its own picture
 	for i: int in [0, 1, 2, 0, 2, 3]:
 		var p: Vector2 = corners[i]
-		g.vertex(Vector3(p.x, height + p.y, 0.004), Vector3.FORWARD, cell + uvs[i] * 0.25, Color.WHITE)
+		g.vertex(Vector3(p.x, height + p.y, 0.004), Vector3.FORWARD, cell + uvs[i] * 0.125, Color.WHITE)
 	var back := _flat("sign_back", Color.WHITE, 0.6, 0.3)
 	if not back.has_meta("set"):
 		var shader := Shader.new()

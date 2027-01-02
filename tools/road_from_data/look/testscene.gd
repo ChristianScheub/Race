@@ -130,11 +130,11 @@ func _strip(slot: String, x0: float, x1: float, y0: float, y1: float, colour: Co
 
 
 func _item(kind: String, x: float, d: float, yaw: float = 0.0, scale: float = 1.0,
-		tint: Color = Color.WHITE, y: float = 0.0) -> void:
+		tint: Color = Color.WHITE, y: float = 0.0, text: String = "Sulzbach\nan der Murr") -> void:
 	# turn along-the-road things with the bend
 	var turn := rad_to_deg(atan(0.0024 * maxf(d - 55.0, 0.0)))
 	_items.append({"kind": kind, "position": _at(x, d, y), "yaw": yaw + turn, "scale": scale,
-			"tint": tint, "text": "Sulzbach\nan der Murr"})
+			"tint": tint, "text": text})
 
 
 func build(world: Node3D) -> void:
@@ -201,8 +201,8 @@ func _forest_edge() -> void:
 			_item("grass", -4.1 - k * 0.75 + _rng.randf_range(-0.3, 0.3), d + _rng.randf_range(-0.5, 0.5),
 					_rng.randf() * 360.0, _rng.randf_range(0.8, 1.15) * (0.55 if k == 0 else 1.0))
 		d += 0.9
-	_item("sign_triangle", 4.5, 16.0, 0.0)
-	_item("sign_round", -4.5, 62.0, 0.0)
+	_item("sign", 4.5, 16.0, 0.0, 1.0, Color.WHITE, 0.0, "warning--curve-left")
+	_item("sign", -4.5, 62.0, 0.0, 1.0, Color.WHITE, 0.0, "regulatory--maximum-speed-limit-70")
 
 
 func _right_side() -> void:
@@ -226,7 +226,7 @@ func _right_side() -> void:
 	_item("lamp", 7.4, 40.0, 90.0)
 	_item("lamp", 7.4, 80.0, 90.0)
 	_item("sign_town", 4.4, 100.0, 0.0)
-	_item("sign_rect", 4.4, 48.0, 0.0)
+	_item("sign_way", 4.4, 48.0, 0.0, 1.0, Color.WHITE, 0.0, "Backnang\nSulzbach")
 
 
 func _village() -> void:
