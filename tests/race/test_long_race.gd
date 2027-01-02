@@ -102,6 +102,25 @@ func test_sections_come_and_go_with_the_cars() -> void:
 		assert_true(int(world.call("pieces_loaded")) < 8, "%d pieces" % world.call("pieces_loaded"))
 
 
+## Single stages use the same world: in a race only what is near is there, without one everything.
+func test_a_single_stage_loads_only_what_is_near() -> void:
+	var race: Node = (load("res://scenes/race/race.tscn") as PackedScene).instantiate()
+	race.set("config", {"track_id": "b14_sulzbach", "car_id": "lumo", "color": "#c8102e", "mode": "sprint", "opponents": 7})
+	add_node(race)
+	await wait_physics_frames(10)
+	var world: Node = race.get("_sections")
+	assert_eq((world.get("sections") as Array).size(), 3, "the stage and its neighbours")
+	assert_true(int(world.call("sections_loaded")) < 3)
+	assert_true(int(world.call("pieces_loaded")) < 8, "%d pieces" % world.call("pieces_loaded"))
+	for racer: Racer in (race.get("rules") as RaceRules).racers:
+		assert_true(racer.far == null, "every rival stays a real car")
+		assert_true(world.call("has_ground", racer.vehicle.global_position), racer.name)
+	var whole: Node3D = (load(Catalog.track("b14_sulzbach")["model"]) as PackedScene).instantiate()
+	add_node(whole)
+	assert_eq(whole.call("sections_loaded"), 3)
+	assert_true(int(whole.call("pieces_loaded")) > 100, "%d pieces" % whole.call("pieces_loaded"))
+
+
 func _ready_sections(world: Node) -> Array:
 	var ready: Array = []
 	for k: int in (world.get("_sections") as Array).size():

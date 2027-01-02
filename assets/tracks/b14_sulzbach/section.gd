@@ -1,5 +1,5 @@
 extends RefCounted
-## One generated section of a long track. Its base and horizon files are read and cut up in the
+## One generated section of a road. Its base and horizon files are read and cut up in the
 ## background; the collision then goes into the world in pieces of 250 m, one at a time.
 
 enum State { AWAY, READING, CUTTING, READY }
@@ -10,6 +10,8 @@ var folder: String
 var line := PackedVector2Array()
 var state: State = State.AWAY
 var chunks: Array = []
+## Number of its first chunk, kept when the section is dropped and read again.
+var first: int = -1
 ## Per 250 m: origin, next (track coordinates), road (ConcavePolygonShape3D or null), walls (Array of
 ## [Transform3D, Shape3D]) relative to origin, and body, the StaticBody3D while it is in the world.
 var pieces: Array[Dictionary] = []
@@ -18,9 +20,15 @@ var horizon: Node3D
 var _task: int = -1
 
 
-func _init(from_folder: String, points: PackedVector2Array) -> void:
+func _init(from_folder: String) -> void:
 	folder = from_folder
-	line = points
+	# The road line is that of the stage built from this section.
+	var stage: Dictionary = JSON.parse_string(
+			FileAccess.get_file_as_string("res://data/tracks/%s.json" % folder.get_file()))
+	var points: Array = stage["centerline"]
+	for i: int in range(0, points.size(), 20):
+		line.append(Vector2(points[i][0], points[i][2]))
+	line.append(Vector2(points[-1][0], points[-1][2]))
 
 
 func distance_to(position: Vector3) -> float:

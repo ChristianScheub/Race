@@ -46,7 +46,7 @@ var _shift: WorldShift
 ## The race to drive on (see SavedRace), empty for a new one.
 var _resumed: Dictionary = {}
 var _save_left: float = SavedRace.EVERY_S
-## The sectioned world of a long track, else null.
+## The world of a generated road, which loads along the way; else null.
 var _sections: Node3D
 
 
@@ -69,7 +69,7 @@ func _ready() -> void:
 	_shift.begin(start)
 	_shift.attach(world)
 	add_child(world)
-	if is_long():
+	if world.get_child(0).has_method("set_cars"):
 		_sections = world.get_child(0) as Node3D
 	TrackWorld.set_quality(world, MenuGraphics.resolve(self, str(Profile.setting("quality"))))
 	if config["night"]:
@@ -248,8 +248,8 @@ func _physics_process(delta: float) -> void:
 		if countdown > 0.0:
 			return
 	_shift.update(player.vehicle, _vehicles())
-	if is_long():
-		_mind_far_rivals()
+	if _sections != null:
+		_mind_ground_and_rivals()
 	var positions: Array[Vector3] = []
 	for racer: Racer in rules.racers:
 		positions.append(racer.vehicle.global_position)
@@ -273,8 +273,9 @@ func _vehicles() -> Array[Node3D]:
 	return vehicles
 
 
-## Long tracks, at the start of a physics frame: the ground below the cars, and which rivals are real.
-func _mind_far_rivals() -> void:
+## Generated roads, at the start of a physics frame: the ground below the cars, and on long tracks
+## which rivals are real.
+func _mind_ground_and_rivals() -> void:
 	var here: Vector3 = player.vehicle.global_position
 	var real: Array[Node3D] = []
 	var ground := PackedVector3Array()

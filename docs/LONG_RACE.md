@@ -21,7 +21,7 @@ One line in `data/tracks/b14_long.json`, in driving order:
 
 | Part | File |
 |---|---|
-| Sections in memory | `assets/tracks/b14_long/long_world.gd`, `section.gd` |
+| Sections in memory | `assets/tracks/b14_sulzbach/streamed_track.gd`, `section.gd` |
 | Origin shifting | `src/race/world_shift.gd` |
 | Rivals far away | `src/ai/far_drive.gd` |
 | Driving on after the app was closed | `src/race/saved_race.gd`, end of `src/race/race.gd` |
@@ -44,7 +44,8 @@ One line in `data/tracks/b14_long.json`, in driving order:
 - **Saving.** A running sprint is written every 30 s and when the app goes to the background. The main menu then
   shows WEITERFAHREN; the race starts again with a countdown and everybody's old speed.
 
-Single stages use only the origin shift; they still load all their sections at the start.
+Single stages use the same world and the origin shift, but all their rivals stay real cars. The world streams only
+after `prepare()`, which the race calls; tools and tests that just load the scene get the whole road.
 
 ## Checks
 
@@ -66,9 +67,8 @@ Software only, desktop processor; **nothing on a phone**.
 - Memory: peak 206 MB static memory above the empty game (172 to 196 MB most of the time, flat over the route);
   at most 2 of 3 sections, 10 collision pieces, 8 picture chunks. Headless, so without textures and meshes on the GPU.
   Video memory in the rendered views: 212 to 257 MB.
-- Single stages load whole sections. The same field after 20 s: Mainhardt (2 sections) 208 MB and 8,158 nodes,
-  Sulzbach (3) 235 MB and 11,835 nodes, Winnenden (2) 207 MB and 7,783 nodes, long race 174 MB and 521 nodes.
-  The stages could use the sectioned world too.
+- The same field after 20 s on the single stages, before and with the sectioned world: Mainhardt 208 -> 173 MB and
+  8,158 -> 521 nodes, Sulzbach 235 -> 188 MB and 11,835 -> 592, Winnenden 207 -> 184 MB and 7,783 -> 593.
 - The same drive with and without a shift: path 1 mm apart, velocity 0.0001 m/s, springs 0.02 mm. The same drive
   23 km away from the origin: 4 mm.
 - Longest frame while streaming past a border: 7 ms, about half of it the kit sorting its plants.
