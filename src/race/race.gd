@@ -189,6 +189,8 @@ func _spawn_player_parts() -> void:
 	Parts.put(camera, "shake_enabled", Profile.setting("camera_shake"))
 	Parts.put(camera, "motion_blur_enabled", Profile.setting("motion_blur"))
 	add_child(camera)
+	# It takes its place in its first frame; until then the world would load what is around 0, 0, 0.
+	camera.global_position = player.vehicle.global_position + Vector3.UP * 3.0
 	if config.get("autopilot", false):
 		return
 	_controls = Parts.player_input()

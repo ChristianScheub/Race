@@ -121,6 +121,25 @@ func test_a_single_stage_loads_only_what_is_near() -> void:
 	assert_true(int(whole.call("pieces_loaded")) > 100, "%d pieces" % whole.call("pieces_loaded"))
 
 
+## The camera must not stand somewhere else in the first frame: the world would drop the start area.
+func test_the_start_area_stays_from_the_first_frame_on() -> void:
+	for id: String in [ID, "b14_sulzbach"]:
+		var race: Node = (load("res://scenes/race/race.tscn") as PackedScene).instantiate()
+		race.set("config", {"track_id": id, "car_id": "lumo", "color": "#c8102e", "mode": "sprint", "opponents": 1})
+		tree.root.add_child(race)
+		var world: Node = race.get("_sections")
+		var first: Array = world.call("loaded_chunks")
+		assert_true(first.size() > 1, id)
+		for i in 30:
+			await wait_frames(1)
+			for number: int in first:
+				if not number in world.call("loaded_chunks"):
+					fail("%s: chunk %d dropped in frame %d" % [id, number, i])
+		tree.root.remove_child(race)  # its camera would stay the active one
+		race.queue_free()
+		await wait_frames(2)
+
+
 func _ready_sections(world: Node) -> Array:
 	var ready: Array = []
 	for k: int in (world.get("_sections") as Array).size():
