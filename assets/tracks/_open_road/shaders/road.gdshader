@@ -186,6 +186,6 @@ void fragment() {
 			float aside = dot(to, vec2(-ahead.y, ahead.x)) / (0.55 + max(reach, 0.0) * 0.15);
 			cone += smoothstep(0.5, 5.0, reach) * exp(-aside * aside) / (1.0 + pow(reach / 48.0, 3.0));
 		}
-		EMISSION += vec3(0.8, 0.86, 1.0) * cone * (ALBEDO * 3.2 + 0.022) * wetness;
+		EMISSION += vec3(0.8, 0.86, 1.0) * cone * (ALBEDO * 4.8 + 0.036) * wetness;
 	}
 }

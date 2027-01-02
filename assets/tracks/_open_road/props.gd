@@ -276,14 +276,14 @@ static func set_preset(preset: String) -> void:
 					else (0.0 if name == "lamp_lens" else 1.2)
 	if _materials.has("reflector"):
 		# marker posts flash back at night
-		(_materials["reflector"] as StandardMaterial3D).emission_energy_multiplier = 4.5 if night else 0.2
+		(_materials["reflector"] as StandardMaterial3D).emission_energy_multiplier = 7.0 if night else 0.2
 	for name: String in ["board_red", "board_white"]:
 		if _materials.has(name):
 			# reflective sheeting, like the signs
 			(_materials[name] as StandardMaterial3D).emission_energy_multiplier = 0.5 if night else 0.0
 	if _materials.has("sign_face"):
 		# retroreflective sheeting: signs stay readable at night
-		(_materials["sign_face"] as ShaderMaterial).set_shader_parameter("glow", 0.75 if night else 0.0)
+		(_materials["sign_face"] as ShaderMaterial).set_shader_parameter("glow", 1.1 if night else 0.0)
 
 
 static func mesh(kind: String, lod: int, variant: int) -> Mesh:

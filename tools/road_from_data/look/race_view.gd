@@ -42,9 +42,28 @@ func _run() -> void:
 			await process_frame
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("%s/race%02d.png" % [args[1], number])
-		var rid := root.get_viewport_rid()
-		print("STAT s=%s draw_calls %d visible_tris %d" % [spot,
-				RenderingServer.viewport_get_render_info(rid, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),
-				RenderingServer.viewport_get_render_info(rid, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)])
+		await _count("all", spot)
+		# what the field and the player's car cost: hide them one after the other
+		for racer: RefCounted in race.get("rules").get("racers"):
+			if racer != player:
+				(racer.get("vehicle") as Node3D).visible = false
+		await _count("without rivals", spot)
+		(player.get("vehicle") as Node3D).visible = false
+		await _count("scenery only", spot)
+		(player.get("vehicle") as Node3D).visible = true
 		number += 1
 	quit()
+
+
+func _count(what: String, spot: String) -> void:
+	for i: int in 2:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var rid := root.get_viewport_rid()
+	var shadow := RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW
+	var visible := RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE
+	var triangles := RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME
+	print("STAT s=%s %s: visible_tris %d shadow_tris %d draw_calls %d" % [spot, what,
+			RenderingServer.viewport_get_render_info(rid, visible, triangles),
+			RenderingServer.viewport_get_render_info(rid, shadow, triangles),
+			RenderingServer.viewport_get_render_info(rid, visible, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)])

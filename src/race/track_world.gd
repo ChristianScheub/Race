@@ -37,7 +37,7 @@ static func set_night(world: Node) -> void:
 static func widen_headlights(visuals: Node) -> void:
 	for light: Node in visuals.find_children("*", "SpotLight3D", true, false):
 		var lamp := light as SpotLight3D
-		lamp.light_energy = 45.0
+		lamp.light_energy = 75.0
 		lamp.spot_range = 60.0
 		lamp.spot_angle = 24.0
 		lamp.spot_angle_attenuation = 1.2
@@ -45,6 +45,38 @@ static func widen_headlights(visuals: Node) -> void:
 		lamp.rotation_degrees.x = -4.0
 		lamp.light_specular = 0.2
 		lamp.add_to_group("kit_headlights")  # the road kit draws their cones on the wet road
+
+
+## Beyond this distance rivals on a road-kit track are drawn with their light copy (9 thousand
+## triangles instead of over 100 thousand), so that the scenery and the field fit into the budget.
+const RIVAL_NEAR_M := 9.0
+
+
+static func lighten_rival(vehicle: Node) -> void:
+	for node: Node in vehicle.find_children("*", "GeometryInstance3D", true, false):
+		var part := node as GeometryInstance3D
+		if is_equal_approx(part.visibility_range_end, FarModel.DISTANCE):
+			part.visibility_range_end = RIVAL_NEAR_M
+			part.lod_bias = 0.25
+		elif is_equal_approx(part.visibility_range_begin, FarModel.DISTANCE):
+			part.visibility_range_begin = RIVAL_NEAR_M
+
+
+## The player's car on a road-kit track: it stays at full detail (see VehicleVisuals.set_full_detail),
+## but its shadow is cast by the light copy; the full model would spend the shadow budget on it.
+static func lighten_player(vehicle: Vehicle, car: Dictionary) -> void:
+	var visuals: VehicleVisuals = vehicle.get_visuals()
+	var path: String = FarModel.path_for(car)
+	if visuals == null or not CarVisual.uses_model(car) or not ResourceLoader.exists(path):
+		return
+	for node: Node in visuals.find_children("*", "GeometryInstance3D", true, false):
+		var part := node as GeometryInstance3D
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var copy: Node3D = Models.load_scene(path).instantiate()
+	for node: Node in copy.find_children("*", "GeometryInstance3D", true, false):
+		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		(node as GeometryInstance3D).layers = VehicleVisuals.CAR_LAYER
+	visuals.add_child(copy)
 
 
 ## At night every car shows white headlamps and bright tail lights: glowing lenses only, real lamps
