@@ -56,7 +56,14 @@ func _run() -> void:
 		for level: String in args[3].split(","):
 			if Kit.get_script_method_list().any(func(m: Dictionary) -> bool: return m["name"] == "set_quality"):
 				Kit.call("set_quality", world, int(level))
-			for i: int in 5:
+			# plants, signs and rails follow a few frames after their chunk: wait for all of them, undrawn
+			RenderingServer.render_loop_enabled = false
+			for i: int in 3000:
+				await process_frame
+				if i > 5 and (world.get("_furnishing") as Array).is_empty():
+					break
+			RenderingServer.render_loop_enabled = true
+			for i: int in 3:
 				await process_frame
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_png("%s/view%02d_q%s.png" % [args[1], number, level])
