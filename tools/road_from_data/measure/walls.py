@@ -1,21 +1,34 @@
 """Wall colour observations from many street photos. usage: python3 walls.py -> $ROAD_CACHE/observations.pkl
 Needs tiles.py first. Per drive and 200 m of road the camera poses are shifted together until the LoD2 walls
-fit the Mapillary segmentation (never single houses), then building pixels on the middle of each wall are read."""
-import collections, io, os, pickle, random, urllib.request
+fit the Mapillary segmentation (never single houses), then building pixels on the middle of each wall are read.
+Houses without enough drives get the next best photos in further rounds. ROAD_WORKERS: processes (4)."""
+import collections, multiprocessing, os, pickle, random
 from concurrent.futures import ThreadPoolExecutor, ProcessPoolExecutor
 
 from PIL import Image
 
 from common import *
-from mlyapi import CTX, download
+from mlyapi import download
 from photos import load_photos, month
+from tiles import photo_heights
 
 os.environ.setdefault("ROAD_DATA", CACHE + "/rd")
-from mly import classmask, SKY, BUILDING, VEG, ROAD, OBJECT, VEHICLE  # noqa: E402
+from mly import classmask, SKY, BUILDING, VEG, ROAD, OBJECT, VEHICLE, EGO, WALL  # noqa: E402
 from sfm import rodrigues  # noqa: E402
 
-PREFERRED = {"2026-05": 1.6, "2025-09": 1.5, "2025-06": 1.5}
+PREFERRED = {"2026-05": 1.6, "2025-09": 1.5, "2025-06": 1.5}     # months with good light come first
 IMG = os.path.join(CACHE, "img")
+COVER = np.isin(np.arange(10), (VEG, VEHICLE, OBJECT, EGO, WALL))   # mask classes that may stand in front of a house
+REACH = 60.0        # farthest photo of a wall
+DRIVES, PHOTOS, ROUNDS = 8, 6, 4    # per round and house: the next best drives, photos of each
+WANTED = 8          # no further round for a house with this many good drives
+LUMA = (50, 200)    # median grey of a usable drive
+MIN_FIT = 0.5       # window score below which nothing is read
+WORKERS = int(os.environ.get("ROAD_WORKERS", 4))
+STEPS = ["no wall to measure", "no photo in reach", "walls hidden or too small", "dark drives only",
+         "no segmentation (tunnel, old photo)", "drive does not fit the houses", "not in frame", "hidden by houses",
+         "behind plants", "mask shows no house", "photo without road", "observed"]     # how far the best photo got
+G = {}              # large read-only data for the forked workers
 
 
 def building_geometry(b):
@@ -92,15 +105,20 @@ def project(ph, T, P, w, h):
     xn, yn = c[:, 0] / zz, c[:, 1] / zz
     r2 = xn * xn + yn * yn
     f, k1, k2 = ph["cam"]
-    d = 1 + k1 * r2 + k2 * r2 * r2
-    d = np.where((d > 0.5) & (r2 < 1.8), d, np.nan)
+    if ph["kind"] == "fisheye":
+        r = np.sqrt(np.maximum(r2, 1e-12))
+        a = np.arctan(r)
+        d = a * (1 + k1 * a * a + k2 * a ** 4) / r
+    else:
+        d = 1 + k1 * r2 + k2 * r2 * r2
+        d = np.where((d > 0.5) & (r2 < 1.8), d, np.nan)
     m = max(w, h)
     u, v = w / 2 + f * d * xn * m, h / 2 + f * d * yn * m
     ok = (u >= 0) & (u < w - 0.5) & (v >= 0) & (v < h - 0.5)
     return np.where(ok, u, 0).astype(int), np.where(ok, v, 0).astype(int), ok
 
 
-def align(job):
+def align(job, starts=()):
     """Shift one drive window; job = list of (photo, mask, wall points, above points)."""
     def score(T, prior=True):
         hit = [0.0, 0.0]; n = [0, 0]
@@ -111,7 +129,7 @@ def align(job):
                     continue
                 u, v, ok = project(ph, T, P, w, h)
                 c = mask[v[ok], u[ok]]
-                c = c[(c != VEG) & (c != VEHICLE) & (c != OBJECT)]
+                c = c[~COVER[c]]
                 hit[k] += ((c == BUILDING) if k == 0 else (c != BUILDING)).sum()
                 n[k] += len(c)
         if min(n) < 60:
@@ -121,8 +139,8 @@ def align(job):
             s -= 0.004 * (T[0] ** 2 + T[1] ** 2) ** 0.5 + 0.01 * abs(T[2]) + 0.1 * abs(T[3]) + 0.1 * abs(T[4])
         return s
     base = (0.0, 0.0, 0.0, 0.0, 0.0)
-    best = max(((score((dx, dy, 0, math.radians(a), 0)), (dx, dy, 0, math.radians(a), 0))
-                for dx in (-6, -4, -2, 0, 2, 4, 6) for dy in (-6, -4, -2, 0, 2, 4, 6) for a in (-3, 0, 3)), key=lambda c: c[0])
+    grid = [(dx, dy, 0, math.radians(a), 0) for dx in (-6, -4, -2, 0, 2, 4, 6) for dy in (-6, -4, -2, 0, 2, 4, 6) for a in (-3, 0, 3)]
+    best = max(((score(q), q) for q in grid + list(starts)), key=lambda c: c[0])
     val, T = best[0], list(best[1])
     for step in ((1.0, 1.0, 0.6, 2.0, 2.0), (0.5, 0.5, 0.3, 1.0, 1.0), (0.25, 0.25, 0.15, 0.4, 0.4)):
         step = [step[0], step[1], step[2], math.radians(step[3]), math.radians(step[4])]
@@ -189,179 +207,297 @@ def robust(px, lo, hi):
     return np.median(px[(lum >= a) & (lum <= b)], 0)
 
 
+def load_cameras(ground):
+    """Photos with a usable pose, without 360 degree cameras: few houses gained, colours worse."""
+    photos = {}
+    for i in load_photos():
+        kind, cam = i.get("camera_type") or "perspective", i.get("camera_parameters")
+        if kind == "brown" and cam:
+            kind, cam = "perspective", [(cam[0] + cam[1]) / 2, 0, 0]     # its distortion is below 1 %
+        if i["id"] not in ground or not i.get("computed_rotation") or not cam or kind not in ("perspective", "fisheye"):
+            continue
+        x, y = utm32(i["computed_geometry"]["coordinates"][1], i["computed_geometry"]["coordinates"][0])
+        w, h = i["width"], i["height"]
+        photos[i["id"]] = {"id": i["id"], "C": np.array([float(x), float(y), ground[i["id"]] + 1.7]),
+                           "R": rodrigues(i["computed_rotation"]), "cam": cam, "kind": kind, "seq": i["sequence"],
+                           "month": month(i), "t": i["captured_at"], "size": (512, int(round(512 * h / w))),
+                           "half": 0.55 * w / max(w, h) / cam[0]}
+    return photos
+
+
+def find_views(bid, walls, photos, ids, cam, S):
+    """Drive -> [(mask pixels of free wall, photo)] for one house. A fast test on wall centres picks the best photos
+    of every drive, only those get the line of sight test."""
+    XYZ, R, half = cam
+    near = np.nonzero(np.linalg.norm(XYZ[:, :2] - np.mean([wl["P"][:, :2].mean(0) for wl in walls], 0), axis=1) < REACH + 15)[0]
+    if not len(near):
+        return {}, False
+    mid = np.array([wl["P"].mean(0) for wl in walls])
+    nrm = np.array([wl["n"] for wl in walls])
+    area = np.array([len(wl["P"]) for wl in walls])
+    d = mid[None] - XYZ[near][:, None]
+    dist = np.maximum(np.linalg.norm(d[..., :2], axis=2), 1e-6)
+    cos = -(d[..., :2] * nrm).sum(2) / dist
+    c = np.einsum("nij,nmj->nmi", R[near], d)
+    ahead = (c[..., 2] > 0.5) & (np.abs(c[..., 0]) < half[near][:, None] * c[..., 2])
+    rough = (area * cos * np.minimum((18 / dist) ** 2, 2) * (ahead & (cos > 0.25) & (dist > 4) & (dist < REACH))).sum(1)
+    per, tried = collections.defaultdict(list), collections.Counter()
+    for k in np.argsort(-rough):
+        if rough[k] <= 0:
+            break
+        ph = photos[ids[near[k]]]
+        q = ph["seq"]
+        if tried[q] >= 2 * PHOTOS or len(per[q]) >= PHOTOS or any(np.linalg.norm(ph["C"] - photos[j]["C"]) < 3 for _, j in per[q]):
+            continue
+        tried[q] += 1
+        w, h = ph["size"]
+        px = 0.0
+        for m in np.nonzero((cos[k] > 0.25) & (dist[k] < REACH))[0]:
+            P = walls[m]["P"][::7]
+            _, _, ok = project(ph, (0,) * 5, P, w, h)
+            if ok.sum() >= 2:
+                px += visible(ph["C"], P[ok], S).sum() * 7 * cos[k, m] * (0.35 * ph["cam"][0] * max(w, h) / dist[k, m]) ** 2
+        if px > 120:
+            per[q].append((px, ph["id"]))
+    return {q: v for q, v in per.items() if v}, True
+
+
+def window_job(use, photos, masks, houses, S):
+    """Wall points and points just above the roofs that the photos of one drive window should see."""
+    job = []
+    for i in use:
+        ph, m = photos[i], masks(i)
+        C = ph["C"]
+        wp, ap = [], []
+        for c, walls in houses:
+            if np.linalg.norm(c - C[:2]) > 60:
+                continue
+            for wl in walls:
+                if (C[:2] - wl["P"][0, :2]) @ wl["n"] > 0:
+                    wp.append(wl["P"][::5]); ap.append(wl["above"])
+        if not wp:
+            continue
+        wp, ap = np.vstack(wp), np.vstack(ap)
+        ok = project(ph, (0,) * 5, wp, m.shape[1], m.shape[0])[2]
+        wp, ap = (p[::max(len(p) // n, 1)] for p, n in ((wp[ok], 1500), (ap, 900)))
+        wp, ap = (p[visible(C, p, S)] if len(p) else p for p in (wp, ap))
+        job.append((ph, m, wp[::max(len(wp) // 500, 1)], ap[::max(len(ap) // 300, 1)]))
+    return job
+
+
+def look(ph, m, T, walls, S):
+    """Geometry of one house in one photo: wall pixels to read and how well the mask agrees, or the reason why not."""
+    C = pose(ph, T)[0]
+    h, w = m.shape
+    face = [(wl, (C[:2] - wl["P"][0, :2]) @ wl["n"] / max(np.linalg.norm(C[:2] - wl["P"][0, :2]), 1)) for wl in walls]
+    face = [wl for wl, c in face if c > 0.25]
+    if not face:
+        return "not in frame"
+    P = np.vstack([wl["P"] for wl in face])
+    nrm = np.vstack([np.repeat(wl["n"][None], len(wl["P"]), 0) for wl in face])
+    u, v, ok = project(ph, T, P, w, h)
+    P, u, v, nrm = P[ok], u[ok], v[ok], nrm[ok]
+    if len(P) < 30:
+        return "not in frame"
+    ok = visible(C, P, S)
+    if ok.sum() < 30:
+        return "hidden by houses"
+    P, u, v, nrm = P[ok], u[ok], v[ok], nrm[ok]
+    cls = m[v, u]
+    free = ~COVER[cls]
+    if free.sum() < 30 or free.mean() < 0.03:
+        return "behind plants"
+    core = m == BUILDING
+    for ax, d in ((0, 2), (0, -2), (1, 2), (1, -2)):
+        core = core & np.roll(m == BUILDING, d, ax)
+    on = core[v, u]
+    share = float((cls[free] == BUILDING).mean())
+    key = np.unique(v[on] * w + u[on])
+    if share < 0.4:
+        return "mask shows no house"
+    if len(key) < 40:
+        return "behind plants"
+    return {"key": key, "n": len(key), "share": share, "free": float(free.mean()), "side": nrm[on].mean(0),
+            "dist": float(np.linalg.norm(P[on][:, :2] - C[:2], axis=1).mean())}
+
+
+def read_colour(i, m, key):
+    """Linear RGB of the wall pixels, of the road and of the sky in the same photo."""
+    im = load_image(i)
+    if im is None:
+        return None
+    h, w = m.shape
+    rgb = np.asarray(im.resize((w, h), Image.BOX), float)
+    yy = np.arange(h)[:, None] > 0.6 * h
+    road, sky = linear(rgb[(m == ROAD) & yy]), linear(rgb[m == SKY])
+    if len(road) < 300:
+        return None
+    return {"wall": robust(linear(rgb.reshape(-1, 3)[key]), 35, 97), "road": robust(road, 20, 80),
+            "sky": robust(sky, 20, 80) if len(sky) > 300 else None}
+
+
+def drive_quality(views, photos):
+    """Brightness and sharpness per drive, from three of its photos."""
+    by_seq = collections.defaultdict(set)
+    for v in views.values():
+        for q, l in v.items():
+            by_seq[q].update(i for _, i in l)
+    probe = {q: random.sample(sorted(v), min(3, len(v))) for q, v in sorted(by_seq.items())}
+    thumbs([i for v in probe.values() for i in v])
+    Q = {}
+    for q, v in probe.items():
+        r = [x for x in (quality(i) for i in v) if x]
+        if r:
+            Q[q] = tuple(np.median(r, 0))
+    return Q
+
+
+def _find(job):
+    return find_views(job[0], job[1], *G["find"])
+
+
+def _align(job):
+    return align(window_job(*job[0], *G["align"]), job[1])
+
+
+def fit_windows(fits, todo, members, fork):
+    """Align new windows (drive, 200 m) and those that had few photos. Poor windows start a second time from their
+    neighbours on the same drive; windows with too few houses take the neighbour's shift over."""
+    todo = [k for k in todo if k not in fits or fits[k][3] < 6]
+    for second in (False, True):
+        jobs = []
+        for k in todo:
+            starts = [fits[q][0] for q in ((k[0], k[1] + j) for j in (-2, -1, 1, 2)) if q in fits and fits[q][1] >= 0.75]
+            if second and (fits[k][1] >= 0.75 or not starts):
+                continue
+            v = sorted(members[k])
+            jobs.append((k, (v if len(v) <= 12 else [v[j] for j in np.linspace(0, len(v) - 1, 12).astype(int)],), starts))
+        with ProcessPoolExecutor(WORKERS, fork) as ex:
+            for (k, (use,), starts), (T, fit, before) in zip(jobs, ex.map(_align, [j[1:] for j in jobs], chunksize=2)):
+                if fit < 0 and starts:
+                    T, fit = starts[0], MIN_FIT
+                if k not in fits or fit > fits[k][1]:
+                    fits[k] = (T, fit, before, len(use))
+
+
+def _others(job):
+    """All further houses in a photo that was read anyway: more views per house, more houses shared between drives."""
+    i, T, done = job
+    photos, mask_of, geo, mid, S = G["others"]
+    ph, m = photos[i], mask_of(i)
+    out = []
+    for bid in np.nonzero(np.linalg.norm(mid[0] - ph["C"][:2], axis=1) < REACH + 10)[0]:
+        bid = mid[1][bid]
+        if bid in done:
+            continue
+        v = look(ph, m, T, geo[bid][1], S)
+        c = None if isinstance(v, str) else read_colour(i, m, v.pop("key"))
+        if c:
+            out.append((bid, {**v, **c}))
+    return i, out
+
+
 def main():
     random.seed(1)
     D = pickle.load(open(CACHE + "/tiles.pkl", "rb"))
-    B, ground = D["buildings"], D["ground"]
+    B = {k: b for k, b in D["buildings"].items() if not b["function"].startswith("53001")}   # bridges are no houses
     geo = {k: building_geometry(b) for k, b in B.items()}
     S = np.array([s for g in geo.values() for s in g[0]])
-    targets = [k for k, b in B.items() if b["dist"] <= 50 and geo[k][1]]
-    route = Route()
-    photos = {}
-    for i in load_photos():
-        if (i.get("is_pano") or i.get("camera_type") not in ("perspective", None) or i["id"] not in ground
-                or not i.get("computed_rotation") or not i.get("camera_parameters")):
-            continue
-        x, y = utm32(i["computed_geometry"]["coordinates"][1], i["computed_geometry"]["coordinates"][0])
-        photos[i["id"]] = {"id": i["id"], "C": np.array([float(x), float(y), ground[i["id"]] + 1.7]),
-                           "R": rodrigues(i["computed_rotation"]), "cam": i["camera_parameters"],
-                           "seq": i["sequence"], "month": month(i), "t": i["captured_at"],
-                           "aspect": i["height"] / i["width"]}
+    near = [k for k, b in B.items() if b["dist"] <= 50]
+    targets = [k for k in near if geo[k][1]]
+    reach = {k: STEPS.index("no photo in reach" if geo[k][1] else "no wall to measure") for k in near}
+
+    def lost(bid, why):
+        reach[bid] = max(reach[bid], STEPS.index(why))
+    ground = cached("ground.json", lambda: photo_heights(D["ground"]))
+    photos = load_cameras(ground)
     ids = list(photos)
-    XY = np.array([photos[i]["C"][:2] for i in ids])
-    ch = route.nearest(XY[:1])[4]
-    ch = np.concatenate([route.nearest(XY[k:k + 2000])[4] for k in range(0, len(XY), 2000)])
+    cam = tuple(np.array([photos[i][k] for i in ids]) for k in ("C", "R", "half"))
+    route = Route()
+    ch = np.concatenate([route.nearest(cam[0][k:k + 2000, :2])[4] for k in range(0, len(ids), 2000)])
     for i, c in zip(ids, ch):
         photos[i]["win"] = (photos[i]["seq"], int(c // 200))
-    # which photos see which house (size of the unoccluded wall area in the frame)
-    views = collections.defaultdict(list)   # house -> (score, photo)
-    for bid in targets:
-        walls = geo[bid][1]
-        near = np.nonzero(np.linalg.norm(XY - B[bid]["c"], axis=1) < 55)[0]
-        if len(near) > 500:
-            near = near[np.linspace(0, len(near) - 1, 500).astype(int)]
-        for k in near:
-            ph = photos[ids[k]]
-            area = 0.0
-            for wl in walls:
-                P = wl["P"][::7]
-                to = ph["C"][:2] - P[:, :2].mean(0)
-                dist = np.linalg.norm(to)
-                cos = float(to @ wl["n"]) / max(dist, 1e-6)
-                if not 5 < dist < 45 or cos < 0.3:
-                    continue
-                w, h = 512, int(512 * ph["aspect"])
-                u, v, ok = project(ph, (0,) * 5, P, w, h)
-                if ok.sum() < 3:
-                    continue
-                ok &= visible(ph["C"], P, S)
-                area += ok.sum() * 7 * cos * min((18.0 / dist) ** 2, 2.0)
-            if area > 40:
-                views[bid].append((area, ph["id"]))
-    print("targets", len(targets), "seen", len(views), flush=True)
-    # brightness and sharpness per drive, from three of its photos
-    by_seq = collections.defaultdict(set)
-    for v in views.values():
-        for _, i in v:
-            by_seq[photos[i]["seq"]].add(i)
-    probe = {s: random.sample(sorted(v), min(3, len(v))) for s, v in by_seq.items()}
-    thumbs([i for v in probe.values() for i in v])
-    Q = {}
-    for s, v in probe.items():
-        q = [x for x in (quality(i) for i in v) if x]
-        if q:
-            Q[s] = tuple(np.median(q, 0))
-    sharp_min = np.percentile([q[1] for q in Q.values()], 25)
-    factor = {}
-    for s, (luma, sharp) in Q.items():
-        if 70 <= luma <= 185 and sharp >= sharp_min:
-            factor[s] = PREFERRED.get(photos[probe[s][0]]["month"], 1.0) * min(sharp / np.median([q[1] for q in Q.values()]), 1.3)
-    print("drives", len(Q), "usable", len(factor), flush=True)
-    chosen = collections.defaultdict(set)   # photo -> houses
-    for bid, v in views.items():
-        per = collections.defaultdict(list)
-        for a, i in sorted(v, reverse=True):
-            s = photos[i]["seq"]
-            if s in factor and all(np.linalg.norm(photos[i]["C"] - photos[j]["C"]) > 3 for _, j in per[s]) and len(per[s]) < 7:
-                per[s].append((a, i))
-        for s in sorted(per, key=lambda s: -factor[s] * sum(min(a, 400) for a, _ in per[s]) if per[s] else 0)[:10]:
-            for _, i in per[s]:
-                chosen[i].add(bid)
-    print("photos chosen", len(chosen), flush=True)
-    thumbs(sorted(chosen))
 
     def mask_of(i):
-        ph = photos[i]
         try:
-            return classmask(i, 512, int(round(512 * ph["aspect"])))
+            return classmask(i, *photos[i]["size"])
         except Exception:
             return None
-    with ThreadPoolExecutor(10) as ex:
-        masks = dict(zip(sorted(chosen), ex.map(mask_of, sorted(chosen))))
-    print("masks", sum(m is not None for m in masks.values()), flush=True)
-    # align drive windows
-    wins = collections.defaultdict(list)
-    for i in sorted(chosen):
-        if masks[i] is not None:
-            wins[photos[i]["win"]].append(i)
-    jobs, keys = [], []
-    for k, v in wins.items():
-        use = v if len(v) <= 12 else [v[j] for j in np.linspace(0, len(v) - 1, 12).astype(int)]
-        job = []
-        for i in use:
-            ph = photos[i]
-            C = ph["C"]
-            wp, ap = [], []
-            for bid in B:
-                if np.linalg.norm(B[bid]["c"] - C[:2]) > 60:
-                    continue
-                for wl in geo[bid][1]:
-                    if (C[:2] - wl["P"][0, :2]) @ wl["n"] > 0:
-                        wp.append(wl["P"][::5]); ap.append(wl["above"])
-            if not wp:
+    G["find"] = (photos, ids, cam, S)
+    G["align"] = (photos, mask_of, [(B[k]["c"], g[1]) for k, g in geo.items() if g[1]], S)
+    fork = multiprocessing.get_context("fork")
+    with ProcessPoolExecutor(WORKERS, fork) as ex:
+        found = list(ex.map(_find, [(b, geo[b][1]) for b in targets], chunksize=4))
+    views = {}
+    for bid, (v, any_photo) in zip(targets, found):
+        if v:
+            views[bid] = v
+        if any_photo:
+            lost(bid, "dark drives only" if v else "walls hidden or too small")
+    print("targets", len(targets), "with a view", len(views), flush=True)
+    Q = drive_quality(views, photos)
+    mid = np.median([q[1] for q in Q.values()])
+    factor = {s: PREFERRED.get(photos[i]["month"], 1.0) * min(sharp / mid, 1.3) for s, (luma, sharp) in Q.items()
+              if LUMA[0] <= luma <= LUMA[1] for i in [next(i for v in views.values() for _, i in v.get(s, []))]}
+    print("drives", len(Q), "usable", len(factor), flush=True)
+    order = {bid: sorted((s for s in v if s in factor), key=lambda s: -factor[s] * sum(min(a, 3000) for a, _ in v[s]))
+             for bid, v in views.items()}
+    fits, obs = {}, []
+    good, members = collections.defaultdict(set), collections.defaultdict(set)
+    for r in range(ROUNDS):
+        pairs = [(i, bid) for bid, o in order.items() if len(good[bid]) < WANTED
+                 for s in o[r * DRIVES:(r + 1) * DRIVES] for _, i in views[bid][s]]
+        new = sorted({i for i, _ in pairs})
+        with ThreadPoolExecutor(12) as ex:
+            has = {i for i, m in zip(new, ex.map(lambda i: mask_of(i) is not None, new)) if m}
+        for i in has:
+            members[photos[i]["win"]].add(i)
+        fit_windows(fits, sorted({photos[i]["win"] for i in has}), members, fork)
+        hits = []
+        for i, bid in pairs:
+            if i not in has:
+                lost(bid, "no segmentation (tunnel, old photo)")
                 continue
-            wp, ap = np.vstack(wp), np.vstack(ap)
-            m = masks[i]
-            u, v2, ok = project(ph, (0,) * 5, wp, m.shape[1], m.shape[0])
-            wp = wp[ok]; wp = wp[visible(C, wp, S)] if len(wp) else wp
-            ap = ap[visible(C, ap, S)]
-            job.append((ph, m, wp[::max(len(wp) // 500, 1)], ap[::max(len(ap) // 300, 1)]))
-        if job:
-            jobs.append(job); keys.append(k)
-    with ProcessPoolExecutor(4) as ex:
-        fits = dict(zip(keys, ex.map(align, jobs, chunksize=2)))
-    sc = np.array([(f[1], f[2]) for f in fits.values() if f[1] >= 0])
-    print("windows", len(fits), "scored", len(sc), "median fit %.2f before %.2f" % tuple(np.median(sc, 0)), flush=True)
-    obs, why = [], collections.Counter()
-    for i in sorted(chosen):
-        ph, m = photos[i], masks[i]
-        if m is None or ph["win"] not in fits:
-            why["no mask or window"] += 1
-            continue
-        T, fit, _ = fits[ph["win"]]
-        im = load_image(i)
-        if fit < 0.62 or im is None:
-            why["poor fit"] += 1
-            continue
-        h, w = m.shape
-        rgb = np.asarray(im.resize((w, h), Image.BOX), float)
-        core = m == BUILDING
-        for ax, d in ((0, 2), (0, -2), (1, 2), (1, -2)):
-            core &= np.roll(m == BUILDING, d, ax)
-        yy = np.arange(h)[:, None] > 0.6 * h
-        road = linear(rgb[(m == ROAD) & yy])
-        sky = linear(rgb[m == SKY])
-        if len(road) < 300:
-            why["no road"] += 1
-            continue
-        road = robust(road, 20, 80)
-        sky = robust(sky, 20, 80) if len(sky) > 300 else None
-        C = pose(ph, T)[0]
-        for bid in chosen[i]:
-            pts = [wl["P"] for wl in geo[bid][1] if (C[:2] - wl["P"][0, :2]) @ wl["n"] / max(np.linalg.norm(C[:2] - wl["P"][0, :2]), 1) > 0.25]
-            if not pts:
-                why["facing away"] += 1
+            T, fit = fits[photos[i]["win"]][:2]
+            if fit < MIN_FIT:
+                lost(bid, "drive does not fit the houses")
                 continue
-            P = np.vstack(pts)
-            u, v, ok = project(ph, T, P, w, h)
-            P, u, v = P[ok], u[ok], v[ok]
-            if len(P) < 40:
-                why["out of frame"] += 1
+            v = look(photos[i], mask_of(i), T, geo[bid][1], S)
+            if isinstance(v, str):
+                lost(bid, v)
+            else:
+                hits.append((i, bid, fit, v))
+        thumbs(sorted({i for i, _, _, _ in hits}))
+        for i, bid, fit, v in hits:
+            c = read_colour(i, mask_of(i), v.pop("key"))
+            if c is None:
+                lost(bid, "photo without road")
                 continue
-            ok = visible(C, P, S) & core[v, u]
-            if ok.sum() < 50 or ok.mean() < 0.18:
-                why["hidden" if visible(C, P, S).sum() < 50 else "not building pixels"] += 1
-                continue
-            key = np.unique(v[ok] * w + u[ok])
-            if len(key) < 40:
-                why["few pixels"] += 1
-                continue
-            px = linear(rgb.reshape(-1, 3)[key])
-            obs.append({"house": bid, "photo": i, "seq": ph["seq"], "month": ph["month"], "fit": float(fit),
-                        "n": len(key), "wall": robust(px, 35, 97), "road": road, "sky": sky})
-    pickle.dump({"obs": obs, "fits": fits, "quality": Q, "targets": targets}, open(CACHE + "/observations.pkl", "wb"))
-    print(why)
-    print("observations", len(obs), "houses observed", len({o["house"] for o in obs}))
+            lost(bid, "observed")
+            obs.append({"house": bid, "photo": i, **v, **c})
+            if fit >= 0.62 and v["share"] >= 0.6 and v["n"] >= 60:
+                good[bid].add(photos[i]["seq"])
+        sc = np.array([(f[1], f[2]) for f in fits.values() if f[1] >= 0])
+        print("round %d: photos %d with mask %d, windows %d median fit %.2f before %.2f, observations %d, houses %d" % (
+            r + 1, len(new), len(has), len(fits), *np.median(sc, 0), len(obs), len({o["house"] for o in obs})), flush=True)
+    done = collections.defaultdict(set)
+    for o in obs:
+        done[o["photo"]].add(o["house"])
+    every = [k for k, g in geo.items() if g[1]]
+    G["others"] = (photos, mask_of, geo, (np.array([B[k]["c"] for k in every]), every), S)
+    with ProcessPoolExecutor(WORKERS, fork) as ex:
+        for i, l in ex.map(_others, [(i, fits[photos[i]["win"]][0], d) for i, d in sorted(done.items())], chunksize=16):
+            for bid, v in l:
+                obs.append({"house": bid, "photo": i, **v})
+                if bid in reach:
+                    lost(bid, "observed")
+    for o in obs:
+        ph = photos[o["photo"]]
+        o.update(seq=ph["seq"], month=ph["month"], t=ph["t"], kind=ph["kind"], fit=float(fits[ph["win"]][1]), xy=ph["C"][:2])
+    print("with all houses in these photos: observations %d, houses %d" % (len(obs), len({o["house"] for o in obs})), flush=True)
+    pickle.dump({"obs": obs, "fits": fits, "quality": Q, "targets": targets, "reach": {k: STEPS[v] for k, v in reach.items()}},
+                open(CACHE + "/observations.pkl", "wb"))
+    print(collections.Counter(STEPS[v] for v in reach.values()).most_common())
 
 
 if __name__ == "__main__":

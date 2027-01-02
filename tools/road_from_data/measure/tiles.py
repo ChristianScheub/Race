@@ -82,17 +82,31 @@ def roof_pixels(im, left, top, b):
     return out
 
 
+def photo_heights(known=None):
+    """Terrain height under every street photo; only tiles with photos not in `known` are downloaded."""
+    out = dict(known or {})
+    cams = [(i["id"], *utm32(*i["computed_geometry"]["coordinates"][::-1])) for i in load_photos()
+            if i.get("computed_geometry") and i["id"] not in out]
+    if not cams:
+        return out
+    xy = np.array([c[1:] for c in cams], float)
+    for t in sorted({t for x, y in xy for t in tiles_for((x, y, x, y))}):
+        d = fetch_product(os.path.join(CACHE, "lgl"), t, "dgm")
+        for f in glob.glob(d + "/*.xyz"):
+            a = np.fromfile(f, sep=" ").reshape(-1, 3)
+            x0, y0 = np.floor(a[:, 0].min()), np.floor(a[:, 1].min())
+            r = Raster((x0, y0, x0 + 1000, y0 + 1000), 1.0)
+            r.d[(y0 + 999 - np.floor(a[:, 1])).astype(int), (np.floor(a[:, 0]) - x0).astype(int)] = a[:, 2]
+            m = np.nonzero((xy[:, 0] >= x0) & (xy[:, 0] < x0 + 1000) & (xy[:, 1] >= y0) & (xy[:, 1] < y0 + 1000))[0]
+            out.update((cams[k][0], float(z)) for k, z in zip(m, r(xy[m, 0], xy[m, 1])) if z == z)
+        shutil.rmtree(d) if not os.path.islink(d) else None
+    return out
+
+
 def main():
     route = Route()
     pts = route.samples(40.0)
     tiles = sorted({t for x, y in pts for t in tiles_for((x - REACH, y - REACH, x + REACH, y + REACH))})
-    cams = []
-    for i in load_photos():
-        g = i.get("computed_geometry")
-        if g:
-            cams.append((i["id"], *utm32(g["coordinates"][1], g["coordinates"][0])))
-    cxy = np.array([c[1:] for c in cams], float)
-    ground = np.full(len(cams), np.nan)
     road = route.samples(3.0)
     road_px, B, roof = [], {}, {}
     for t in tiles:
@@ -114,18 +128,9 @@ def main():
                 row = np.clip(((top - rd[:, 1]) / PIX).astype(int), 0, im.shape[0] - 1)
                 road_px.append(im[row, col])
         shutil.rmtree(d) if not os.path.islink(d) else None
-        d = fetch_product(lg, t, "dgm")
-        for f in glob.glob(d + "/*.xyz"):
-            a = np.fromfile(f, sep=" ").reshape(-1, 3)
-            x0, y0 = np.floor(a[:, 0].min()), np.floor(a[:, 1].min())
-            r = Raster((x0, y0, x0 + 1000, y0 + 1000), 1.0)
-            r.d[(y0 + 999 - np.floor(a[:, 1])).astype(int), (np.floor(a[:, 0]) - x0).astype(int)] = a[:, 2]
-            m = (cxy[:, 0] >= x0) & (cxy[:, 0] < x0 + 1000) & (cxy[:, 1] >= y0) & (cxy[:, 1] < y0 + 1000)
-            ground[m] = r(cxy[m, 0], cxy[m, 1])
-        shutil.rmtree(d) if not os.path.islink(d) else None
         print("tile", t, "buildings so far", len(B), flush=True)
     pickle.dump({"buildings": B, "roof": {k: np.vstack(v) for k, v in roof.items() if v}, "road": np.vstack(road_px),
-                 "ground": {c[0]: float(g) for c, g in zip(cams, ground) if g == g}}, open(CACHE + "/tiles.pkl", "wb"))
+                 "ground": photo_heights()}, open(CACHE + "/tiles.pkl", "wb"))
     print("buildings", len(B), "within 50 m", sum(b["dist"] <= 50 for b in B.values()), "with roof pixels", len(roof))
 
 
