@@ -1,44 +1,86 @@
 {
  "before_drive_alignment": {
-  "same_house_dE": 16.5,
-  "different_house_dE": 25.7
+  "same_house_dE": 21.7,
+  "different_house_dE": 27.5
  },
  "white_balance_rgb": [
-  1.042,
-  1.008,
-  0.823
+  1.041,
+  1.0,
+  0.879
  ],
  "buildings": 194,
- "seen_by_segmentation": 33,
- "with_two_drives": 25,
- "accepted_photo_colour": 18,
- "rule": 176,
- "share_photo": 0.093,
+ "seen_by_segmentation": 62,
+ "with_two_drives": 54,
+ "accepted_photo_colour": 43,
+ "rule": 151,
+ "share_photo": 0.222,
+ "groups": {
+  "main_houses": {
+   "buildings": 96,
+   "photo": 33,
+   "one_trip_only": 0,
+   "share_photo": 0.344,
+   "lost": {
+    "mask shows no house": 17,
+    "no segmentation (tunnel, old photo)": 15,
+    "drive does not fit the houses": 12,
+    "expected error too high": 8,
+    "behind plants": 8,
+    "walls hidden or too small": 3
+   }
+  },
+  "garages_and_sheds": {
+   "buildings": 68,
+   "photo": 4,
+   "one_trip_only": 1,
+   "share_photo": 0.059,
+   "lost": {
+    "no segmentation (tunnel, old photo)": 21,
+    "walls hidden or too small": 13,
+    "behind plants": 10,
+    "expected error too high": 10,
+    "drive does not fit the houses": 7,
+    "mask shows no house": 2,
+    "hidden by houses": 1
+   }
+  },
+  "other_structures": {
+   "buildings": 30,
+   "photo": 6,
+   "one_trip_only": 1,
+   "share_photo": 0.2
+  }
+ },
+ "confidence_p10_50_90": [
+  0.53,
+  0.63,
+  0.71
+ ],
  "normalisation": "road_half",
  "normalisations_tried": {
   "none": {
-   "same_house_dE": 15.2,
-   "different_house_dE": 22.2,
-   "pairs": 375
+   "same_house_dE": 21.2,
+   "different_house_dE": 26.3,
+   "pairs": 1039
   },
   "road": {
-   "same_house_dE": 19.0,
-   "different_house_dE": 26.0,
-   "pairs": 375
+   "same_house_dE": 22.8,
+   "different_house_dE": 27.3,
+   "pairs": 1039
   },
   "road_half": {
-   "same_house_dE": 16.5,
-   "different_house_dE": 25.7,
-   "pairs": 375
+   "same_house_dE": 21.4,
+   "different_house_dE": 27.0,
+   "pairs": 1039
   },
   "sky": {
-   "same_house_dE": 16.3,
-   "different_house_dE": 24.1,
-   "pairs": 375
+   "same_house_dE": 21.8,
+   "different_house_dE": 27.3,
+   "pairs": 1039
   }
  },
- "accepted_same_house_dE": 12.3,
- "accepted_different_house_dE": 21.8,
+ "accepted_same_house_dE": 15.2,
+ "accepted_different_house_dE": 22.5,
  "roof_from_aerial": 189,
  "roof_gain_rgb": [
   1.021,
@@ -46,16 +88,76 @@
   0.965
  ],
  "roof_scale": 0.41,
- "held_out_drive_dE": 10.0,
+ "held_out_drive_dE": 10.4,
+ "held_out": {
+  "one_trip": {
+   "median_dE": 10.4,
+   "p90_dE": 21.9,
+   "tests": 119,
+   "houses": 30,
+   "accepted": 0.56
+  },
+  "palette": {
+   "median_dE": 23.7,
+   "p90_dE": 42.0,
+   "tests": 214,
+   "houses": 34,
+   "accepted": 1.0
+  },
+  "two_trips": {
+   "median_dE": 9.4,
+   "p90_dE": 17.3,
+   "tests": 133,
+   "houses": 26,
+   "accepted": 0.59
+  },
+  "another_house": {
+   "median_dE": 19.4,
+   "p90_dE": 38.1,
+   "tests": 117,
+   "houses": 34,
+   "accepted": 1.0
+  }
+ },
+ "held_out_all_sections": {
+  "one_trip": {
+   "median_dE": 8.8,
+   "p90_dE": 21.1,
+   "tests": 2491,
+   "houses": 524,
+   "accepted": 0.61
+  },
+  "palette": {
+   "median_dE": 19.4,
+   "p90_dE": 36.4,
+   "tests": 4079,
+   "houses": 592,
+   "accepted": 1.0
+  },
+  "two_trips": {
+   "median_dE": 7.3,
+   "p90_dE": 17.7,
+   "tests": 3093,
+   "houses": 498,
+   "accepted": 0.73
+  },
+  "another_house": {
+   "median_dE": 18.6,
+   "p90_dE": 35.4,
+   "tests": 2000,
+   "houses": 574,
+   "accepted": 1.0
+  }
+ },
  "photo_palette": {
   "lightness_p10_50_90": [
-   48,
-   74,
-   93
+   55,
+   73,
+   88
   ],
   "chroma_p50_p90": [
-   7.3,
-   18.0
+   5.6,
+   16.5
   ],
   "share_chroma_over_35": 0.0,
   "share_green_or_violet": 0.0
