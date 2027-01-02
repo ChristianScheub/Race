@@ -5,7 +5,7 @@ const NODE_NAME := "KitLighting"
 const DIR := "res://assets/tracks/_open_road/"
 
 
-static func apply(track_root: Node3D, preset: String) -> void:
+static func apply(track_root: Node3D, preset: String) -> Node3D:
 	var old := track_root.get_node_or_null(NODE_NAME)
 	if old != null:
 		track_root.remove_child(old)
@@ -46,14 +46,19 @@ static func apply(track_root: Node3D, preset: String) -> void:
 	sun.shadow_normal_bias = 1.6
 
 	if night:
-		sky_material.set_shader_parameter("energy", 0.035)
+		sky_material.set_shader_parameter("energy", 0.07)
 		sky_material.set_shader_parameter("tint", Color(0.55, 0.65, 1.0))
-		sky_material.set_shader_parameter("haze", Color(0.2, 0.19, 0.22))
+		sky_material.set_shader_parameter("haze", Color(0.5, 0.36, 0.28))
+		sky_material.set_shader_parameter("hills", Color(0.04, 0.05, 0.06))
+		sky_material.set_shader_parameter("ground", Color(0.06, 0.055, 0.05))
 		sun.light_color = Color(0.6, 0.72, 1.0)
-		sun.light_energy = 0.12
-		env.ambient_light_energy = 1.0
-		env.tonemap_exposure = 1.1
-		env.fog_light_color = Color(0.06, 0.065, 0.085)
+		sun.light_energy = 0.22
+		# the sky alone leaves everything black: a little blue night and town glow from all sides
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color(0.32, 0.36, 0.5)
+		env.ambient_light_energy = 0.42
+		env.tonemap_exposure = 1.45
+		env.fog_light_color = Color(0.085, 0.085, 0.11)
 		env.fog_density = 0.006
 		env.fog_aerial_perspective = 0.2
 		env.glow_enabled = true
@@ -73,3 +78,16 @@ static func apply(track_root: Node3D, preset: String) -> void:
 	world.environment = env
 	holder.add_child(world)
 	holder.add_child(sun)
+	if night:
+		var lens := CanvasLayer.new()
+		lens.name = "KitLens"
+		lens.layer = 0
+		var drops := ColorRect.new()
+		drops.set_anchors_preset(Control.PRESET_FULL_RECT)
+		drops.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var material := ShaderMaterial.new()
+		material.shader = load(DIR + "shaders/lens.gdshader")
+		drops.material = material
+		lens.add_child(drops)
+		holder.add_child(lens)
+	return holder

@@ -119,7 +119,7 @@ static func set_preset(preset: String) -> void:
 	if _materials.has("sign_face"):
 		var face: StandardMaterial3D = _materials["sign_face"]
 		# retroreflective sheeting: signs stay readable at night
-		face.emission_energy_multiplier = 0.35 if night else 0.0
+		face.emission_energy_multiplier = 0.16 if night else 0.0
 
 
 static func mesh(kind: String, lod: int, variant: int) -> Mesh:

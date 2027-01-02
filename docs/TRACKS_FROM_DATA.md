@@ -163,6 +163,35 @@ Stages as entries in `data/tracks/*.json` (format like `alpine_pass.json`), quic
 ### Side path, unchecked
 **Gaussian splatting** from the Mapillary drives can look like a photo. It needs a graphics card for training, almost all photos face forward, weather and season vary, and the storage for 67 km on a phone is doubtful. At most a short experiment at one spot.
 
+## 6b. The look kit (`assets/tracks/_open_road/`)
+
+Built after the probe to answer "it does not look real". Its interface and mesh contract are in the
+[README](../assets/tracks/_open_road/README.md); previews in [previews/open_road](previews/open_road/).
+
+![Day](previews/open_road/driver_day.jpg)
+
+What made the difference, most effective first:
+- **Leaves cut from scanned plants** (alpha maps of Poly Haven models), composed into clusters on twigs in
+  numpy, placed on trees grown by rule. Crown-shaped normals plus backlight. A 12 m tree is 2,500 triangles.
+- **A photographed overcast sky** as background and ambient light, one warm sun, AgX. The real road
+  is usually seen under such a sky; a deep blue sky looked like a toy.
+- **Asphalt without cracks in the scan** (`asphalt_pit_lane`); cracks, repairs, tracks and seam come from
+  the shader. A scan with its own cracks repeats them visibly.
+- **Interior mapping** behind every window.
+
+Traps:
+- Godot's front faces are clockwise; a tube builder with the wrong winding looks almost right but is inside out.
+- `godot --headless --import` rewrites other packages' `.import` files: check them out again.
+- Sky pictures must not be block compressed (visible steps in the clouds).
+- Normalising a scan to mid grey makes it tintable, but grass and soil then need their colour in the shader.
+
+Measured on the 220 m test road (Mobile renderer on a software GPU): about 211,000 visible and 251,000
+shadow triangles, 540 draw calls, about 22 MB of kit textures. **Frame rate on a phone is unmeasured.**
+
+Still looks fake: foliage at 40-90 m has a painted, streaky grain; verge grass reads as separate leafy tufts
+from above; house walls and roofs are too clean and regular; no wires, driveways, people or traffic;
+shadows are soft and weak; parked cars are one model; at night there is no rain in the air.
+
 ## 7. Working with few tokens
 
 - Write programs and run them. The two probes cost about 400,000 tokens together, almost all for writing, looking and fixing. Generating itself costs none.
