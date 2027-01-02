@@ -119,6 +119,8 @@ func _visible(world: Node3D, line: PackedVector3Array) -> Dictionary:
 		var total: Dictionary = {"chunk": str(chunk.name), "triangles": 0, "instances": 0}
 		for node: Node in chunk.get_children():
 			var instance := node as GeometryInstance3D
+			if not (node is MeshInstance3D or node is MultiMeshInstance3D):
+				continue
 			var mesh: Mesh
 			var count: int = 1
 			var box: AABB

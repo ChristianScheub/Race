@@ -77,7 +77,7 @@ class House:
         self.pitch = max((math.degrees(math.acos(min(abs(newell(p)[2]), 1))) for p in roofs), default=0)
         area = self.footprint.area
         self.kind = kind_of(b, area, self.eave - self.ground)
-        self.storeys = max(1, int(round((self.eave - self.ground) / 2.85)))
+        self.storeys = int((measured or {}).get("storeys") or max(1, round((self.eave - self.ground) / 2.85)))
         self.rand = float(rng.random())
         self.c = b["c"]
         self.walls = [w for w in (self._wall(p) for p in walls) if w]
@@ -129,9 +129,12 @@ class House:
         value = float(rng.uniform(0.9, 1.06))
         self.wall_col = np.clip(hexlin(colour) * value * (1 + rng.uniform(-0.03, 0.03, 3)), 0.01, 0.85)
         if measured.get("wall_color"):
-            self.wall_col = hexlin(measured["wall_color"])
-        if measured.get("material") in ("plaster", "brick", "stone", "timber", "cladding", "concrete"):
-            self.slot = measured["material"]
+            # a rule-based colour in the data gets the same small variation as ours
+            vary = value if measured.get("source") == "rule" else 1.0
+            self.wall_col = np.clip(np.array(measured["wall_color"], float) * vary, 0.01, 0.85)
+        slot = {"metal_panel": "cladding"}.get(measured.get("material"), measured.get("material"))
+        if slot in ("brick", "stone", "timber", "cladding", "concrete") and k not in ("church", "barn"):
+            self.slot = slot
         self.measured_roof = measured.get("roof_color")
         light = self.wall_col.mean()
         self.frame_col = hexlin(pick(rng, ["#f0efe9", "#f0efe9", "#e8e4d8", "#7a5a40", "#55585c"]))
@@ -253,7 +256,9 @@ class Writer:
         """Rectangle parallel to a wall, facing out."""
         p = [self.point(w, u0, v0, d), self.point(w, u1, v0, d), self.point(w, u1, v1, d), self.point(w, u0, v1, d)]
         bu, bv = uvbase if uvbase else (0.0, 0.0)
-        uv = [(u0 - bu, -(v0 - bv)), (u1 - bu, -(v0 - bv)), (u1 - bu, -(v1 - bv)), (u0 - bu, -(v1 - bv))]
+        uv = [(u0 - bu, v0 - bv), (u1 - bu, v0 - bv), (u1 - bu, v1 - bv), (u0 - bu, v1 - bv)]
+        if slot == "glass":  # the kit hangs curtains by the window size
+            col = ((u1 - u0) / 4.0, (v1 - v0) / 4.0, col[2])
         idx = [0, 1, 2, 0, 2, 3]
         self.tris(slot, np.array(p)[idx], w["n"], np.array(uv)[idx].reshape(2, 3, 2), col, ao)
 
@@ -262,7 +267,7 @@ class Writer:
         p = np.asarray(p, float)
         if uv is None:
             a, b = np.linalg.norm(p[1] - p[0]), np.linalg.norm(p[3] - p[0])
-            uv = [(0, 0), (a, 0), (a, -b), (0, -b)]
+            uv = [(0, 0), (a, 0), (a, b), (0, b)]
         self.tris(slot, p[idx], nrm, np.asarray(uv)[idx].reshape(2, 3, 2), col, ao)
 
     def slab(self, w, slot, u0, u1, v0, v1, d0, d1, col, ends=True):
@@ -286,7 +291,7 @@ def wall_polygon(x, w, q, slot, col):
     p2 = q[np.array(tris)]
     pts = w["o"] + p2[..., :1] * w["t"] + p2[..., 1:] * np.array([0, 0, 1.0])
     ao = np.clip(0.62 + (pts[..., 2] - h.ground) / 1.6 * 0.38, 0.62, 1.0)
-    x.tris(slot, pts, w["n"], p2 * np.array([1.0, -1.0]), col, ao)
+    x.tris(slot, pts, w["n"], p2, col, ao)
 
 
 def near_wall(x, w, holes):
@@ -384,7 +389,7 @@ def mid_wall(x, w, holes):
 
 def roof_colour(h, p, dop):
     if h.measured_roof:
-        return hexlin(h.measured_roof)
+        return np.array(h.measured_roof, float)
     c = p.mean(0)
     pts = np.concatenate([p[:, :2] * 0.5 + c[:2] * 0.5, p[:, :2] * 0.2 + c[:2] * 0.8, c[None, :2]])
     rgb = np.median(dop(pts[:, 0], pts[:, 1]), axis=0)
@@ -417,7 +422,7 @@ def roofs(x, dop, level):
         if level == 2:
             tri = ears(q)
             if tri:
-                x.tris(slot, p[np.array(tri)], n, q[np.array(tri)] * (1, -1), col)
+                x.tris(slot, p[np.array(tri)], n, q[np.array(tri)], col)
             continue
         sg = 1 if poly_area(q) > 0 else -1
         lines, kinds = [], []
@@ -455,7 +460,7 @@ def roofs(x, dop, level):
         if not tri:
             continue
         tri = np.array(tri)
-        x.tris(slot, top[tri], n, v[tri] * (1, -1), col)
+        x.tris(slot, top[tri], n, v[tri], col)
         if level > 0:
             continue
         under = world - n * 0.06

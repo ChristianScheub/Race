@@ -9,6 +9,12 @@ const KIT_PATH: String = "res://assets/tracks/_open_road/kit.gd"
 const STANDIN_PATH: String = "res://assets/tracks/b14_sulzbach/standin_kit.gd"
 const LOAD_M: float = 550.0
 const FREE_M: float = 700.0
+## Size of the instance squares: larger ones cost fewer draw calls.
+const CELL_M: float = 90.0
+## Where an instance kind ends at the latest, even if the kit would draw it forever.
+const FAR_END_M: Dictionary = {"tree_broad": 320.0, "tree_conifer": 320.0, "bush": 110.0, "hedge": 150.0,
+		"grass": 60.0, "guard_rail": 220.0, "fence": 120.0, "car_parked": 170.0, "bin": 80.0}
+const DEFAULT_END_M: float = 200.0
 var quality: String = "high"
 
 var _kit: GDScript
@@ -101,11 +107,21 @@ func _place(i: int, scene: PackedScene) -> void:
 		var mesh: ArrayMesh = (child as MeshInstance3D).mesh
 		for s: int in mesh.get_surface_count():
 			mesh.surface_set_material(s, _kit.material(mesh.surface_get_name(s)))
-	var items: Array = []
+	var kinds: Dictionary = {}
 	for group: Array in node.get_meta("instances"):
-		_unpack(items, group[0], group[1], group[2])
+		if not kinds.has(group[0]):
+			kinds[group[0]] = []
+		_unpack(kinds[group[0]], group[0], group[1], group[2])
 	add_child(node)
-	_kit.add_instances(node, items)
+	# one call per kind, so that each node's far end is known
+	for kind: String in kinds:
+		var before: int = node.get_child_count()
+		_kit.add_instances(node, kinds[kind], CELL_M)
+		var end: float = FAR_END_M.get(kind, DEFAULT_END_M)
+		for n: int in range(before, node.get_child_count()):
+			var instance := node.get_child(n) as GeometryInstance3D
+			if instance != null and (instance.visibility_range_end == 0.0 or instance.visibility_range_end > end):
+				instance.visibility_range_end = end
 	_live[i] = node
 
 
