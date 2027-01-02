@@ -165,8 +165,10 @@ func start_race(config: Dictionary, event_id: String, story_id: String = "") -> 
 	while not _loader.is_done():
 		_loading.text = "%s\nLADEN  %d %%" % [_loading.text.get_slice("\n", 0), int(_loader.progress() * 100.0)]
 		await get_tree().process_frame
-	if not is_inside_tree():
-		return  # closed while loading
+	if not is_inside_tree():  # closed while loading
+		_loader.cancel()
+		_loader = null
+		return
 	if showroom != null:
 		remove_child(showroom)
 		showroom.queue_free()

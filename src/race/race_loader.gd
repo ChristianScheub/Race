@@ -43,7 +43,7 @@ func _init(config: Dictionary, track: Dictionary, quality: int) -> void:
 		_add_sections(config, track, path, quality)
 	_count = maxi(_files.size(), 1)
 	_thread = Thread.new()
-	_thread.start(_read_files)
+	_thread.start(_read_files, Thread.PRIORITY_LOW)  # the picture goes first
 
 
 func _add_cars(config: Dictionary) -> void:
@@ -86,7 +86,10 @@ func _read_files() -> void:
 		var file: String = _files[_read]
 		if not known.has(file) and ResourceLoader.exists(file):
 			known[file] = true
-			var resource: Resource = load(file)
+			# Scenes and models through Models: load() of one with several textures can hang Godot for good
+			# while the loading picture is being drawn.
+			var scene: bool = file.get_extension() in ["glb", "gltf", "tscn", "scn"]
+			var resource: Resource = Models.load_scene(file) if scene else load(file)
 			_held.append(resource)
 			if _bases.has(file) and resource is PackedScene:
 				for chunk: Dictionary in _stored(resource as PackedScene, &"metadata/chunks"):
