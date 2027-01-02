@@ -6,11 +6,15 @@ extends RefCounted
 signal lap_completed(racer: Racer, lap_time: float)
 signal racer_finished(racer: Racer)
 signal racer_eliminated(racer: Racer)
+signal split_passed(racer: Racer, number: int)
 
 const FIRST_ELIMINATION_S: float = 30.0
 const ELIMINATION_INTERVAL_S: float = 20.0
 ## Larger jumps along the path are not driving (reset, shortcut) and not counted.
 const MAX_STEP_M: float = 60.0
+## On long tracks a car that left the road is first looked for around its last place.
+const LONG_POINTS: int = 4000
+const LOST_WINDOW: int = 150
 
 var path: TrackPath
 var mode: String = "circuit"
@@ -21,6 +25,8 @@ var racers: Array[Racer] = []
 var time: float = 0.0
 var elimination_left: float = FIRST_ELIMINATION_S
 var over: bool = false
+## Named places on the way: {"name", "distance"} in driving order, distance from the start line.
+var splits: Array[Dictionary] = []
 
 var _eliminations: int = 0
 
@@ -37,6 +43,8 @@ func _init(track: Dictionary, track_path: TrackPath, race_mode: String, lap_coun
 			finish_distance = INF
 	else:
 		finish_distance = path.distance_of(int(checkpoints[checkpoints.size() - 1])) - start_s
+	for split: Dictionary in track.get("splits", []):
+		splits.append({"name": split["name"], "distance": path.distance_of(int(split["index"])) - start_s})
 
 
 func add(racer: Racer, position: Vector3) -> void:
@@ -69,7 +77,9 @@ func _track(racer: Racer, position: Vector3) -> void:
 		return
 	var at: Dictionary = path.project(position, racer.index)
 	# Lost the window (teleport): search everywhere.
-	if at["distance"] > path.width * 2.0:
+	if at["distance"] > path.width * 2.0 and path.size() > LONG_POINTS:
+		at = path.project(position, racer.index, LOST_WINDOW)
+	if at["distance"] > path.width * (2.0 if path.size() <= LONG_POINTS else 6.0):
 		at = path.project(position)
 	var step: float = float(at["s"]) - racer.s
 	if path.closed:
@@ -80,6 +90,9 @@ func _track(racer: Racer, position: Vector3) -> void:
 	if absf(step) > MAX_STEP_M:
 		return
 	racer.progress += step
+	while racer.splits.size() < splits.size() and racer.progress >= splits[racer.splits.size()]["distance"]:
+		racer.splits.append(time)
+		split_passed.emit(racer, racer.splits.size() - 1)
 	if path.closed and racer.progress >= path.length * racer.lap:
 		var lap_time: float = time - racer.lap_started
 		racer.lap_started = time
@@ -139,6 +152,15 @@ func _eliminate_last() -> void:
 				racer.finished = true
 				racer.finish_time = time
 				racer_finished.emit(racer)
+
+
+## Seconds behind the first car at this split, 0 for the first one itself.
+func split_gap(racer: Racer, number: int) -> float:
+	var first: float = racer.splits[number]
+	for other: Racer in racers:
+		if other.splits.size() > number:
+			first = minf(first, other.splits[number])
+	return racer.splits[number] - first
 
 
 ## Estimated finish time for a car that is still driving when the race ends.

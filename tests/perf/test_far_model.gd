@@ -6,10 +6,10 @@ func test_rival_swaps_to_the_light_models_with_the_same_paint() -> void:
 	var vehicle: Vehicle = Parts.vehicle() as Vehicle
 	vehicle.setup(car, Color.BLUE)
 	add_node(vehicle)
-	var shell: Node3D = FarModel.attach(vehicle, car)
+	var shell: Node3D = FarModel.attach(vehicle, car, "", 2)
 	assert_true(shell != null)
 	var body := shell.find_child("Body", true, false) as MeshInstance3D
-	assert_eq(body.visibility_range_begin, FarModel.SHELL_DISTANCE)
+	assert_eq(body.visibility_range_begin, FarModel.SHELL_DISTANCE[2])
 	assert_eq(body.layers, VehicleVisuals.CAR_LAYER)
 	var painted: int = 0
 	for surface in body.mesh.get_surface_count():

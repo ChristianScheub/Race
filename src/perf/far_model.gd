@@ -1,12 +1,15 @@
 class_name FarModel
 extends RefCounted
 ## Distance stages of a rival car, by visibility range so that no code runs per frame: the full model
-## up to DISTANCE, beyond it a body without interior, engine and underbody (<id>_mid.glb), beyond
+## up to a distance that grows with the quality level, beyond it a body without interior, engine and underbody (<id>_mid.glb), beyond
 ## SHELL_DISTANCE a plain shell (<id>_shell.glb), which alone casts the shadow at every distance.
 ## The stages are made by tools/blender/cars/stages.py.
 
-const DISTANCE: float = 9.0
-const SHELL_DISTANCE: float = 35.0
+## Per quality level (low .. ultra): end of the full model, start of the shell, and how readily the
+## full model uses its coarser mesh versions.
+const DISTANCE: Array[float] = [9.0, 9.0, 20.0, 45.0]
+const SHELL_DISTANCE: Array[float] = [35.0, 35.0, 45.0, 90.0]
+const LOD_BIAS: Array[float] = [0.25, 0.25, 0.5, 1.0]
 ## A stage stays until the next one is this far past its border, so nothing flickers.
 const MARGIN: float = 1.0
 ## The light model draws the number plate with the headlight material, which
@@ -20,7 +23,10 @@ static func path_for(car: Dictionary, stage: String = "far") -> String:
 
 
 ## Does nothing if the car has no model or no light copies. Returns the shell.
-static func attach(vehicle: Node, car: Dictionary, mid_path: String = "") -> Node3D:
+static func attach(vehicle: Node, car: Dictionary, mid_path: String = "", level: int = -1) -> Node3D:
+	level = clampi(level if level >= 0 else int(Graphics.quality), 0, DISTANCE.size() - 1)
+	var full: float = DISTANCE[level]
+	var far: float = SHELL_DISTANCE[level]
 	if mid_path.is_empty():
 		mid_path = path_for(car, "mid")
 	var shell_path: String = path_for(car, "shell")
@@ -35,11 +41,12 @@ static func attach(vehicle: Node, car: Dictionary, mid_path: String = "") -> Nod
 	var tail: Material = _override_of(near, "light_rear")
 	for node: Node in near.find_children("*", "GeometryInstance3D", true, false):
 		var instance := node as GeometryInstance3D
-		instance.visibility_range_end = DISTANCE
+		instance.visibility_range_end = full
 		instance.visibility_range_end_margin = MARGIN
+		instance.lod_bias = LOD_BIAS[level]
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var mid: Node3D = _stage(mid_path, visuals, tail, DISTANCE, SHELL_DISTANCE, false)
-	var shell: Node3D = _stage(shell_path, visuals, tail, SHELL_DISTANCE, 0.0, true)
+	var mid: Node3D = _stage(mid_path, visuals, tail, full, far, false)
+	var shell: Node3D = _stage(shell_path, visuals, tail, far, 0.0, true)
 	var shadow: Node3D = _stage(shell_path, visuals, tail, 0.0, 0.0, true)
 	for node: Node in shadow.find_children("*", "GeometryInstance3D", true, false):
 		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY

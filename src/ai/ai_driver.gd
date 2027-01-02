@@ -56,6 +56,11 @@ func roll_out(racer: Racer, distance: float, lane: float) -> void:
 	_lane = lane
 
 
+## Side of the road on which the car comes to rest.
+func roll_lane() -> float:
+	return _lane
+
+
 func _roll(delta: float, racer: Racer) -> void:
 	var path: TrackPath = line.path
 	var at: Dictionary = path.project(vehicle.global_position, racer.index)
@@ -111,7 +116,7 @@ func drive(delta: float, racer: Racer, rules: RaceRules = null) -> void:
 
 	# Late brakers look less far ahead.
 	var look: int = path.segment_at(racer.s + speed * lerpf(0.5, 0.2, persona.late_braking) + 3.0)
-	var wanted: float = _speeds[look] * boost * lerpf(0.9, 1.0, persona.pace())
+	var wanted: float = target_speed(look)
 	if _mistake_left > 0.0:
 		_mistake_left -= delta
 		wanted *= 1.18
@@ -125,6 +130,11 @@ func drive(delta: float, racer: Racer, rules: RaceRules = null) -> void:
 	_stuck_s = _stuck_s + delta if speed < 2.0 else maxf(0.0, _stuck_s - delta)
 	if _stuck_s > STUCK_AFTER_S or absf(racer.lateral) > path.width * 0.5 + 6.0:
 		reset_on_track(racer)
+
+
+## What the driver wants to do at this point of the line, m/s.
+func target_speed(index: int) -> float:
+	return _speeds[index] * boost * lerpf(0.9, 1.0, persona.pace())
 
 
 func _maybe_err(delta: float, speed: float) -> void:

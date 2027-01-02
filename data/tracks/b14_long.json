@@ -1,0 +1,12 @@
+{
+	"id": "b14_long",
+	"name": "B14 Mainhardt–Winnenden",
+	"type": "sprint",
+	"model": "res://assets/tracks/b14_long/b14_long.tscn",
+	"environment": "day",
+	"stages": [
+		{"id": "b14_mainhardt", "places": [["Mainhardt", 7068, -10188], ["Großerlach", 3232, -7148]]},
+		{"id": "b14_sulzbach", "places": [["Sulzbach", 2487, -1496], ["Oppenweiler", -425, 657]]},
+		{"id": "b14_winnenden", "places": [["Backnang", -2306, 4526], ["Nellmersbach", -4694, 9764]]}
+	]
+}
