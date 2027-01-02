@@ -52,33 +52,54 @@ done
 adb shell settings put secure immersive_mode_confirmations confirmed
 step "installing"
 ADB_TIMEOUT=240 adb install "$apk"
+# A fresh system still handles the installation in the background and may then
+# reopen a running app, which ends a Godot app. Let it finish first.
+step "waiting until the system is idle"
+ADB_TIMEOUT=90 adb shell am wait-for-broadcast-idle >/dev/null 2>&1 || echo "still busy, going on"
 # The software-rendered emulator sometimes stalls during the first start, so
 # try up to three times. A real startup bug fails all of them.
-started=""
-for attempt in 1 2 3; do
-	step "starting the app (attempt $attempt)"
-	adb shell am force-stop "$package"
-	adb logcat -c
-	adb shell monkey -p "$package" -c android.intent.category.LAUNCHER 1
-	for _ in $(seq 30); do
-		if adb logcat -d -s godot | grep -q "RACE_BOOT_OK"; then
-			started=1
-			break
-		fi
-		sleep 3
+start_app() {
+	started=""
+	for attempt in 1 2 3; do
+		step "starting the app (attempt $attempt)"
+		adb shell am force-stop "$package"
+		adb logcat -c
+		adb shell monkey -p "$package" -c android.intent.category.LAUNCHER 1
+		for _ in $(seq 30); do
+			if adb logcat -d -s godot | grep -q "RACE_BOOT_OK"; then
+				started=1
+				break
+			fi
+			sleep 3
+		done
+		[ -n "$started" ] && break
+		echo "::warning::no start scene after attempt $attempt"
+		adb logcat -d | grep -E "godot|AndroidRuntime|DEBUG   |ActivityManager|ActivityTaskManager|lowmemory|$package" | tail -80 || true
+		echo "process: $(adb shell pidof "$package" || echo none)"
+		adb shell dumpsys activity activities | grep -E "ResumedActivity" || true
 	done
-	[ -n "$started" ] && break
-	echo "::warning::no start scene after attempt $attempt"
-	adb logcat -d | grep -E "godot|AndroidRuntime|DEBUG   |ActivityManager|ActivityTaskManager|lowmemory|$package" | tail -80 || true
-	echo "process: $(adb shell pidof "$package" || echo none)"
-	adb shell dumpsys activity activities | grep -E "ResumedActivity" || true
-done
-[ -n "$started" ] || { echo "::error::start scene did not report RACE_BOOT_OK"; exit 1; }
+	[ -n "$started" ] || { echo "::error::start scene did not report RACE_BOOT_OK"; exit 1; }
+}
+start_app
 # The software-rendered emulator delivers frames slowly and sometimes stalls
 # ("Timeout when waiting for the Qsri fence"), so one picture at a fixed time
 # can be black although the app draws. Take pictures until one has content; a
 # plain black 2400x1080 PNG is about 13 kB, the menu is far larger.
 sleep 15
+# Reopened by the system (see above) and not crashed: start once more. Without
+# that message, or with a crash signal, the checks below fail as before. The log
+# goes through a file: "logcat | grep -q" can report a match as an error.
+reopened() {
+	adb shell pidof "$package" >/dev/null && return 1
+	adb logcat -d -b all >"$out/reopened.txt" || return 1
+	grep -qE "FATAL EXCEPTION|Fatal signal|ANR in $package" "$out/reopened.txt" && return 1
+	grep -q "wm_relaunch_resume_activity.*$package" "$out/reopened.txt"
+}
+if reopened; then
+	echo "::warning::the system reopened the app, which ended it; starting it again"
+	start_app
+	sleep 15
+fi
 size=0
 for _ in $(seq 12); do
 	adb exec-out screencap -p >"$out/emulator.png"
