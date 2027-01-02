@@ -159,7 +159,8 @@ func _place(i: int, scene: PackedScene) -> void:
 			node.add_child(_shadow_caster(instance, settings))
 	var items: Array = []
 	for group: Array in node.get_meta("instances"):
-		_unpack(items, group[0], group[1], group[2])
+		if str(group[0]) in Kit.KINDS:  # what the kit cannot draw yet is left out
+			_unpack(items, group[0], group[1], group[2])
 	add_child(node)
 	Kit.add_instances(node, items)
 	_live[i] = node

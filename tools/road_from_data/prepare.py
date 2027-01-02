@@ -199,6 +199,37 @@ def fetch_photo(folder, tile, mask):
             os.replace(os.path.join(folder, name + ".part"), os.path.join(folder, name))
 
 
+def fetch_places(box, release):
+    """Names and centres of localities from Overture (OpenStreetMap), for town and direction signs."""
+    import pyarrow.compute as pc, pyarrow.dataset as ds, pyarrow.fs as fs
+    s3 = fs.S3FileSystem(anonymous=True, region="us-west-2", proxy_options=os.environ.get("HTTPS_PROXY"),
+                         tls_ca_file_path=os.environ.get("SSL_CERT_FILE"))
+    data = ds.dataset("%s/release/%s/theme=divisions/type=division/" % (route.BUCKET, release), filesystem=s3,
+                      format="parquet")
+    x0, y0, x1, y1 = box
+    hit = ((pc.field("bbox", "xmin") < x1) & (pc.field("bbox", "xmax") > x0)
+           & (pc.field("bbox", "ymin") < y1) & (pc.field("bbox", "ymax") > y0))
+    out = []
+    for r in data.to_table(columns=["subtype", "names", "geometry"], filter=hit).to_pylist():
+        g = r["geometry"]
+        if r["subtype"] in ("locality", "neighborhood", "macrohood", "microhood") and r["names"] and len(g) >= 21:
+            e = "<" if g[0] == 1 else ">"
+            lon, lat = struct.unpack(e + "dd", g[5:21])
+            out.append((r["names"]["primary"], lon, lat, r["subtype"]))
+    return out
+
+
+def places(cfg, cache, release):
+    """[(name, easting, northing)] of the localities around the whole route."""
+    path = os.path.join(cache, "places.pkl")
+    if not os.path.exists(path):
+        pickle.dump(fetch_places((9.15, 48.75, 9.78, 49.14), release), open(path, "wb"))
+    found = pickle.load(open(path, "rb"))
+    main = [f for f in found if f[3] == "locality"] or found
+    x, y = geodata.utm32([f[2] for f in main], [f[1] for f in main])
+    return [(f[0], float(a), float(b)) for f, a, b in zip(main, x, y)]
+
+
 def parse_buildings(folder, keep):
     out = []
     tag = lambda el: el.tag.rsplit("}", 1)[-1]

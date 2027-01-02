@@ -1,0 +1,20 @@
+{
+  "id": "b14_winnenden",
+  "name": "B14 Backnang–Winnenden",
+  "ref": "B14",
+  "start": [49.1115, 9.737],
+  "end": [48.7885, 9.1925],
+  "km": [34.298, 45.0],
+  "segments_box": [9.15, 48.75, 9.78, 49.14],
+  "extend_start_m": 0,
+  "extend_end_m": 0,
+  "data": "b14_stage4",
+  "overture_release": "2026-12-16.0",
+  "corridor_m": 320,
+  "road_width_m": 11.0,
+  "crown_gap": 1.15,
+  "finish_before_end_m": 380,
+  "start_line_m": 70,
+  "starts_at": "b14_sulzbach",
+  "places": [["Backnang", 48.947, 9.433], ["Nellmersbach", 48.9, 9.4], ["Winnenden", 48.876, 9.398]]
+}

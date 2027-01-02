@@ -19,6 +19,7 @@ from trackgen import line as L
 from trackgen import road as R
 from trackgen import scenery as S
 from trackgen import sections as J
+from trackgen import signs as G
 from trackgen import terrain as T
 from trackgen.data import Data
 from trackgen.mesh import Builder, Frame, hexlin
@@ -67,6 +68,16 @@ def generate(cfg, cache, out):
     near_union = unary_union([h.footprint for h in houses if tree.query(h.c)[0] < 60])
     shapely.prepare(near_union)
     xy = L.plan(data.raw_line, near_union, R.TOWN_BARRIER + 0.45)
+    begin = None
+    if cfg.get("starts_at"):
+        other = load_other(cfg["starts_at"])
+        neighbour = J.read(os.path.join(HERE, "data", other.get("data", other["id"])))
+        if neighbour is None:
+            raise SystemExit("build %s first: its joint.json is what this section is pinned to" % other["id"])
+        begin = J.Joint(neighbour["end"], -1)
+        joints.append(begin)
+        xy = L.resample(J.pin_start(xy, begin), L.STEP)
+        xy[0] = begin.p
     end = joints[0] if cfg.get("joins_end") else None
     if end:
         xy = L.resample(J.pin_plan(xy, end), L.STEP)
@@ -77,7 +88,13 @@ def generate(cfg, cache, out):
     z, bridge = L.profile(xy, data.dgm, first.known_bridges)
     if end:
         z = J.pin_profile(xy, z, end)
+    if begin:
+        z = J.pin_profile_start(xy, z, begin)
     line = L.Line(xy, z, bridge)
+    if begin:
+        w = np.clip(1.0 - line.s / 100.0, 0, 1)
+        line.bank = line.bank * (1 - w) + begin.bank * w
+        line.dir[0], line.right[0] = begin.d, np.array([begin.d[1], -begin.d[0]])
     if end:
         w = np.clip((line.s - (line.s[-1] - 100.0)) / 100.0, 0, 1)
         line.bank = line.bank * (1 - w) + end.bank * w
@@ -100,7 +117,15 @@ def generate(cfg, cache, out):
     start_s = open_start(data, line, start_s)
     if cfg.get("joins_start"):
         joints.append(J.Joint(J.record(line, surf, 0), -1))
+    # the section after this one is pinned to our last sample: we keep nothing beyond it
+    after = cfg.get("joins_next")
+    if after and os.path.exists("%s/configs/%s.json" % (HERE, after)):
+        joints.append(J.Joint(J.record(line, surf, len(line) - 1), 1))
     surf.joints = joints
+    if begin:
+        w = np.clip(1.0 - (line.s - 20.0) / 100.0, 0, 1)
+        surf.edge = surf.edge * (1 - w) + begin.edge * w
+        surf.barrier = surf.barrier * (1 - w) + begin.barrier * w
     if end:
         w = np.clip((line.s - (line.s[-1] - 120.0)) / 100.0, 0, 1)
         surf.edge = surf.edge * (1 - w) + end.edge * w
@@ -187,6 +212,11 @@ def generate(cfg, cache, out):
     sc = S.Scenery(line, surf, data, built, union, m, ground)
     sc.start_s = start_s
     sc.crown_gap = cfg.get("crown_gap", 1.0)
+    lines = []  # the sections of the route in driving order, for distances on direction signs
+    for name in ("b14_mainhardt", "b14_sulzbach", "b14_winnenden"):
+        path = os.path.join(HERE, "data", name, "line.json")
+        lines.append(line.xy if name == cfg["id"] else np.array(json.load(open(path))) if os.path.exists(path) else None)
+    sc.towns = G.Towns(prepare.places(cfg, cache, cfg["release"]), [x for x in lines if x is not None])
     sc.vegetation()
     sc.road_furniture(S.load_measured(datadir))
     sc.parked_cars()
@@ -204,7 +234,7 @@ def generate(cfg, cache, out):
               open(home + "/joint.json", "w"), indent=1)
     json.dump([[round(float(v), 1) for v in p] for p in line.xy[::10]], open(home + "/line.json", "w"))
     write_track_json(cfg, line, frame, start_s, finish_s)
-    export(cfg, out, line, frame, m, sc.items, surf)
+    export(cfg, out, line, frame, m, sc.items, surf, sc.texts)
     json.dump({"houses": stats, "instances": kinds, "bridges": bridges, "overpasses": over,
                "length_m": float(line.s[-1]), "race_m": float(finish_s - start_s),
                "built_up_share": float(town.mean())}, open(out + "/stats.json", "w"), indent=1)
@@ -218,6 +248,10 @@ def write_scenes(cfg):
     names = [cfg["id"]]
     if cfg.get("joins_end"):
         names.append(cfg["joins_end"])
+    if cfg.get("starts_at"):
+        names.insert(0, cfg["starts_at"])
+    if cfg.get("joins_next") and os.path.exists("%s/assets/tracks/%s/base.scn" % (REPO, cfg["joins_next"])):
+        names.append(cfg["joins_next"])
     if cfg.get("joins_start") and os.path.exists("%s/assets/tracks/%s/base.scn" % (REPO, cfg["joins_start"])):
         names.insert(0, cfg["joins_start"])
     track = json.load(open("%s/data/tracks/%s.json" % (REPO, cfg["id"])))
@@ -336,15 +370,7 @@ def write_track_json(cfg, line, frame, start_s, finish_s):
         json.dump(track, f, ensure_ascii=False, separators=(",", ":"))
 
 
-def place_name(cfg, e, n):
-    """The nearest town of the configuration, for the yellow town signs."""
-    def dist(p):
-        x, y = geodata.utm32(p[1], p[2])
-        return math.hypot(float(x) - e, float(y) - n)
-    return min(cfg.get("places", [["", 0, 0]]), key=dist)[0]
-
-
-def export(cfg, out, line, frame, m, items, surf):
+def export(cfg, out, line, frame, m, items, surf, texts):
     """One binary per chunk for the Godot packer: indexed vertices, collision faces, instances."""
     shutil.rmtree(out + "/chunks", ignore_errors=True)
     os.makedirs(out + "/chunks")
@@ -409,8 +435,8 @@ def export(cfg, out, line, frame, m, items, surf):
         pos = frame.g(arr[:, :3]) - np.array(chunks[c]["origin"])
         rec = np.column_stack([pos, arr[:, 3:]]).astype(np.float32)  # x y z yaw scale r g b
         group = {"kind": key[0], "count": len(its), "off": put(c, np.ascontiguousarray(rec))}
-        if key[0] == "sign_town":
-            group["texts"] = [place_name(cfg, it[1], it[2]) for it in its]
+        if key[0].startswith("sign"):
+            group["texts"] = [texts.get((it[0], round(float(it[1]), 2), round(float(it[2]), 2)), "") for it in its]
         chunks[c]["instances"].append(group)
     for c, chunk in enumerate(chunks):
         open("%s/chunks/%03d.bin" % (out, c), "wb").write(bytes(blobs[c]))

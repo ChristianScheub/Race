@@ -134,6 +134,17 @@ Tiles: UTM 32N (EPSG:25832), `<E>` odd km, `<N>` even km. Baden-Württemberg onl
   generating from one command for all sections, tunnels, separate carriageways with several lanes, grade-separated
   junctions, dense city, stages 1 and 4 to 6, the long race, a quick race menu with room for seven tracks.
 
+- Stage 4 (`b14_winnenden`, km 34.3 to 45, 10.7 km) hangs onto the other end: pinned at its start (`starts_at`),
+  the 10 km cuts itself at its end (`joins_next`). It is built as one 11 m carriageway; the real road has two
+  carriageways with interchanges in places. The Murr viaduct needed `span_dips` (steeper than 11 % means a straight
+  span from rim to rim). Origin shifting was not needed: everything lies within about 20 km of the shared origin.
+  Build order: 10 km, stage 4, 10 km again.
+
+- Signs (owner feedback after driving on a phone: too many and wrong): `trackgen/signs.py` keeps only detections
+  within 12 m that face the road, merges repeats, stacks neighbours on one post, sends the real face (values without
+  one are left out), allows at most 4 posts in 50 m, and letters town and direction signs only with names from Overture
+  divisions and distances along the route. On the 10 km: 531 posts before, about 160 now. Needs the kit's `sign` kind.
+
 ## 6. Plan
 
 Keep the order: **first one convincing spot, then many places, then length.** After stages 1, 1b and 2, show the owner photo and engine image side by side.

@@ -71,6 +71,19 @@ def pin_plan(p, joint):
     return p + hermite(s, p[-1], rate, joint.p, joint.d)
 
 
+def pin_start(p, joint):
+    """pin_plan for the first sample: the same correction, walked from the other end."""
+    back = Joint({"xy": joint.p, "dir": -joint.d, "z": joint.z, "bank": 0, "slope": -joint.slope,
+                  "edge": joint.edge, "barrier": joint.barrier}, 1)
+    return pin_plan(p[::-1], back)[::-1]
+
+
+def pin_profile_start(xy, z, joint):
+    back = Joint({"xy": joint.p, "dir": -joint.d, "z": joint.z, "bank": 0, "slope": -joint.slope,
+                  "edge": joint.edge, "barrier": joint.barrier}, 1)
+    return pin_profile(xy[::-1], z[::-1], back)[::-1]
+
+
 def pin_profile(xy, z, joint):
     s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(xy, axis=0), axis=1))])
     return z + hermite(s, z[-1], (z[-1] - z[-3]) / (s[-1] - s[-3]), joint.z, joint.slope)
