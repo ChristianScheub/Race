@@ -15,7 +15,7 @@ func _initialize() -> void:
 			continue
 		var track: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/tracks/" + file))
 		var good: bool = false
-		if track.has("stages") or "b14_" in str(track["id"]):
+		if track.has("stages") or str(track.get("kit", "")) == "open_road":
 			good = await _check_streamed(track)
 		else:
 			good = await _check(track)

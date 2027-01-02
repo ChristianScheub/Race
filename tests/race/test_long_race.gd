@@ -140,6 +140,25 @@ func test_the_start_area_stays_from_the_first_frame_on() -> void:
 		await wait_frames(2)
 
 
+## The finish was moved in front of an unfinished tunnel; the gate has to stand there, on both tracks.
+func test_the_gate_stands_at_the_finish() -> void:
+	for id: String in [ID, "b14_winnenden"]:
+		var race: Node = (load("res://scenes/race/race.tscn") as PackedScene).instantiate()
+		race.set("config", {"track_id": id, "car_id": "lumo", "color": "#c8102e", "mode": "sprint", "opponents": 0})
+		tree.root.add_child(race)
+		await wait_frames(2)
+		var path: TrackPath = race.get("path")
+		var rules: RaceRules = race.get("rules")
+		var gate: Node3D = race.find_child("FinishGate", true, false)
+		assert_true(gate != null, id)
+		if gate != null:
+			assert_true(gate.global_position.distance_to(path.sample(rules.start_s + rules.finish_distance)) < 0.05, id)
+		assert_true(path.length - rules.start_s - rules.finish_distance > 950.0, "the road goes on behind it")
+		tree.root.remove_child(race)
+		race.queue_free()
+		await wait_frames(2)
+
+
 func _ready_sections(world: Node) -> Array:
 	var ready: Array = []
 	for k: int in (world.get("_sections") as Array).size():

@@ -1,6 +1,6 @@
 # The long B14 race
 
-One race over several generated stages. Today: Mainhardt, Sulzbach, Winnenden, 32.7 km, about 12 to 13 minutes.
+One race over several generated stages. Today: Mainhardt, Sulzbach, Winnenden, 32.1 km, about 12 to 13 minutes.
 
 ## Adding a stage
 
@@ -47,6 +47,18 @@ One line in `data/tracks/b14_long.json`, in driving order:
 Single stages use the same world and the origin shift, but all their rivals stay real cars. The world streams only
 after `prepare()`, which the race calls; tools and tests that just load the scene get the whole road.
 
+## Optional keys in a stage file
+
+- `"kit": "open_road"`: a generated road; offers night and rain, and the export check drives along it.
+- `"tunnels": [{"from": 812, "to": 1043, "height_m": 5.2}]`: first and last centreline point under the roof.
+  `src/race/tunnels.gd` dims sun, sky light and lens drops inside, hangs lamps every 16 m and switches the player's
+  headlights on. The long race shifts the numbers itself. Underpasses shorter than 30 m need no entry. Known
+  weakness: the light changes for the whole picture, so the day beyond the exit looks too dim.
+- `"finish_gate": "game"`: the game puts a gate and a line at the finish (`src/race/finish_gate.gd`). For a finish that was
+  moved without building the road again; the generator builds its own gate and does not write the key.
+- Bridges need no key: 4.6 m clear height, and the centreline is the raced surface. Cars more than 3 m below it are
+  put back.
+
 ## Checks
 
 ```
@@ -59,6 +71,8 @@ godot --headless --path . -s tools/ci/check_export.gd -- b14_long               
 `tests/tracks/views_long.gd` renders places along the route with their costs.
 
 ## Measured
+
+Taken before the finish moved 620 m forward, in front of the unbuilt Leutenbach tunnel (now 742 s).
 
 Software only, desktop processor; **nothing on a phone**.
 
@@ -83,6 +97,6 @@ Software only, desktop processor; **nothing on a phone**.
 
 ## Known limits
 
-- The points for drift medals are those of a short sprint and too easy over 30 km. The medal times of the time trial
+- The points for drift medals grow with the length, counted from a 10 km stage; nobody has tried them. The medal times of the time trial
   come from the line and speeds of a good computer driver (gold 3 % above its estimate).
 - Smoke and sparks end abruptly if a shift cannot wait any longer.
