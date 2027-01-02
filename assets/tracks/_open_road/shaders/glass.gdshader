@@ -10,6 +10,8 @@ uniform float daylight = 1.0;
 uniform float lit_share = 0.0;
 uniform float interiors = 1.0;
 
+// where the local origin lies: patterns stay put when the world is moved back to the car
+global uniform vec3 world_origin;
 varying vec3 origin_seed;
 
 float hash(float n) {
@@ -17,7 +19,7 @@ float hash(float n) {
 }
 
 void vertex() {
-	origin_seed = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	origin_seed = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + world_origin;
 }
 
 void fragment() {

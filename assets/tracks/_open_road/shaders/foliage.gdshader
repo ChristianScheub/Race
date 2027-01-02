@@ -8,6 +8,8 @@ uniform sampler2D normal_map : filter_linear_mipmap, repeat_disable;
 uniform float translucency = 0.75;
 uniform float wetness = 0.0;
 
+// where the local origin lies: patterns stay put when the world is moved back to the car
+global uniform vec3 world_origin;
 varying vec3 variation;
 
 float hash(vec2 p) {
@@ -15,8 +17,8 @@ float hash(vec2 p) {
 }
 
 void vertex() {
-	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	vec2 root = floor(MODEL_MATRIX[3].xz * 4.0);
+	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + world_origin;
+	vec2 root = floor((MODEL_MATRIX[3].xz + world_origin.xz) * 4.0);
 	float n = hash(root);
 	float m = hash(root + 17.0);
 	// no two plants have quite the same green

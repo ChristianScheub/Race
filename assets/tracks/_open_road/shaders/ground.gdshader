@@ -15,10 +15,12 @@ uniform sampler2D wear_map : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 grass_tint : source_color = vec3(0.196, 0.282, 0.204);
 uniform float wetness = 0.0;
 
+// where the local origin lies: patterns stay put when the world is moved back to the car
+global uniform vec3 world_origin;
 varying vec3 world;
 
 void vertex() {
-	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + world_origin;
 }
 
 void fragment() {

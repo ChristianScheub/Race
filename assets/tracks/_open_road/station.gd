@@ -64,9 +64,10 @@ static func _paving() -> Material:
 uniform sampler2D slabs : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D wear_map : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float wetness = 0.0;
+global uniform vec3 world_origin;
 varying vec3 world;
 void vertex() {
-	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + world_origin;
 }
 void fragment() {
 	vec2 p = world.xz;
