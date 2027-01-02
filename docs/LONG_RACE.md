@@ -83,5 +83,6 @@ Software only, desktop processor; **nothing on a phone**.
 
 ## Known limits
 
-- The game has drift and time trial on every sprint; over 30 km their targets are not tuned.
+- The points for drift medals are those of a short sprint and too easy over 30 km. The medal times of the time trial
+  come from the line and speeds of a good computer driver (gold 3 % above its estimate).
 - Smoke and sparks end abruptly if a shift cannot wait any longer.

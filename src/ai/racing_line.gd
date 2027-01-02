@@ -114,3 +114,15 @@ func speeds(top_speed: float, lateral_accel: float, braking: float) -> PackedFlo
 			var gap: float = points[i].distance_to(points[j])
 			result[i] = minf(result[i], sqrt(result[j] * result[j] + 2.0 * braking * gap))
 	return result
+
+
+## Seconds a car needs along the line at these speeds, from a standing start.
+func time_over(target: PackedFloat32Array, specs: DriveSpecs, start_s: float, metres: float) -> float:
+	var s: float = start_s
+	var speed: float = 0.0
+	var time: float = 0.0
+	while s < start_s + metres:
+		speed = minf(speed + specs.drive_accel(speed) * 0.1, target[path.segment_at(s + speed * 0.2)])
+		s += maxf(speed, 1.0) * 0.1
+		time += 0.1
+	return time
