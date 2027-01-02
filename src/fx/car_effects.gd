@@ -25,6 +25,8 @@ var _quads: Array[PackedVector3Array] = []
 var _quad_next: int = 0
 var _last_edge: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array()]
 var _marks_dirty: bool = false
+## Physics frames until the last particle is gone.
+var _airborne: int = 0
 
 static var _puff: Texture2D
 
@@ -71,6 +73,26 @@ func build(vehicle: Vehicle, visuals: VehicleVisuals) -> void:
 	vehicle.collided.connect(_on_collided)
 
 
+func has_particles() -> bool:
+	return _airborne > 0
+
+
+## The world's origin moves by `step`: the marks stay on the road, particles still flying are dropped.
+func shift_world(step: Vector3) -> void:
+	var shift := Transform3D(Basis.IDENTITY, -step)
+	for i in _quads.size():
+		_quads[i] = shift * _quads[i]
+	for i in _last_edge.size():
+		_last_edge[i] = shift * _last_edge[i]
+	# The mesh keeps its old numbers until the next mark is drawn.
+	_mark_instance.global_position -= step
+	if _airborne > 0:
+		_airborne = 0
+		for particles: GPUParticles3D in _smoke + [_sparks]:
+			particles.restart()
+			particles.emitting = false
+
+
 ## Forgets all skid marks (e.g. when a race restarts).
 func clear_marks() -> void:
 	_quads.clear()
@@ -82,12 +104,15 @@ func clear_marks() -> void:
 func _physics_process(_delta: float) -> void:
 	if _vehicle == null:
 		return
+	_airborne = maxi(_airborne - 1, 0)
 	var index: int = 0
 	for wheel: Vehicle.Wheel in _vehicle.wheels:
 		if wheel.is_front:
 			continue
 		var skidding: bool = wheel.grounded and wheel.skidding and _vehicle.speed_kmh > 25.0
 		_smoke[index].emitting = skidding and Graphics.particles
+		if _smoke[index].emitting:
+			_airborne = int(_smoke[index].lifetime * Engine.physics_ticks_per_second) + 2
 		_extend_mark(index, wheel, skidding)
 		index += 1
 	for flame: Node3D in _flames:
@@ -124,6 +149,7 @@ func _extend_mark(index: int, wheel: Vehicle.Wheel, skidding: bool) -> void:
 
 func _rebuild_marks() -> void:
 	_marks.clear_surfaces()
+	_mark_instance.global_position = Vector3.ZERO
 	if _quads.is_empty():
 		return
 	_marks.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -142,6 +168,7 @@ func _on_collided(impact: float) -> void:
 	_sparks.position = Vector3(side * (_vehicle.get_specs().track_width * 0.5 + 0.2), 0.5, -0.5)
 	_sparks.restart()
 	_sparks.emitting = true
+	_airborne = maxi(_airborne, int(_sparks.lifetime * Engine.physics_ticks_per_second) + 2)
 
 
 func _particle_quad(size: float, additive: bool, texture: Texture2D) -> QuadMesh:

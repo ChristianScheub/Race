@@ -7,7 +7,12 @@ var closed: bool = true
 var width: float = 12.0
 var length: float = 0.0
 
+## Track coordinates of the world's origin. Zero, except on long tracks, where the world is moved
+## back to the player now and then (see WorldShift): `points` are always world positions.
+var origin := Vector3.ZERO
+
 var _at := PackedFloat32Array()
+var _fixed := PackedVector3Array()
 
 
 func _init(centerline: PackedVector3Array, is_closed: bool, road_width: float = 12.0) -> void:
@@ -30,6 +35,14 @@ static func from_track(track: Dictionary) -> TrackPath:
 	for p: Array in track["centerline"]:
 		line.append(Vector3(p[0], p[1], p[2]))
 	return TrackPath.new(line, track["type"] != "sprint", float(track["road_width_m"]))
+
+
+## Counts from the original points, so that no rounding adds up.
+func move_origin(to: Vector3) -> void:
+	if _fixed.is_empty():
+		_fixed = points.duplicate()
+	origin = to
+	points = Transform3D(Basis.IDENTITY, -to) * _fixed
 
 
 func size() -> int:

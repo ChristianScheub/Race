@@ -8,7 +8,11 @@ static func build(track: Dictionary, path: TrackPath) -> Node3D:
 	var model: String = str(track["model"])
 	if ResourceLoader.exists(model):
 		var world := Node3D.new()
-		world.add_child(Models.load_scene(model).instantiate())
+		var scene: Node = Models.load_scene(model).instantiate()
+		if scene.has_method("prepare"):
+			var grid: Array = track["start_grid"][0]["pos"]
+			scene.call("prepare", track, Vector3(grid[0], grid[1], grid[2]))
+		world.add_child(scene)
 		var environment: String = model.get_basename() + "_env.tscn"
 		if ResourceLoader.exists(environment):
 			world.add_child(Models.load_scene(environment).instantiate())

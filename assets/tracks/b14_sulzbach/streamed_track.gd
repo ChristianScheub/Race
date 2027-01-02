@@ -26,7 +26,9 @@ var quality: String = "high"
 ## 0 low .. 3 ultra
 var level: int = 2
 
-var _chunks: Array = []
+## Number -> what the generator stored about a chunk. Positions are track coordinates, those of
+## this node.
+var _chunks: Dictionary = {}
 ## Chunk index -> node, or null while it loads in the background.
 var _live: Dictionary = {}
 var _timer: float = 0.0
@@ -48,18 +50,25 @@ func _ready() -> void:
 func _add_section(folder: String) -> void:
 	var base: Node3D = (load(folder.path_join("base.scn")) as PackedScene).instantiate()
 	add_child(base)
-	var list: Array = base.get_meta("chunks")
+	_add_chunks(base.get_meta("chunks"), _chunks.size())
+	var horizon: Node3D = (load(folder.path_join("horizon.scn")) as PackedScene).instantiate()
+	horizon.name = "Horizon%d" % get_child_count()
+	_dress_horizon(horizon)
+	add_child(horizon)
+
+
+func _add_chunks(list: Array, first: int) -> void:
 	for i: int in list.size():
 		var chunk: Dictionary = (list[i] as Dictionary).duplicate()
 		chunk["next"] = list[mini(i + 1, list.size() - 1)]["origin"]
-		_chunks.append(chunk)
-	var horizon: Node3D = (load(folder.path_join("horizon.scn")) as PackedScene).instantiate()
-	horizon.name = "Horizon%d" % get_child_count()
+		_chunks[first + i] = chunk
+
+
+func _dress_horizon(horizon: Node3D) -> void:
 	for child: Node in horizon.get_children():
 		var mesh: Mesh = (child as MeshInstance3D).mesh
 		for s: int in mesh.get_surface_count():
 			mesh.surface_set_material(s, Kit.material("ground"))
-	add_child(horizon)
 
 
 func _folder() -> String:
@@ -81,7 +90,12 @@ func set_level(value: int) -> void:
 		if _live[i] != null:
 			(_live[i] as Node).free()
 			_live.erase(i)
-	show_around(camera.global_position if camera != null else start_at)
+	show_around(_seen_from(camera) if camera != null else start_at)
+
+
+## Where the camera is, in track coordinates.
+func _seen_from(camera: Camera3D) -> Vector3:
+	return camera.global_position - global_position
 
 
 func _process(delta: float) -> void:
@@ -93,9 +107,9 @@ func _process(delta: float) -> void:
 	if _timer > 0.0:
 		return
 	_timer = 0.25
-	var at: Vector3 = camera.global_position
+	var at: Vector3 = _seen_from(camera)
 	var reach: float = LEVELS[level]["load"]
-	for i: int in _chunks.size():
+	for i: int in _chunks:
 		var near: float = _distance(i, at)
 		if near < reach and not _live.has(i):
 			ResourceLoader.load_threaded_request(_chunks[i]["path"])
@@ -109,7 +123,7 @@ func _process(delta: float) -> void:
 func show_around(position: Vector3, radius: float = -1.0) -> void:
 	if radius < 0.0:
 		radius = LEVELS[level]["load"]
-	for i: int in _chunks.size():
+	for i: int in _chunks:
 		if _distance(i, position) < radius and _live.get(i) == null:
 			var scene: PackedScene
 			if _live.has(i):
