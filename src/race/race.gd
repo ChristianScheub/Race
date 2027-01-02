@@ -138,8 +138,6 @@ func _spawn_field() -> void:
 				TrackWorld.lighten_player(vehicle, data)
 		else:
 			FarModel.attach(vehicle, data)
-			if RaceSetup.has_night(track):
-				TrackWorld.lighten_rival(vehicle)
 		vehicle.set("controls_enabled", false)
 		racer.vehicle = vehicle
 		if not is_player:
