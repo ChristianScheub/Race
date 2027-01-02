@@ -9,7 +9,7 @@ shader_type spatial;
 uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_map : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D wear_map : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform vec3 asphalt : source_color = vec3(0.318, 0.315, 0.312);
+uniform vec3 asphalt : source_color = vec3(0.3, 0.308, 0.322);
 uniform float markings = 1.0;
 uniform float wetness = 0.0;
 uniform int lamp_count = 0;
@@ -77,7 +77,11 @@ void fragment() {
 
 	// grit and dust at the edges
 	float edge = smoothstep(half_w - 0.55, half_w - 0.02, abs(across) + (fine.g - 0.5) * 0.5);
-	colour = mix(colour, vec3(0.12, 0.1, 0.075) * (0.4 + fine.a * 1.2), edge * 0.65);
+	colour = mix(colour, vec3(0.12, 0.1, 0.075) * (0.4 + fine.a * 1.2), edge * 0.45);
+	// outside the marked carriageway the asphalt crumbles into the gravel of the verge
+	float ragged_edge = abs(across) - half_w + (fine.g - 0.5) * 0.9 + (wide.a - 0.5) * 0.3;
+	float loose = UV2.x > 0.5 ? smoothstep(0.25, 1.05, ragged_edge) : 0.0;
+	colour = mix(colour, vec3(0.088, 0.082, 0.07) * (0.45 + scan.g * 0.35 + fine.a * 0.4), loose);
 
 	// markings: rounded by the grain, worn where tyres cross them
 	float soft = max(fwidth(across), 0.004);
@@ -105,14 +109,14 @@ void fragment() {
 	colour = mix(colour, vec3(0.018), board * step(paint, 0.01) * 0.85);
 	colour = mix(colour, vec3(0.52, 0.52, 0.49) * (0.75 + 0.25 * scan.g) * (0.85 + 0.3 * drag.b), paint);
 
-	float rough = 0.86 - 0.14 * track - 0.1 * repair - 0.18 * paint - 0.3 * cover - 0.2 * oil + (scan.g - 1.0) * 0.1;
+	float rough = 0.86 + 0.1 * loose - 0.14 * track - 0.1 * repair - 0.18 * paint - 0.3 * cover - 0.2 * oil + (scan.g - 1.0) * 0.1;
 	float spec = 0.32;
 	float puddle = 0.0;
 	if (wetness > 0.0) {
 		float low = wide.b * 0.55 + wide.g * 0.3 + track * 0.16 + edge * 0.2;
 		puddle = smoothstep(0.62, 0.72, low) * wetness;
-		colour *= mix(1.0, 0.45, wetness * (1.0 - paint * 0.5));
-		rough = mix(rough, mix(0.28, 0.04, puddle), wetness);
+		colour *= mix(1.0, 0.55, wetness * (1.0 - paint * 0.5));
+		rough = mix(rough, mix(0.26, 0.12, puddle), wetness);
 		spec = 0.5;
 	}
 	ALBEDO = colour * mix(0.5, 1.0, COLOR.a);
@@ -156,5 +160,10 @@ void fragment() {
 		float fresnel = 0.25 + 0.75 * pow(1.0 - max(eye.y, 0.0), 4.0);
 		float patchy = smoothstep(0.25, 0.75, fine.a * 0.6 + wide.g * 0.5);
 		EMISSION = lamp_colour * shine * fresnel * wetness * mix(0.35 + 2.0 * patchy, 3.0, puddle);
+	}
+	if (wetness > 0.0) {
+		// the night sky with the town's glow lies on the water, brighter at flat angles
+		float flat_view = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
+		EMISSION += vec3(0.016, 0.019, 0.03) * wetness * (0.25 + flat_view) * (0.5 + puddle);
 	}
 }

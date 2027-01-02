@@ -103,11 +103,11 @@ static func plant(model: String, lod: int) -> Mesh:
 	var leaves := Geo.new()
 	match model:
 		"lime":
-			_broadleaf(wood, leaves, rng, lod, {"height": 12.0, "trunk": 0.3, "crown": 7.3,
+			_broadleaf(wood, leaves, rng, lod, {"height": 12.0, "trunk": 0.2, "crown": 7.3,
 					"radius": Vector3(4.6, 4.9, 4.6), "clumps": 17, "clump": 1.75,
 					"cards": 700, "card": 1.02, "cells": [0, 1, 0, 3]})
 		"ash":
-			_broadleaf(wood, leaves, rng, lod, {"height": 13.5, "trunk": 0.28, "crown": 8.4,
+			_broadleaf(wood, leaves, rng, lod, {"height": 13.5, "trunk": 0.18, "crown": 8.4,
 					"radius": Vector3(5.0, 5.0, 5.0), "clumps": 15, "clump": 1.7,
 					"cards": 480, "card": 1.35, "cells": [4, 5]})
 		"coppice":
@@ -253,7 +253,7 @@ static func _broadleaf(wood: Geo, leaves: Geo, rng: RandomNumberGenerator, lod: 
 static func _conifer(wood: Geo, leaves: Geo, rng: RandomNumberGenerator, lod: int, height: float,
 		spread: float, base: float, tone: Color) -> void:
 	var bark := Color(0.38, 0.3, 0.25, 0.7)
-	wood.tube(Vector3.ZERO, Vector3(0.0, height - 0.3, 0.0), height * 0.018, 0.02,
+	wood.tube(Vector3.ZERO, Vector3(0.0, height - 0.3, 0.0), height * 0.012, 0.02,
 			7 if lod == 0 else 4, bark)
 	var whorls := 26 if lod == 0 else 12
 	var around := 6 if lod == 0 else 5
@@ -332,11 +332,11 @@ static func _grass(lod: int, variant: int) -> Mesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 60 + variant
 	var leaves := Geo.new()
-	var count := 44 if lod == 0 else 14
+	var count := 50 if lod == 0 else 14
 	var grow := 1.0 if lod == 0 else 1.5
 	for i: int in count:
 		var a := i * 2.4
-		var r := sqrt((i + 0.5) / count) * 1.35
+		var r := sqrt((i + 0.5) / count) * 0.8
 		var at := Vector3(cos(a) * r, 0.0, sin(a) * r)
 		var cell := 13
 		if variant == 1:
@@ -345,8 +345,8 @@ static func _grass(lod: int, variant: int) -> Mesh:
 			cell = [15, 12, 13][i % 3]
 		# a few straw-coloured tufts among the green
 		var dry := rng.randf() < 0.16
-		var tall := rng.randf_range(0.13, 0.3) if variant < 2 else rng.randf_range(0.26, 0.48)
-		var wide := rng.randf_range(0.3, 0.5) * grow
+		var tall := rng.randf_range(0.1, 0.2) if variant < 2 else rng.randf_range(0.26, 0.48)
+		var wide := rng.randf_range(0.17, 0.28) * grow
 		var yaw := rng.randf() * TAU
 		var right := Vector3(cos(yaw), 0.0, sin(yaw))
 		var lean := Vector3(-right.z, 0.0, right.x) * rng.randf_range(-0.35, 0.35)

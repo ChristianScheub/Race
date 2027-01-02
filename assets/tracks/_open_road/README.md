@@ -2,7 +2,7 @@
 
 `kit.gd` is the whole interface: `material(slot)`, `mesh(kind, lod, variant)`,
 `variants(kind)`, `lod_ranges(kind)`, `add_instances(parent, instances)` and
-`apply_lighting(track_root, preset)` (presets `day`, `night_rain`).
+`apply_lighting(track_root, preset)` (presets `day`: broken cloud with sun, `day_overcast`, `night_rain`).
 
 ## Mesh contract (generator -> kit)
 

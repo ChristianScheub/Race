@@ -10,7 +10,8 @@ from scipy import ndimage
 
 from ph import hdri, texture
 
-SKY = "overcast_soil_puresky"
+# file name: Poly Haven sky. "sky" is the overcast variant, "sky_sunny" broken cloud with sun
+SKIES = {"sky": "overcast_soil_puresky", "sky_sunny": "kloppenheim_03_puresky"}
 
 
 def scan(cache, asset, key, size):
@@ -90,13 +91,13 @@ def road_masks(out):
     Image.fromarray((rgba * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(out, "wear.png"), optimize=True)
 
 
-def sky(cache, out):
+def sky(cache, out, name, asset):
     """Upper half of the HDRI as an ordinary picture: sqrt(linear / 4), median sky = 0.5 linear."""
-    a = read_hdr(hdri(cache, SKY, "2k"))
+    a = read_hdr(hdri(cache, asset, "2k"))
     upper = a[: a.shape[0] // 2]
     upper = upper * (0.5 / np.median(upper @ np.array([0.2126, 0.7152, 0.0722], np.float32)))
     encoded = np.sqrt(np.clip(upper / 4.0, 0, 1))
-    Image.fromarray((encoded * 255 + 0.5).astype(np.uint8)).save(os.path.join(out, "sky.jpg"), quality=92)
+    Image.fromarray((encoded * 255 + 0.5).astype(np.uint8)).save(os.path.join(out, name + ".jpg"), quality=92)
 
 
 def read_hdr(path):
@@ -134,7 +135,7 @@ SURFACES = {
     "stone": ("rustic_stone_wall_02", 512, 512, 0.7, 0.3),
     "brick": ("red_brick_03", 512, 512, 0.6, 0.3),
     "wood": ("weathered_brown_planks", 512, 512, 0.4, 0.3),
-    "roof": ("clay_roof_tiles_02", 1024, 512, 0.35, 0.6),
+    "roof": ("clay_roof_tiles_02", 1024, 512, 0.06, 0.6),
     "concrete": ("concrete_wall_003", 512, 512, 0.5, 0.5),
     "paving": ("concrete_pavement", 512, 512, 0.6, 0.5),
     "gravel": ("gravel_floor_02", 512, 512, 0.6, 0.6),
@@ -152,7 +153,8 @@ def main(cache, out):
         if name != "soil":  # the ground shader uses the grass normal for both
             save(scan(cache, asset, "nor_gl", normal), out, name + "_normal.jpg")
     road_masks(out)
-    sky(cache, out)
+    for name, asset in SKIES.items():
+        sky(cache, out, name, asset)
 
 
 if __name__ == "__main__":

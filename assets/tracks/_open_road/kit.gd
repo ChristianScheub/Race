@@ -81,7 +81,7 @@ static func add_instances(parent: Node3D, instances: Array, _chunk: float = 0.0)
 		if kind == "grass" and size < 0.85:
 			pick = 0
 		# the many-stemmed tree is a young one: scaled up its stems look like bare poles
-		if kind == "tree_broad" and pick == 2 and size > 0.95:
+		if kind == "tree_broad" and pick == 2 and size > 0.65:
 			pick = posmod(hash(Vector3i(at.round())), 2)
 		var basis := Basis(Vector3.UP, deg_to_rad(float(item.get("yaw", 0.0))))
 		basis *= Basis(Vector3.RIGHT, deg_to_rad(float(item.get("pitch", 0.0))))
@@ -101,7 +101,8 @@ static func set_quality(root: Node, level: int) -> void:
 	manager.set("level", level)
 
 
-## Adds sky, sun, fog and grading below track_root. preset: "day" or "night_rain".
+## Adds sky, sun, fog and grading below track_root. preset: "day" (broken cloud, some sun),
+## "day_overcast" or "night_rain".
 static func apply_lighting(track_root: Node3D, preset: String) -> void:
 	for slot: String in SLOTS:
 		Surfaces.set_preset(material(slot), preset)
