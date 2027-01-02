@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://assets/tracks/b14_long/long_world.gd" id="1"]
+[ext_resource type="Script" path="res://assets/tracks/b14_sulzbach/streamed_track.gd" id="1"]
 
 [node name="Track" type="Node3D"]
 script = ExtResource("1")

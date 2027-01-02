@@ -3,7 +3,7 @@ extends SceneTree
 ## start grid and along the whole road. Run by check_export.sh.
 
 const STEP: int = 10
-## The long race loads its ground while the car drives. For each place it gets this long.
+## Generated roads load their ground while the car drives. For each place it gets this long.
 const WAIT_S: float = 20.0
 
 
@@ -15,8 +15,8 @@ func _initialize() -> void:
 			continue
 		var track: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/tracks/" + file))
 		var good: bool = false
-		if track.has("stages"):
-			good = await _check_long(track)
+		if track.has("stages") or "b14_" in str(track["id"]):
+			good = await _check_streamed(track)
 		else:
 			good = await _check(track)
 		if not good:
@@ -59,13 +59,14 @@ func _check(track: Dictionary) -> bool:
 	return good
 
 
-## The sections of a long race come and go: a car that moves along the road must find ground everywhere.
-func _check_long(track: Dictionary) -> bool:
-	var problem: String = load("res://src/race/long_track.gd").call("compose", track, func(id: String) -> Dictionary:
-		return JSON.parse_string(FileAccess.get_file_as_string("res://data/tracks/%s.json" % id)))
-	if not problem.is_empty():
-		print("FAIL %s: %s" % [track["id"], problem])
-		return false
+## Generated roads load along the way: a car that moves along the road must find ground everywhere.
+func _check_streamed(track: Dictionary) -> bool:
+	if track.has("stages"):
+		var problem: String = load("res://src/race/long_track.gd").call("compose", track, func(id: String) -> Dictionary:
+			return JSON.parse_string(FileAccess.get_file_as_string("res://data/tracks/%s.json" % id)))
+		if not problem.is_empty():
+			print("FAIL %s: %s" % [track["id"], problem])
+			return false
 	var line: Array = track["centerline"]
 	var start: Array = track["start_grid"][0]["pos"]
 	var world := (load(str(track["model"])) as PackedScene).instantiate() as Node3D
@@ -95,6 +96,6 @@ func _check_long(track: Dictionary) -> bool:
 	var good: bool = holes == 0 and visible_start
 	print("%s %s: %d of %d places without ground%s%s, at most %d of %d sections loaded" % ["ok  " if good else "FAIL",
 			track["id"], holes, count, "" if first == null else ", first at %s" % first,
-			"" if visible_start else ", nothing to see at the start", most, (track["stages"] as Array).size()])
+			"" if visible_start else ", nothing to see at the start", most, (world.get("sections") as Array).size()])
 	world.free()
 	return good
