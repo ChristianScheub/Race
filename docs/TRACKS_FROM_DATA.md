@@ -102,6 +102,8 @@ Tiles: UTM 32N (EPSG:25832), `<E>` odd km, `<N>` even km. Baden-Württemberg onl
   - Pushing the centre line away from houses creates kinks of 11 m radius; they have to be eased afterwards.
   - Aerial photo colours are too bright as ground colour; they are darkened by 0.68.
   - Long straights reach speeds no other track has; the AI weaved there until its steering got a damping term.
+- With the look kit (`assets/tracks/_open_road/`) the checks count a median of 87k and a worst of 147k visible
+  triangles, mostly plants, and up to 589 draw calls; 25.7 MB track plus about 18 MB kit.
 - Not checked: nothing was measured on a phone; collision, picture and frame rate only in headless runs and software
   rendering. Rail tracks and water are not drawn. Road widths of the main road are not taken from data (Overture has none).
 

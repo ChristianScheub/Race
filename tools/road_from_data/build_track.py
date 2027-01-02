@@ -172,16 +172,6 @@ def gantries(m, line, surf, marks):
         for side in (-1, 1):
             p = line.at(k, side * half, 3.0)
             m.box(c, "road", "metal", p, across * 0.18, along * 0.18, (0, 0, 3.0), (0, 3), steel)
-        # the chequered strip on the road (the road shader has no code for it)
-        for n in range(-12, 12):
-            for row in (0, 1):
-                col = (0.7, 0.7, 0.7) if (n + row) % 2 == 0 else (0.02, 0.02, 0.02)
-                a0, a1 = n * R.HALF / 12, (n + 1) * R.HALF / 12
-                i = k + row
-                q = [line.at(i, a0, 0.008), line.at(i, a1, 0.008), line.at(i, a1, 0.008) + along * 0.5,
-                     line.at(i, a0, 0.008) + along * 0.5]
-                q = [p - along * (2.0 * row - row * 0.5) for p in q]
-                m.quad(c, "road", "concrete", q, (0, 0, 1), [(0, 0), (0.45, 0), (0.45, 0.5), (0, 0.5)], (0, 0), col)
         top = line.at(k, 0.0, 6.2)
         m.box(c, "road", "metal", top, across * (half + 0.18), along * 0.22, (0, 0, 0.35), (0, 6), steel)
         for n in range(-6, 6):
