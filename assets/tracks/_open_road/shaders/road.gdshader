@@ -92,8 +92,17 @@ void fragment() {
 		centre = 0.0;
 	}
 	float paint = max(edge_paint, centre) * markings;
+	// start and finish: a chequered strip across the whole carriageway
+	float board = 0.0;
+	if (UV2.y > 2.5) {
+		centre = 0.0;
+		vec2 square = floor(vec2(across + half_w, along) / 0.6);
+		board = step(abs(across), half_w - 0.3);
+		paint = mix(paint, mod(square.x + square.y, 2.0), board);
+	}
 	float worn = smoothstep(0.08, 0.5, fine.a * 0.5 + scan.g * 0.28 + wide.g * 0.3 - track * 0.12);
 	paint *= mix(0.45, 0.95, worn) * (1.0 - crack * 0.7);
+	colour = mix(colour, vec3(0.018), board * step(paint, 0.01) * 0.85);
 	colour = mix(colour, vec3(0.52, 0.52, 0.49) * (0.75 + 0.25 * scan.g) * (0.85 + 0.3 * drag.b), paint);
 
 	float rough = 0.86 - 0.14 * track - 0.1 * repair - 0.18 * paint - 0.3 * cover - 0.2 * oil + (scan.g - 1.0) * 0.1;
