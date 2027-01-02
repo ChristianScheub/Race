@@ -116,12 +116,6 @@ func _chunk(chunk: Dictionary, bytes: PackedByteArray) -> Node3D:
 				_range(instance, 0.0, 650.0)
 			"props":
 				_range(instance, 0.0, 260.0)
-			"road":
-				_range(instance, 0.0, 800.0)
-			"ground":
-				_range(instance, 0.0, 550.0)
-		if name == "ground_far":
-			_range(instance, 0.0, 750.0)
 		if prefix in ["mid", "far", "dist", "ground", "horizon"]:
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_own(root_node, root_node, instance)

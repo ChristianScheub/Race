@@ -348,7 +348,7 @@ def near_wall(x, w, holes):
         for v0, v1, timber, _ in runs:
             c = clip_rect(list(q), u0, u1, v0, v1)
             if c is not None:
-                wall_polygon(x, w, c, "timber" if timber else h.slot,
+                wall_polygon(x, w, c, "cladding" if timber else h.slot,
                              hexlin(TIMBER[h.seed % len(TIMBER)]) if timber else h.wall_col)
     D = 0.16  # depth of the window and door reveals
     up = np.array([0, 0, 1.0])

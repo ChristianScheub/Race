@@ -161,7 +161,9 @@ class Scenery:
             hh = float(np.median(ndsm[cells[:, 0], cells[:, 1]]))
             t = np.arange(-length / 2 + 1, length / 2, 2.0)
             centres = p.mean(0) + axis * t[:, None]
-            for q in centres[self.clear_of_road(centres, 0.6)]:
+            # far from the road the ground is coarse, and hedges would hover above it
+            near = cKDTree(self.line.xy).query(centres)[0] < 150
+            for q in centres[self.clear_of_road(centres, 0.6) & near]:
                 self.add("hedge", *q, yaw=heading_yaw(axis), scale=float(np.clip(hh / 1.4, 0.6, 1.6)))
         gy, gx = np.mgrid[0:low.shape[0]:3, 0:low.shape[1]:3]
         jj, ii = gy.ravel(), gx.ravel()
@@ -202,6 +204,11 @@ class Scenery:
                 pts = line.xy[idx] + line.right[idx] * off[:, None] + line.dir[idx] * self.rng.uniform(-0.5, 0.5, (len(idx), 1))
                 green, _ = self.green(pts)
                 ok = green & self.clear_of_road(pts, 0.2, 0.15) & ~line.bridge[idx]
+                if not hasattr(self, "by_side_roads"):
+                    self.by_side_roads = shapely.STRtree(tiles_of(self.surf.side_union.buffer(1.0, quad_segs=2)))
+                ok[self.by_side_roads.query(shapely.points(pts), predicate="intersects")[0]] = False
+                if row == 0:
+                    ok &= ~self.surf.town[idx]  # pavement there
                 ok &= shapely.distance(shapely.points(pts), self.union) > 0.4
                 for p in pts[ok]:
                     # the first row is the mown strip (the kit draws scale < 0.75 short)
@@ -337,8 +344,9 @@ class Scenery:
             z = None
             if abs(off) < edge:
                 off = math.copysign(edge, off if off else 1.0)
-                q = self.line.at(k, off)
-                p, z = q[:2], q[2]
+                p = self.line.at(k, off)[:2]
+            if self.line.bridge[k]:
+                continue  # nothing to stand on beside a bridge deck
             # nothing in front of the start grid, inside a house or on a side road
             if self.start_s - 60 < ss < self.start_s + 20:
                 continue

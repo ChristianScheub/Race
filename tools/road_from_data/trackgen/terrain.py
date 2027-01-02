@@ -58,7 +58,7 @@ def build(line, surf, data, m, buildings_union, joints=()):
     seams = [j.border(data.dgm) for j in joints]
     for j, (sp, _) in zip(joints, seams):
         rel = grid - j.p
-        grid = grid[~((np.abs(rel @ j.d) < 2.5) & (np.linalg.norm(rel, axis=1) < 325))]
+        grid = grid[~((np.abs(rel @ j.d) < 2.5) & (np.linalg.norm(rel, axis=1) < 465))]
         rel = edge - j.p
         edge = edge[~((np.abs(rel @ j.d) < 1.0) & (np.abs(rel @ j.r) > j.edge + 0.5)
                       & (np.linalg.norm(rel, axis=1) < 325))]
@@ -71,7 +71,9 @@ def build(line, surf, data, m, buildings_union, joints=()):
     tri = Delaunay(pts - off).simplices
     cen = pts[tri].mean(1)
     longest = np.max([np.linalg.norm(pts[tri[:, a]] - pts[tri[:, b]], axis=1) for a, b in ((0, 1), (1, 2), (2, 0))], 0)
-    keep = (longest < 80) & ~shapely.contains_xy(surf.paved, cen[:, 0], cen[:, 1]) & owned(joints, cen)
+    # slivers along the outline of the paved area stay: dropping them left narrow gaps beside the road
+    core = surf.paved.buffer(-0.25, quad_segs=1)
+    keep = (longest < 80) & ~shapely.contains_xy(core, cen[:, 0], cen[:, 1]) & owned(joints, cen)
     tri, cen = tri[keep], cen[keep]
     # heights: terrain, meeting the paved outline, never above the road close to it
     z = data.dgm(pts[:, 0], pts[:, 1]).astype(float)
@@ -103,7 +105,7 @@ def build(line, surf, data, m, buildings_union, joints=()):
     rgb = np.where(rgb.sum(1, keepdims=True) < 5, np.array([90, 100, 60.0]), rgb)
     grey = rgb.mean(1, keepdims=True)
     rgb = grey + (rgb - grey) * 0.9
-    col = np.clip(linear(rgb) * 0.68, 0.01, 0.6)
+    col = np.clip(linear(rgb) * 0.68, 0.01, 0.45)
     # under trees the photo shows crowns, not the ground: forest floor there
     canopy = np.mean([data.dom(pts[:, 0] + a, pts[:, 1] + b) - data.dgm(pts[:, 0] + a, pts[:, 1] + b)
                       for a, b in offs], 0)
@@ -140,6 +142,7 @@ def build(line, surf, data, m, buildings_union, joints=()):
     sat = (mean.max(1) - mean.min(1)) / (mean.max(1) + 1)
     greyish = (sat < 0.13) & (mean.mean(1) > 95) & (ao[tri].mean(1) < 0.8) & (rel < 60)
     slot = np.where(greyish, "pavement", "ground")
+    col[np.unique(tri[greyish]), :3] = (0.15, 0.145, 0.135)
     base = np.floor(p3[tri][:, :, :2].min(1) / 256.0) * 256.0
     uv = (p3[tri][:, :, :2] - base[:, None, :]) * np.array([1.0, -1.0])
     uv2 = np.array([0.0, 0.0])
