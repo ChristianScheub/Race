@@ -83,6 +83,6 @@ Software only, desktop processor; **nothing on a phone**.
 
 ## Known limits
 
-- The points for drift medals are those of a short sprint and too easy over 30 km. The medal times of the time trial
+- The points for drift medals grow with the length, counted from a 10 km stage; nobody has tried them. The medal times of the time trial
   come from the line and speeds of a good computer driver (gold 3 % above its estimate).
 - Smoke and sparks end abruptly if a shift cannot wait any longer.

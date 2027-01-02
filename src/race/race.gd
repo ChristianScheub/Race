@@ -78,12 +78,16 @@ func _ready() -> void:
 	if not _resumed.is_empty():
 		_put_back_field()
 	_spawn_player_parts()
+	if track.has("tunnels"):
+		add_child(Tunnels.new(track, path, player, world, config["night"]))
 	# Only the player's car lights the road: every further lamp costs the phone dearly.
 	if config["night"] and player.vehicle.has_method("get_visuals"):
 		player.vehicle.get_visuals().set_headlights(true)
 		TrackWorld.widen_headlights(player.vehicle.get_visuals())
 	if config["mode"] == "drift":
 		drift = DriftScorer.new()
+		if is_long():
+			time_targets = RaceSetup.drift_targets(1, rules.finish_distance)
 		player.vehicle.connect("collided", func(_impact: float) -> void: drift.collided())
 	if config["mode"] == "time_trial":
 		_setup_time_trial()
@@ -340,8 +344,15 @@ func _drive_opponents(delta: float) -> void:
 			racer.far.drive(delta)
 		else:
 			racer.driver.drive(delta, racer, rules)
+			if _sections != null and racer.vehicle.global_position.y < path.sample(racer.s).y - _fallen_m():
+				racer.driver.reset_on_track(racer)
 			if racer.far != null:
 				racer.far.learn(delta)
+
+
+## So far below the line a car has left the road. On generated roads another road may pass 5 m below.
+func _fallen_m() -> float:
+	return 3.0 if _sections != null else 6.0
 
 
 func _watch_player(delta: float) -> void:
@@ -354,7 +365,7 @@ func _watch_player(delta: float) -> void:
 	wrong_way = _wrong_s > 1.0
 	# Fallen off or far outside: back onto the road.
 	var off: bool = absf(player.lateral) > path.width * 0.5 + 10.0 \
-			or vehicle.global_position.y < path.sample(player.s).y - 6.0 \
+			or vehicle.global_position.y < path.sample(player.s).y - _fallen_m() \
 			or vehicle.global_transform.basis.y.y < 0.3 \
 			or (speed < 4.0 and absf(player.lateral) > path.width * 0.5 - 0.5)
 	_lost_s = _lost_s + delta if off else 0.0

@@ -31,9 +31,11 @@ static func modes_for(track_type: String) -> PackedStringArray:
 	return PackedStringArray(["circuit", "time_trial", "elimination", "drift"])
 
 
-static func drift_targets(laps: int) -> Array:
-	var factor: int = maxi(1, laps)
-	return [9000 * factor, 5000 * factor, 2000 * factor]
+## Points for gold, silver and bronze. `metres`: on a long track they grow with its length, counted
+## from a stage of 10 km.
+static func drift_targets(laps: int, metres: float = 0.0) -> Array:
+	var factor: float = maxf(maxi(1, laps), metres / 10000.0)
+	return [9000, 5000, 2000].map(func(points: int) -> int: return int(round(points * factor / 500.0)) * 500)
 
 
 static func has_opponents(mode: String) -> bool:

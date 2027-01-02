@@ -16,6 +16,7 @@ static func compose(entry: Dictionary, load_stage: Callable) -> String:
 	var line: Array = []
 	var sections: Array = []
 	var last: Dictionary = {}
+	var tunnels: Array = []
 	for stage: Dictionary in entry["stages"]:
 		var data: Dictionary = load_stage.call(str(stage["id"]))
 		if data.is_empty():
@@ -34,6 +35,7 @@ static func compose(entry: Dictionary, load_stage: Callable) -> String:
 		if last.is_empty():
 			entry["checkpoints"] = [int(data["checkpoints"][0])]
 		last = {"finish": line.size() + int((data["checkpoints"] as Array).back())}
+		_add_tunnels(tunnels, data.get("tunnels", []), line.size())
 		line.append_array(next)
 	if line.is_empty():
 		return "no stages"
@@ -44,9 +46,30 @@ static func compose(entry: Dictionary, load_stage: Callable) -> String:
 	checkpoints.append(last["finish"])
 	entry["centerline"] = line
 	entry["sections"] = sections
+	if not tunnels.is_empty():
+		entry["tunnels"] = tunnels
 	entry["length_m"] = roundf(_length(line, int(checkpoints[0]), int(last["finish"])))
 	entry["splits"] = _splits(entry, line)
 	return ""
+
+
+## The tunnels of a stage, counted along the whole line. One that lies in the overlap of two stages is
+## in both of them; the later stage's entry stays.
+static func _add_tunnels(all: Array, of_stage: Array, offset: int) -> void:
+	while not all.is_empty() and int(all.back()["to"]) >= offset:
+		if int(all.back()["from"]) >= offset:
+			all.pop_back()
+		else:
+			all.back()["to"] = offset
+			break
+	for tunnel: Dictionary in of_stage:
+		var moved: Dictionary = tunnel.duplicate()
+		moved["from"] = int(tunnel["from"]) + offset
+		moved["to"] = int(tunnel["to"]) + offset
+		if not all.is_empty() and int(moved["from"]) - int(all.back()["to"]) <= 1:
+			all.back()["to"] = moved["to"]  # one tunnel through the joint
+		else:
+			all.append(moved)
 
 
 ## Where the line passes the places: name and index, in driving order.
