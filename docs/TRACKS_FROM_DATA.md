@@ -120,9 +120,15 @@ Tiles: UTM 32N (EPSG:25832), `<E>` odd km, `<N>` even km. Baden-Württemberg onl
   work and a pause that survives the app going to the background.
 - Size: about 15 MB per km allowed, APK below 2 GiB, no file above 50 MB; generated sections preferably as release
   assets fetched by CI with a checksum.
-- What the current code does not yet do: generate by section (one run covers one route), shift the origin (one origin
-  per track; chunk meshes are already relative to their chunk, collision is not), tunnels, separate carriageways with
-  several lanes, grade-separated junctions, dense city.
+- **Sections work** (first proof): `b14_mainhardt` is stage 2, km 11.76 to 23.76 of the full route, built from
+  `configs/b14_mainhardt.json` and pinned to the first sample of the 10 km (`data/b14_sulzbach/joint.json`: position,
+  heading, height, bank, width). Each section keeps what lies on its side of the joint's cross plane and both
+  triangulate the ground along the same border points; `check_joint.py` measured all border vertices shared with at
+  most 3 cm height difference. Both sit in one world with one coordinate origin; either race loads both.
+  Order: build the later section, then the earlier, then the later again (it cuts itself at its start).
+- What is not done: **origin shifting** (not needed for 22 km around one origin, needed before the 67 km),
+  generating from one command for all sections, tunnels, separate carriageways with several lanes, grade-separated
+  junctions, dense city, stages 1 and 4 to 6, the long race, a quick race menu with room for seven tracks.
 
 ## 6. Plan
 

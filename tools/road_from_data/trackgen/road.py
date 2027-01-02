@@ -9,6 +9,7 @@ from shapely.ops import unary_union
 from scipy.spatial import Delaunay, cKDTree
 
 from .line import STEP, resample, smooth
+from .sections import owned
 from .mesh import hexlin, linear
 
 HALF = 5.5            # half width of the asphalt: 11 m drivable everywhere, as wide as the Alpine pass
@@ -215,6 +216,7 @@ class Surfaces:
 
     def __init__(self, line, net, town, m, cfg, rail, houses_near):
         self.line, self.net, self.town, self.m = line, net, town, m
+        self.joints = []
         n = len(line)
         self.rail = rail
         self.open = ~town & ~rail[-1] & ~rail[1] & ~line.bridge & ~houses_near
@@ -375,7 +377,7 @@ class Surfaces:
             return
         tri = Delaunay(pts - pts.mean(0)).simplices
         cen = pts[tri].mean(1)
-        tri = tri[shapely.contains_xy(poly, cen[:, 0], cen[:, 1])]
+        tri = tri[shapely.contains_xy(poly, cen[:, 0], cen[:, 1]) & owned(self.joints, cen)]
         if not len(tri):
             return
         z = self.height(pts)
@@ -507,6 +509,8 @@ class Surfaces:
             for a, b in zip(p, p[1:]):
                 out.append((a, b, 0.5))
         for k, sign in ((0, -1), (n - 1, 1)):
+            if any(j.sign == sign for j in self.joints):
+                continue  # the neighbouring section goes on here
             a = line.at(k, -self.barrier[k] - 1.0)
             b = line.at(k, self.barrier[k] + 1.0)
             shift = np.array([*(line.dir[k] * sign * 0.5), 0])

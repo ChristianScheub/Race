@@ -1,0 +1,20 @@
+{
+  "id": "b14_mainhardt",
+  "name": "B14 Mainhardt–Sulzbach",
+  "ref": "B14",
+  "start": [49.1115, 9.737],
+  "end": [48.7885, 9.1925],
+  "km": [11.76, 23.76],
+  "segments_box": [9.15, 48.75, 9.78, 49.14],
+  "extend_start_m": 0,
+  "extend_end_m": 0,
+  "data": "b14_stage2",
+  "overture_release": "2026-12-16.0",
+  "corridor_m": 320,
+  "road_width_m": 11.0,
+  "crown_gap": 1.08,
+  "finish_before_end_m": 380,
+  "start_line_m": 70,
+  "joins_end": "b14_sulzbach",
+  "places": [["Mainhardt", 49.0788, 9.5625], ["Großerlach", 49.0517, 9.5097], ["Sulzbach an der Murr", 49.0009, 9.499]]
+}

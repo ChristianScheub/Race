@@ -51,6 +51,7 @@ class Scenery:
         self.ground = ground
         self.walls = []  # (end, end, base height, height, stretch number) of garden walls
         self.start_s = 70.0
+        self.crown_gap = 1.0  # wider for sections that are mostly forest
         self.line, self.surf, self.data, self.houses, self.union, self.m = line, surf, data, houses, buildings_union, m
         self.items = []  # (kind, E, N, h, yaw, scale, r, g, b)
         shapely.prepare(surf.paved)
@@ -121,12 +122,12 @@ class Scenery:
                 continue
             pick.append(k)
             # one crown per tree
-            for other in taken.query_ball_point(pts[k], 1.6 + 0.13 * h[k]):
+            for other in taken.query_ball_point(pts[k], (2.2 + 0.15 * h[k]) * self.crown_gap):
                 dead[other] = True
         mean = np.array([84.0, 98.0, 66.0])
         for n, k in enumerate(pick):
-            far = dist[k] > 110
-            if far and n % (2 if dist[k] < 170 else 3):
+            far = dist[k] > 70
+            if far and n % (2 if dist[k] < 150 else 3):
                 continue
             j, i = jj[k], ii[k]
             ring = ndsm[max(j - 2, 0):j + 3, max(i - 2, 0):i + 3]
@@ -214,7 +215,7 @@ class Scenery:
 
         # where the surface model shows a wood close by: bushes, young trees and some firs in front of it
         for side in (-1, 1):
-            for step, reach, kind, lo, hi in ((2.4, 1.2, "bush", 0.7, 1.4), (7.0, 3.2, "tree_broad", 0.55, 0.85),
+            for step, reach, kind, lo, hi in ((3.4, 1.2, "bush", 0.8, 1.5), (10.0, 3.2, "tree_broad", 0.55, 0.85),
                                               (19.0, 4.5, "tree_conifer", 0.5, 0.8)):
                 stations = np.arange(self.rng.uniform(0, step), line.s[-1], step)
                 idx = np.clip(np.searchsorted(line.s, stations), 0, n - 1)

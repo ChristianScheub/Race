@@ -1,5 +1,6 @@
 """Shared helpers: route geometry, cached Mapillary requests.
-Environment: MAPILLARY_TOKEN, ROAD_CACHE (download folder outside the repository), ROAD_ROUTE (route.json)."""
+Environment: MAPILLARY_TOKEN, ROAD_CACHE (download folder outside the repository), ROAD_ROUTE (route.json),
+ROAD_NAME (output folder below ../data, default b14_sulzbach)."""
 import hashlib, json, math, os, sys
 
 import numpy as np
@@ -10,7 +11,7 @@ from geodata import utm32, latlon, tiles_for  # noqa: E402
 from mlyapi import get  # noqa: E402
 
 CACHE = os.environ["ROAD_CACHE"]
-OUT = os.path.join(os.path.dirname(HERE), "data", "b14_sulzbach")
+OUT = os.path.join(os.path.dirname(HERE), "data", os.environ.get("ROAD_NAME", "b14_sulzbach"))
 
 
 def cached(name, fn):

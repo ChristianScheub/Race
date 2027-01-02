@@ -2,5 +2,7 @@
 
 [ext_resource type="Script" path="res://assets/tracks/b14_sulzbach/streamed_track.gd" id="1"]
 
-[node name="B14Sulzbach" type="Node3D"]
+[node name="Track" type="Node3D"]
 script = ExtResource("1")
+sections = PackedStringArray("res://assets/tracks/b14_mainhardt", "res://assets/tracks/b14_sulzbach")
+start_at = Vector3(3088.304, 66.626, -3095.403)

@@ -68,10 +68,14 @@ def cover_polygons(work):
     return out
 
 
-def build(line, work, m):
-    """Adds the nodes horizon_<k> under chunk -1. Returns the number of triangles."""
+def build(line, work, m, others=()):
+    """Adds the nodes horizon_<k> under chunk -1. Returns the number of triangles.
+
+    `others` are the centre lines of neighbouring sections: the land nearer to them is theirs."""
     heights = Heights(work)
-    tree = cKDTree(line.xy[::10])
+    own = line.xy[::10]
+    tree = cKDTree(np.concatenate([own, *others]) if len(others) else own)
+    mine = len(own)
     lo, hi = line.xy.min(0) - FAR_M, line.xy.max(0) + FAR_M
     rng = np.random.default_rng(17)
     pts = []
@@ -86,8 +90,8 @@ def build(line, work, m):
     tri = Delaunay(pts - off).simplices
     cen = pts[tri].mean(1)
     longest = np.max([np.linalg.norm(pts[tri[:, a]] - pts[tri[:, b]], axis=1) for a, b in ((0, 1), (1, 2), (2, 0))], 0)
-    d, _ = tree.query(cen)
-    keep = (longest < 260) & (d > INNER_M)
+    d, nearest = tree.query(cen)
+    keep = (longest < 260) & (d > INNER_M) & (nearest < mine)
     tri, cen = tri[keep], cen[keep]
 
     kind = np.zeros(len(pts), int)  # 0 meadow, 1 forest, 2 field, 3 settled

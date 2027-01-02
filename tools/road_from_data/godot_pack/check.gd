@@ -38,6 +38,8 @@ func _run() -> void:
 			var right: Vector3 = from_dir.slerp(to_dir, part / 5.0).cross(Vector3.UP).normalized()
 			var here: Vector3 = line[i].lerp(line[i + 1], part / 5.0)
 			var s: float = i * 5.0 + part
+			if s < 1.0:
+				continue  # the very edge of the world, behind the end wall's face
 			for k: int in LANES.size():
 				var from: Vector3 = here + right * float(LANES[k])
 				var query := PhysicsRayQueryParameters3D.create(from + Vector3.UP * 2.0, from + Vector3.DOWN * 2.0)
@@ -174,9 +176,12 @@ func _visible(world: Node3D, line: PackedVector3Array, level: int) -> Dictionary
 		per_chunk.append(total)
 	# the horizon is always there
 	var horizon: Array = []
-	for node: Node in world.get_node("Horizon").get_children():
-		var mi := node as MeshInstance3D
-		horizon.append([mi.global_transform * mi.mesh.get_aabb(), _triangles(mi.mesh)])
+	for holder: Node in world.get_children():
+		if not holder.name.begins_with("Horizon"):
+			continue
+		for node: Node in holder.get_children():
+			var mi := node as MeshInstance3D
+			horizon.append([mi.global_transform * mi.mesh.get_aabb(), _triangles(mi.mesh)])
 	var camera := Camera3D.new()
 	camera.fov = FOV_DEG
 	camera.far = 2500.0

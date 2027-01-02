@@ -7,6 +7,7 @@ from scipy.spatial import Delaunay, cKDTree
 
 from .mesh import linear
 from .road import chunk_of
+from .sections import owned
 
 RINGS = ((14.0, 2.5), (32.0, 5.0), (75.0, 10.0), (180.0, 20.0), (320.0, 36.0))
 
@@ -51,8 +52,18 @@ def sample_points(line, surf):
     return edge, grid
 
 
-def build(line, surf, data, m, buildings_union):
+def build(line, surf, data, m, buildings_union, joints=()):
     edge, grid = sample_points(line, surf)
+    # where sections meet: the same border points in both, and nothing else close to them
+    seams = [j.border(data.dgm) for j in joints]
+    for j, (sp, _) in zip(joints, seams):
+        rel = grid - j.p
+        grid = grid[~((np.abs(rel @ j.d) < 2.5) & (np.linalg.norm(rel, axis=1) < 325))]
+        rel = edge - j.p
+        edge = edge[~((np.abs(rel @ j.d) < 1.0) & (np.abs(rel @ j.r) > j.edge + 0.5)
+                      & (np.linalg.norm(rel, axis=1) < 325))]
+    if seams:
+        edge = np.concatenate([edge] + [sp for sp, _ in seams])
     pts = np.concatenate([edge, grid])
     pts, first = np.unique(np.round(pts, 3), axis=0, return_index=True)
     is_edge = first < len(edge)
@@ -60,7 +71,7 @@ def build(line, surf, data, m, buildings_union):
     tri = Delaunay(pts - off).simplices
     cen = pts[tri].mean(1)
     longest = np.max([np.linalg.norm(pts[tri[:, a]] - pts[tri[:, b]], axis=1) for a, b in ((0, 1), (1, 2), (2, 0))], 0)
-    keep = (longest < 80) & ~shapely.contains_xy(surf.paved, cen[:, 0], cen[:, 1])
+    keep = (longest < 80) & ~shapely.contains_xy(surf.paved, cen[:, 0], cen[:, 1]) & owned(joints, cen)
     tri, cen = tri[keep], cen[keep]
     # heights: terrain, meeting the paved outline, never above the road close to it
     z = data.dgm(pts[:, 0], pts[:, 1]).astype(float)
@@ -81,6 +92,9 @@ def build(line, surf, data, m, buildings_union):
     z = np.where(side_near, (surf.net.tree_z[j] - 0.08) * (1 - w) + z * w, z)
     # the edge under a bridge deck drops to the ground
     z = np.where(is_edge & line.bridge[i] & (np.abs(lat) < surf.edge[i] + 0.3), z - 1.3, z)
+    for sp, sz in seams:
+        d, k = cKDTree(pts).query(sp)
+        z[k[d < 0.01]] = sz[d < 0.01]
     p3 = np.column_stack([pts, z])
 
     # colour from the aerial photo, smoothed over a couple of metres
@@ -137,13 +151,13 @@ def build(line, surf, data, m, buildings_union):
                     m.add(int(c), nd, sl, t3[sel], vn[tri[sel]], uv[sel], uv2, col[tri[sel]])
     # is there ground everywhere within 60 m of the road?
     flat = shapely.polygons(pts[tri])
-    ids = np.arange(0, len(line), 10)
+    ids = np.arange(2, len(line) - 2, 10)  # not exactly on a section border
     probes = np.concatenate([line.xy[ids] + line.right[ids] * off_ for off_ in
                              (-60, -45, -30, -18, -11, -8, 8, 11, 18, 30, 45, 60)])
     covered = np.zeros(len(probes), bool)
     covered[shapely.STRtree(flat).query(shapely.points(probes), predicate="intersects")[0]] = True
     covered |= shapely.contains_xy(surf.paved.buffer(0.3), probes[:, 0], probes[:, 1])
-    holes = int((~covered).sum())
+    holes = int((~covered & owned(joints, probes)).sum())
     # what is placed on the ground later asks the same triangles for its height
     from scipy.interpolate import LinearNDInterpolator
     surface = LinearNDInterpolator(pts - off, z)

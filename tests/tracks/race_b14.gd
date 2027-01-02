@@ -1,9 +1,8 @@
 extends SceneTree
-## A whole race on the B14 with AI only; it must finish. Not part of run_tests.gd
+## A whole race on a B14 track with AI only (`-- b14_mainhardt` for the other stage); it must finish. Not part of run_tests.gd
 ## (it takes minutes). Run as fast as the machine allows:
 ##   godot --headless --fixed-fps 60 --path . --script res://tests/tracks/race_b14.gd
 
-const TRACK: String = "b14_sulzbach"
 const LIMIT_S: float = 900.0
 
 
@@ -12,8 +11,10 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	var track: String = args[0] if not args.is_empty() else "b14_sulzbach"
 	var race: Node = (load("res://scenes/race/race.tscn") as PackedScene).instantiate()
-	race.set("config", {"track_id": TRACK, "car_id": "lumo", "color": "#c8102e", "mode": "sprint",
+	race.set("config", {"track_id": track, "car_id": "lumo", "color": "#c8102e", "mode": "sprint",
 			"opponents": 7, "difficulty": "medium", "autopilot": true})
 	root.add_child(race)
 	var next_report: float = 60.0

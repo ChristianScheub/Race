@@ -84,7 +84,8 @@ func test_road_and_barriers_along_the_whole_course() -> void:
 func test_chunks_follow_the_camera() -> void:
 	var track := await _load_track()
 	var start: Array = track.call("loaded_chunks")
-	assert_true(0 in start, "the start is there")
+	assert_true(not start.is_empty(), "the start is there")
+	var first: int = start.min()
 	assert_true(start.size() < 10, "only what is near: %d" % start.size())
 	var line: Array = _data()["centerline"]
 	var camera := Camera3D.new()
@@ -94,11 +95,11 @@ func test_chunks_follow_the_camera() -> void:
 	for i: int in 600:
 		await tree.process_frame
 		var now: Array = track.call("loaded_chunks")
-		if not 0 in now and now.size() >= 2:
+		if not first in now and now.size() >= 2:
 			break
 		OS.delay_msec(5)
 	var end: Array = track.call("loaded_chunks")
-	assert_false(0 in end, "the start is freed")
+	assert_false(first in end, "the start is freed")
 	assert_true(end.size() >= 2, "the finish is loaded")
 
 

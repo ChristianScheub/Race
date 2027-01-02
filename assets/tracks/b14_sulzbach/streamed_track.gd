@@ -13,11 +13,16 @@ const LEVELS: Array[Dictionary] = [
 	{"load": 550.0, "near": 95.0, "mid": 250.0, "far": 650.0, "ground": 550.0, "road": 800.0},
 	{"load": 750.0, "near": 140.0, "mid": 380.0, "far": 850.0, "ground": 700.0, "road": 900.0},
 ]
+## The generated sections that make up this world, in driving order. They share one coordinate
+## origin, so that a race can cross from one into the next.
+@export var sections: PackedStringArray = []
 ## Chunks are freed this much further away than they are loaded.
 const KEEP_M: float = 150.0
 
 var quality: String = "high"
 
+## Where the race starts (Godot coordinates): what is there is loaded before the first frame.
+@export var start_at := Vector3.ZERO
 ## 0 low .. 3 ultra
 var level: int = 2
 
@@ -32,19 +37,29 @@ func _ready() -> void:
 	if graphics != null:
 		level = int(graphics.get("quality"))
 		graphics.connect("quality_changed", func() -> void: set_level(int(graphics.get("quality"))))
-	var base: Node3D = (load(_folder().path_join("base.scn")) as PackedScene).instantiate()
+	var folders: PackedStringArray = sections if not sections.is_empty() else PackedStringArray([_folder()])
+	for folder: String in folders:
+		_add_section(folder)
+	# The picture at the start line is there before the first frame.
+	show_around(start_at)
+
+
+## Collision and horizon of one section stay loaded; its chunks join the list.
+func _add_section(folder: String) -> void:
+	var base: Node3D = (load(folder.path_join("base.scn")) as PackedScene).instantiate()
 	add_child(base)
-	_chunks = base.get_meta("chunks")
-	var horizon: Node3D = (load(_folder().path_join("horizon.scn")) as PackedScene).instantiate()
-	horizon.name = "Horizon"
+	var list: Array = base.get_meta("chunks")
+	for i: int in list.size():
+		var chunk: Dictionary = (list[i] as Dictionary).duplicate()
+		chunk["next"] = list[mini(i + 1, list.size() - 1)]["origin"]
+		_chunks.append(chunk)
+	var horizon: Node3D = (load(folder.path_join("horizon.scn")) as PackedScene).instantiate()
+	horizon.name = "Horizon%d" % get_child_count()
 	for child: Node in horizon.get_children():
 		var mesh: Mesh = (child as MeshInstance3D).mesh
 		for s: int in mesh.get_surface_count():
 			mesh.surface_set_material(s, Kit.material("ground"))
 	add_child(horizon)
-	# The picture at the start line is there before the first frame.
-	var at: Vector3 = _chunks[0]["origin"]
-	show_around(at)
 
 
 func _folder() -> String:
@@ -66,7 +81,7 @@ func set_level(value: int) -> void:
 		if _live[i] != null:
 			(_live[i] as Node).free()
 			_live.erase(i)
-	show_around(camera.global_position if camera != null else _chunks[0]["origin"])
+	show_around(camera.global_position if camera != null else start_at)
 
 
 func _process(delta: float) -> void:
@@ -111,7 +126,7 @@ func loaded_chunks() -> Array:
 ## Distance on the ground to the chunk, from three points along it.
 func _distance(i: int, position: Vector3) -> float:
 	var a: Vector3 = _chunks[i]["origin"]
-	var b: Vector3 = _chunks[mini(i + 1, _chunks.size() - 1)]["origin"]
+	var b: Vector3 = _chunks[i]["next"]
 	var flat := Vector3(position.x, 0.0, position.z)
 	var best: float = INF
 	for t: float in [0.0, 0.5, 1.0]:
