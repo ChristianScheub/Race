@@ -3,13 +3,16 @@ shader_type spatial;
 // the measured colour of the mesh; the scans give the grain. UV metres.
 
 #include "frame.gdshaderinc"
+#include "gravel.gdshaderinc"
 
 uniform sampler2D grass_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D grass_normal : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D soil_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D gravel_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D paving_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D asphalt_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D wear_map : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform vec3 grass_tint : source_color = vec3(0.25, 0.302, 0.195);
+uniform vec3 grass_tint : source_color = vec3(0.215, 0.282, 0.2);
 uniform float wetness = 0.0;
 
 varying vec3 world;
@@ -55,9 +58,43 @@ void fragment() {
 	colour = mix(colour, gravel * (0.8 + 0.4 * mid.r + 0.2 * large.b), grey * (1.0 - greenness));
 	// bare ground is grey-brown, never orange
 	colour = mix(colour, vec3(dot(colour, vec3(0.3, 0.55, 0.15))), (1.0 - greenness) * 0.6);
-	// paved or gravelled yards: darker, with slabs of wear and grit
-	colour = mix(colour, vec3(dot(colour, vec3(0.3, 0.55, 0.15))), grey * (1.0 - greenness));
-	colour *= 1.0 - grey * (1.0 - greenness) * (0.18 + 0.35 * smoothstep(0.4, 0.75, mid.b) * large.g + 0.2 * (texture(wear_map, p / 1.3).a - 0.5));
+	// grey of middle brightness is the road's shoulder
+	float hard = (1.0 - greenness) * smoothstep(0.25, 0.75, grey + smoothstep(0.11, 0.17, lum) * 0.8);
+	float shoulder = hard * (1.0 - smoothstep(0.105, 0.135, lum));
+	colour = mix(colour, shoulder_gravel(gravel_map, p, large.g), shoulder);
+	// brighter bare ground is a yard: asphalt, slabs or gravel, decided by areas of some metres
+	float yard = hard * smoothstep(0.105, 0.135, lum);
+	if (yard > 0.0) {
+		float kind = texture(wear_map, floor(p / 14.0) / 61.0).b;
+		vec3 cover = kind < 0.47 ? texture(asphalt_map, p / 3.0).rgb * 0.24 :
+				(kind < 0.57 ? texture(paving_map, p / 1.8).rgb * 0.34 :
+				texture(gravel_map, p / 2.0).rgb * vec3(0.3, 0.28, 0.25));
+		cover *= 0.8 + 0.25 * mid.r + 0.25 * large.b;
+		colour = mix(colour, cover, yard);
+	}
+	// farmland: parcels of a few hectares, each with its own crop
+	vec2 q = mat2(vec2(0.92, 0.39), vec2(-0.39, 0.92)) * p;
+	vec2 size = vec2(74.0, 128.0);
+	vec2 parcel = floor(q / size);
+	float crop = fract(sin(dot(parcel, vec2(12.99, 78.23))) * 43758.5453);
+	float field = greenness * smoothstep(0.3, 0.6, large.g + 0.25);
+	vec3 tone = crop < 0.4 ? vec3(1.0) : (crop < 0.6 ? vec3(0.76, 0.9, 0.8) :
+			(crop < 0.78 ? vec3(1.16, 1.14, 0.86) : (crop < 0.9 ? vec3(1.55, 1.25, 0.95) : vec3(1.15, 0.82, 0.7))));
+	colour = mix(colour, colour * tone, field * 0.85);
+	// drill rows in the sown fields, fading before they shimmer
+	if (crop > 0.6) {
+		float rows = q.x / 0.9;
+		float wide_px = fwidth(rows);
+		colour *= 1.0 - 0.14 * field * sin(rows * TAU) * (1.0 - smoothstep(0.12, 0.35, wide_px));
+	}
+	// a strip of rough grass between two parcels
+	vec2 inside = abs(fract(q / size) - 0.5) * size;
+	float margin = smoothstep(size.x * 0.5 - 1.4, size.x * 0.5 - 0.7, inside.x);
+	margin = max(margin, smoothstep(size.y * 0.5 - 1.4, size.y * 0.5 - 0.7, inside.y));
+	colour = mix(colour, colour * vec3(0.7, 0.78, 0.62) * (0.7 + mid.g * 0.7), margin * field);
+	// mown strips and field boundaries in the meadows
+	float strip = floor((p.x * 0.8 + p.y * 0.6) / 5.5);
+	colour *= 1.0 + (fract(sin(strip * 12.9) * 437.5) - 0.5) * 0.14 * greenness * smoothstep(8.0, 30.0, length(VERTEX));
 	ALBEDO = colour * mix(0.45, 1.0, COLOR.a) * mix(1.0, 0.6, wetness);
 	AO = COLOR.a;
 	ROUGHNESS = mix(0.95, 0.55, wetness);
