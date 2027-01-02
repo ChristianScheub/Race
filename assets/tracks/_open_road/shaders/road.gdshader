@@ -23,9 +23,6 @@ uniform vec3 car_lamps[2];
 uniform vec3 car_heading = vec3(0.0, 0.0, -1.0);
 uniform vec3 lamp_colour : source_color = vec3(1.0, 0.72, 0.45);
 
-// where the local origin lies: patterns stay put when the world is moved back to the car
-global uniform vec3 world_origin;
-
 float hash(float n) {
 	return fract(sin(n * 91.7) * 43758.5453);
 }
@@ -93,7 +90,7 @@ void fragment() {
 	float ragged_edge = abs(across) - half_w - 0.3 + (fine.g - 0.5) * 1.1 + (wide.a - 0.5) * 0.5;
 	float loose = UV2.x > 0.5 ? smoothstep(0.15, 0.4, ragged_edge) * (1.0 - built_up) : 0.0;
 	vec3 here = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	colour = mix(colour, shoulder_gravel(gravel_map, here.xz + world_origin.xz, wide.g), loose);
+	colour = mix(colour, shoulder_gravel(gravel_map, here.xz, wide.g), loose);
 
 	// markings: rounded by the grain, worn where tyres cross them
 	float soft = max(fwidth(across), 0.004);

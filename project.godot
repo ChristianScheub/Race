@@ -113,10 +113,3 @@ renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="mobile"
 textures/vram_compression/import_etc2_astc=true
 anti_aliasing/quality/msaa_3d=1
-
-[shader_globals]
-
-world_origin={
-"type": "vec3",
-"value": Vector3(0, 0, 0)
-}

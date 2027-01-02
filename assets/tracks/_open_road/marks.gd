@@ -29,10 +29,9 @@ static func _paint() -> ShaderMaterial:
 render_mode depth_draw_never;
 uniform sampler2D wear_map : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float wetness = 0.0;
-global uniform vec3 world_origin;
 varying vec3 world;
 void vertex() {
-	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + world_origin;
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 void fragment() {
 	vec4 fine = texture(wear_map, world.xz / 1.3);
