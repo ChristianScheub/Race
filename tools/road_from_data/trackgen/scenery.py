@@ -52,7 +52,7 @@ class Scenery:
     def __init__(self, line, surf, data, houses, buildings_union, m, ground):
         self.ground = ground
         self.texts, self.towns = {}, None
-        self.islands, self.stations, self.posts_at = [], [], []
+        self.islands, self.stations, self.posts_at, self.corners = [], [], [], []
         self.walls = []  # (end, end, base height, height, stretch number) of garden walls
         self.start_s = 70.0
         self.crown_gap = 1.0  # wider for sections that are mostly forest
@@ -475,58 +475,76 @@ class Scenery:
                 self.texts[("sign", round(float(p[0]), 2), round(float(p[1]), 2))] = "regulatory--keep-right--g1"
                 self.add("sign", p[0], p[1], heading_yaw(line.dir[i[k]]))
         self.guides()
+        self.single_plates()
         self.petrol_stations()
 
     def guides(self):
-        """Where the race road turns at a junction with an island: yield line and arrow on the
-        approach, and a guard rail on the outer side so that the other road does not look like the way."""
+        """At the sharp corners: arrows and a yield line on the approach, a yellow plate before them and a
+        guard rail along the far side of the through road."""
         line, surf = self.line, self.surf
-        done = []
-        for isle in self.islands:
-            _, s, _ = line.project(np.array(isle.centroid.coords))
-            at = float(s[0])
-            if not 60 < at < line.s[-1] - 60 or any(abs(at - o) < 80 for o in done):
+
+        def put(kind, p, d, text="", lift=0.005, z=None):
+            if text:
+                self.texts[(kind, round(float(p[0]), 2), round(float(p[1]), 2))] = text
+            self.add(kind, p[0], p[1], heading_yaw(d), z=z)
+
+        for lay in self.corners:
+            node, v, near = lay["node"], lay["v"], lay["near"]
+            # where our approach reaches the edge line of the crossing road
+            stop = lay["k"]
+            while stop > 0 and float((line.xy[stop] - node) @ near) < 6.6:
+                stop -= 1
+            right = lay["turn"] < 0
+            for back, kind, text in ((0.0, "mark_yield", ""), (15.0, "mark_arrow", "2" if right else "1"),
+                                     (35.0, "mark_arrow", "2" if right else "1")):
+                i = int(np.searchsorted(line.s, line.s[stop] - back))
+                p = line.at(i, 2.6 if right else 1.8)
+                put(kind, p[:2], line.dir[i], text, z=p[2] + 0.008)
+            i = int(np.searchsorted(line.s, line.s[stop] - 70.0))
+            towns = self.towns.ahead(line.xy[lay["k"]], 1, 1) if self.towns else []
+            if towns:
+                self.items = [it for it in self.items
+                              if not (it[0] == "sign_way" and math.hypot(it[1] - line.xy[i][0], it[2] - line.xy[i][1]) < 60)]
+                p = line.at(i, surf.barrier[i] + 0.9)
+                self.items = [it for it in self.items
+                              if not (it[0].startswith("sign") and math.hypot(it[1] - p[0], it[2] - p[1]) < 30)]
+                put("sign_way", p[:2], line.dir[i], ("right|" if right else "left|") + towns[0])
+            d = np.array([near[1], -near[0]])  # the rail's beam then faces the road
+            # nothing else stands on the far side, then the rail
+            for t in np.arange(-18.0, 22.0, 4.0):
+                p = node - near * 7.2 + v * t
+                self.items = [it for it in self.items
+                              if it[0].startswith("sign") or math.hypot(it[1] - p[0], it[2] - p[1]) > 3.0]
+                put("guard_rail", p, d, z=float(surf.height(p[None])[0]))
+            # and the road we do not drive is closed, 18 m from the node
+            d = np.array([v[1], -v[0]])
+            for t in (-4.0, 0.0, 4.0):
+                p = node - v * 18.0 + near * t
+                self.items = [it for it in self.items if math.hypot(it[1] - p[0], it[2] - p[1]) > 2.5]
+                put("guard_rail", p, d, z=float(surf.height(p[None])[0]))
+
+    def single_plates(self):
+        kept = []
+        for it in list(self.items):
+            if it[0] not in ("sign_way", "sign_town", "sign_town_end"):
                 continue
-            k0, k, k1 = (int(np.clip(np.searchsorted(line.s, at + d), 0, len(line) - 1)) for d in (-45, 0, 40))
-            a, b = line.dir[k0], line.dir[k1]
-            turn = math.atan2(a[0] * b[1] - a[1] * b[0], float(a @ b))  # left turns positive
-            if abs(turn) < math.radians(18):
-                continue
-            done.append(at)
-            for back, kind, text in ((16.0, "mark_yield", ""), (27.0, "mark_arrow", "2" if turn < 0 else "1")):
-                i = int(np.searchsorted(line.s, at - back))
-                p = line.at(i, 2.2)  # the middle of the right-hand lane
-                if text:
-                    self.texts[(kind, round(float(p[0]), 2), round(float(p[1]), 2))] = text
-                self.add(kind, p[0], p[1], heading_yaw(line.dir[i]), z=p[2] + 0.005)
-            outer = 1 if turn > 0 else -1
-            for d in np.arange(-8.0, 32.0, 4.0):
-                i = int(np.clip(np.searchsorted(line.s, at + d), 0, len(line) - 1))
-                p = line.at(i, outer * (surf.barrier[i] + 0.15))
-                here = np.array(p[:2])
-                if not any(it[0] == "guard_rail" and math.hypot(it[1] - here[0], it[2] - here[1]) < 3 for it in self.items):
-                    self.add("guard_rail", p[0], p[1], heading_yaw(outer * line.dir[i]), z=p[2])
+            if any(math.hypot(it[1] - o[1], it[2] - o[2]) < 9.0 for o in kept):
+                self.items.remove(it)
+            else:
+                kept.append(it)
 
     def petrol_stations(self):
-        """At the places open data knows, behind the barrier; the footprint of 20 x 17 m is kept free."""
-        line, surf = self.line, self.surf
-        if not self.stations:
-            return
-        placed = []
-        pts = np.array(self.stations)
-        i, s, lat = line.project(pts)
-        for n, (p, k, ss, off) in enumerate(sorted(zip(pts.tolist(), i, s, lat), key=lambda q: q[2])):
-            p = np.array(p)
-            if not 10 < ss < line.s[-1] - 10 or abs(off) > 45 or any(np.linalg.norm(p - q) < 60 for q in placed):
-                continue
-            side = 1.0 if off >= 0 else -1.0
-            at = line.at(k, side * max(abs(off), surf.barrier[k] + 9.5))[:2]
-            self.items = [it for it in self.items
-                          if it[0].startswith("sign") or math.hypot(it[1] - at[0], it[2] - at[1]) > 13.0]
-            # alternating colour schemes
-            self.texts[("petrol_station", round(float(at[0]), 2), round(float(at[1]), 2))] = str(len(placed) % 2)
-            placed.append(p)
-            self.add("petrol_station", at[0], at[1], heading_yaw(-side * line.right[k]))
+        """The model on the levelled forecourt; nothing else stands on it."""
+        for n, st in enumerate(self.stations):
+            at, axis, across = st["at"], st["axis"], st["across"]
+
+            def off_forecourt(it):
+                rel = np.array([it[1], it[2]]) - at
+                return abs(rel @ axis) > 14.5 or abs(rel @ across) > 12.0
+
+            self.items = [it for it in self.items if off_forecourt(it)]
+            self.texts[("petrol_station", round(float(at[0]), 2), round(float(at[1]), 2))] = str(n % 2)
+            self.add("petrol_station", at[0], at[1], heading_yaw(-across), z=st["z"] + 0.02)
 
     def parked_cars(self):
         """Unbranded parked cars on paved yards beside houses, bins next to garages."""

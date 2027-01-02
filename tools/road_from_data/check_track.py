@@ -39,9 +39,15 @@ def main():
     check("slope max (<= %.0f %%)" % (MAX_SLOPE * 100), slope.max() <= MAX_SLOPE, round(float(slope.max()), 4))
     radius = 1.0 / np.maximum(np.abs(d["curvature"]), 1e-6)
     inner = (s > 20) & (s < s[-1] - 20)
+    plain = np.ones(len(s), bool)  # the sharp corners are meant to be sharp
+    for at in d["corners"]:
+        plain &= np.abs(s - at) > 40
+        check("corner radius at %.0f m (15 to 30)" % at, 15 <= (1.0 / np.abs(d["curvature"])[np.abs(s - at) < 20]).min() <= 30,
+              round(float((1.0 / np.maximum(np.abs(d["curvature"])[np.abs(s - at) < 20], 1e-6)).min()), 1))
+    inner &= plain
     check("radius min (>= %.0f m)" % MIN_RADIUS_M, radius[inner].min() >= MIN_RADIUS_M, round(float(radius[inner].min()), 1))
     from trackgen.line import local_radius
-    sharp = local_radius(xy)
+    sharp = local_radius(xy)[plain[:len(local_radius(xy))]]
     check("sharpest kink (>= 22 m)", sharp.min() >= 22.0, round(float(sharp.min()), 1))
     check("cross slope max", np.abs(d["bank"]).max() <= MAX_BANK, round(float(np.abs(d["bank"]).max()), 4))
 

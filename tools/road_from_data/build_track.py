@@ -13,6 +13,7 @@ from shapely.ops import unary_union
 import geodata
 import prepare
 import prepare_far
+from trackgen import corners as C
 from trackgen import horizon as Z
 from trackgen import houses as H
 from trackgen import junctions as N
@@ -68,7 +69,12 @@ def generate(cfg, cache, out):
                 houses.append(h)
     near_union = unary_union([h.footprint for h in houses if tree.query(h.c)[0] < 60])
     shapely.prepare(near_union)
-    xy = L.plan(data.raw_line, near_union, R.TOWN_BARRIER + 0.45)
+    segs = info["segments"]
+    raw, corners = C.find(data.raw_line, segs)
+    xy = L.plan(raw, near_union, R.TOWN_BARRIER + 0.45)
+    for corner in corners:
+        xy = L.resample(C.splice(xy, corner, raw), L.STEP)
+    log("%d sharp corners" % len(corners))
     begin = None
     if cfg.get("starts_at"):
         other = load_other(cfg["starts_at"])
@@ -84,7 +90,6 @@ def generate(cfg, cache, out):
         xy = L.resample(J.pin_plan(xy, end), L.STEP)
         xy[-1] = end.p
     probe = L.Line(xy, np.zeros(len(xy)), np.zeros(len(xy), bool))
-    segs = info["segments"]
     first = R.Network(segs, probe, data.dgm)
     z, bridge = L.profile(xy, data.dgm, first.known_bridges)
     if end:
@@ -114,7 +119,23 @@ def generate(cfg, cache, out):
     near_house = np.zeros(len(line), bool)
     dots = cKDTree(np.array([h.c[:2] for h in houses]))
     near_house[[i for i, x in enumerate(dots.query_ball_point(line.xy, 18.0)) if x]] = True
-    surf = R.Surfaces(line, net, town, m, cfg, R.rails(line, town, data.dgm), near_house)
+    layouts = [N.corner_layout(line, c) for c in corners]
+    widen = np.zeros(len(line))
+    for lay in layouts:
+        widen = np.maximum(widen, np.clip(1.0 - (np.abs(line.s - lay["s"]) - 20.0) / 15.0, 0, 1))
+        for side in net.sides:  # the crossing road goes on as wide as ours
+            if side["class"] in ("primary", "secondary") and np.linalg.norm(side["xy"] - lay["node"], axis=1).min() < 12:
+                rel = side["xy"][len(side["xy"]) // 2] - lay["node"]
+                if float(rel @ -lay["v"]) > 0.7 * np.linalg.norm(rel):
+                    side["width"] = 11.0
+    for lay in layouts:
+        N.open_slip(line, net, lay)
+    stations = forecourts(cfg, cache, line, net, town)
+    # the model stands where the open data knows a station: buildings in its place make way
+    slabs = [shapely.Polygon([st["at"] + st["axis"] * u + st["across"] * v
+                              for u, v in ((-10, -8.5), (10, -8.5), (10, 8.5), (-10, 8.5))]) for st in stations]
+    houses = [h for h in houses if not any(h.footprint.intersection(slab).area > 8 for slab in slabs)]
+    surf = R.Surfaces(line, net, town, m, cfg, R.rails(line, town, data.dgm), near_house, widen)
     start_s = open_start(data, line, start_s)
     if cfg.get("joins_start"):
         joints.append(J.Joint(J.record(line, surf, 0), -1))
@@ -134,12 +155,17 @@ def generate(cfg, cache, out):
     surf.marks = (start_s, finish_s)
     surf.build()
     surf.build_sides()
+    for lay in layouts:
+        N.through_road(m, line, surf, lay)
     isles = N.islands(m, line, surf, segs)
+    for lay in layouts:
+        isles += N.wedges(m, line, surf, lay)
     lines_painted = N.yield_lines(m, line, surf)
     log("junctions: %d islands, %d yield lines" % (len(isles), lines_painted))
     bridges = surf.build_bridges(data.dgm)
     over = surf.build_overpasses(data.dgm)
     gantries(m, line, surf, (start_s, finish_s))
+    surf.corner_s = [lay["s"] for lay in layouts]
     log("road built: %d bridges, %d overpasses, %.0f%% built-up" % (bridges, over, town.mean() * 100))
 
     # --- houses
@@ -222,7 +248,7 @@ def generate(cfg, cache, out):
         lines.append(line.xy if name == cfg["id"] else np.array(json.load(open(path))) if os.path.exists(path) else None)
     sc.towns = G.Towns(prepare.places(cfg, cache, cfg["release"]), [x for x in lines if x is not None])
     sc.islands = isles
-    sc.stations = prepare.petrol_stations(cfg, cache, cfg["release"])
+    sc.stations, sc.corners = stations, layouts
     sc.vegetation()
     sc.road_furniture(S.load_measured(datadir))
     sc.parked_cars()
@@ -276,6 +302,49 @@ def write_scenes(cfg):
 
 def load_other(track):
     return prepare.load_config("%s/configs/%s.json" % (HERE, track))
+
+
+def forecourts(cfg, cache, line, net, town):
+    """Petrol stations beside this road: a levelled forecourt with two drives, added to the road net
+    like side roads so that ground, kerb and pavement make room for it."""
+    found = []
+    pts = np.array(prepare.petrol_stations(cfg, cache, cfg["release"]))
+    if not len(pts):
+        return found
+    i, s, lat = line.project(pts)
+    for p, k, ss, off in sorted(zip(pts.tolist(), i, s, lat), key=lambda q: q[2]):
+        p = np.array(p)
+        if not 40 < ss < line.s[-1] - 40 or abs(off) > 45 or line.bridge[k] or any(abs(ss - f["s"]) < 60 for f in found):
+            continue
+        side = 1.0 if off >= 0 else -1.0
+        edge = (R.TOWN_EDGE if town[k] else R.RURAL_EDGE)
+        # slide back along the road until the forecourt is clear of every part of it (a corner may be near)
+        for shift in range(0, -90, -10):
+            k2 = int(np.clip(np.searchsorted(line.s, ss + shift), 0, len(line) - 1))
+            axis, across = line.dir[k2], line.right[k2] * side
+            centre = line.xy[k2] + across * (edge + 10.3)
+            grid = np.array([centre + axis * a + across * b for a in (-14, -7, 0, 7, 14) for b in (-10, 0, 10)])
+            j, _, lat = line.project(grid)
+            straight = abs(float(line.dir[max(k2 - 6, 0)] @ line.right[min(k2 + 6, len(line) - 1)])) < 0.15
+            if straight and (np.abs(lat) > edge - 0.5).all():
+                break
+        k, ss = k2, float(line.s[k2])
+        z = float(line.z[k])
+
+        def pave(a, b, width):
+            n = max(int(np.linalg.norm(b - a) / 3.0), 2)
+            xy = a + (b - a) * np.linspace(0, 1, n)[:, None]
+            net.sides.append({"xy": xy, "z": np.full(n, z), "width": width, "unpaved": False, "class": "forecourt"})
+
+        pave(centre - axis * 13.5, centre + axis * 13.5, 20.4)
+        for end in (-9.0, 9.0):  # in and out
+            pave(line.xy[k] + across * 5.2 + axis * end, line.xy[k] + across * (edge + 1.0) + axis * end, 7.0)
+        found.append({"s": float(ss), "at": centre, "axis": axis, "across": across, "z": z})
+    if found:
+        net.tree_pts = np.concatenate([s["xy"] for s in net.sides])
+        net.tree_z = np.concatenate([s["z"] for s in net.sides])
+        net.tree = cKDTree(net.tree_pts)
+    return found
 
 
 def open_start(data, line, wanted):
@@ -472,7 +541,7 @@ def check_input(out, line, surf, built, items, frame, start_s, finish_s, ground_
     pickle.dump({"xy": line.xy, "z": line.z, "s": line.s, "bank": line.bank, "bridge": line.bridge,
                  "curvature": line.curvature, "barrier": surf.barrier, "town": surf.town, "origin": frame.o,
                  "footprints": [(h.footprint, h.ground, min(float(w["o"][2]) for w in h.walls), h.kind) for h in built],
-                 "items": items, "marks": (start_s, finish_s), "ground_holes": ground_holes, "wall_gaps": wall_gaps,
+                 "items": items, "marks": (start_s, finish_s), "corners": [c for c in surf.corner_s], "ground_holes": ground_holes, "wall_gaps": wall_gaps,
                  "sides": len(surf.net.sides)}, open(out + "/check.pkl", "wb"), protocol=4)
 
 

@@ -222,7 +222,7 @@ def up_quads(m, chunks, node, slot, quads, uv, uv2, col):
 class Surfaces:
     """Builds the road meshes and remembers the height of everything paved."""
 
-    def __init__(self, line, net, town, m, cfg, rail, houses_near):
+    def __init__(self, line, net, town, m, cfg, rail, houses_near, widen_corner=None):
         self.line, self.net, self.town, self.m = line, net, town, m
         self.joints = []
         n = len(line)
@@ -233,6 +233,10 @@ class Surfaces:
         widen = np.where(town | houses_near | line.bridge, 0.0, widen)
         self.edge = np.where(town, TOWN_EDGE, RURAL_EDGE + widen * (OPEN_EDGE - RURAL_EDGE))
         self.barrier = np.where(town, TOWN_BARRIER, RURAL_BARRIER + widen * (OPEN_BARRIER - RURAL_BARRIER))
+        extra = np.zeros(n) if widen_corner is None else widen_corner
+        self.half = HALF + extra  # a metre wider a side in the sharp corners
+        self.edge, self.barrier = self.edge + extra, self.barrier + extra
+        self.openings = []  # (side, first sample, last sample, points): the barrier's way around a junction arm
         self.side_union = None
         polys = []
         for s in net.sides:
@@ -246,12 +250,12 @@ class Surfaces:
         # which pavement / shoulder quads survive (not where a side road comes in)
         self.keep = {}
         for side in (-1, 1):
-            mid = line.at(np.arange(n), side * (HALF + 0.7))[:, :2]
+            mid = line.at(np.arange(n), side * (self.half + 0.7))[:, :2]
             hit = shapely.contains_xy(self.side_union, mid[:, 0], mid[:, 1])
             k = int(round(2.0 / STEP))
             hit = np.convolve(hit.astype(float), np.ones(2 * k + 1), "same") > 0
             self.keep[side] = ~(hit[:-1] | hit[1:])
-        parts = [Polygon(np.concatenate([line.at(np.arange(n), -HALF)[:, :2], line.at(np.arange(n), HALF)[::-1, :2]]))
+        parts = [Polygon(np.concatenate([line.at(np.arange(n), -self.half)[:, :2], line.at(np.arange(n), self.half)[::-1, :2]]))
                  .buffer(0)]
         for side in (-1, 1):
             keep = self.keep[side]
@@ -264,7 +268,7 @@ class Surfaces:
                 while j < n - 1 and keep[j]:
                     j += 1
                 idx = np.arange(i, j + 1)
-                inner = line.at(idx, np.full(len(idx), side * (HALF - 0.02)))[:, :2]
+                inner = line.at(idx, side * (self.half[idx] - 0.02))[:, :2]
                 outer = line.at(idx, side * self.edge[idx])[:, :2]
                 parts.append(Polygon(np.concatenate([inner, outer[::-1]])).buffer(0))
                 i = j
@@ -278,9 +282,9 @@ class Surfaces:
         line = self.line
         i, s, lat = line.project(pts)
         main = line.height(s, lat)
-        lift = np.where(np.abs(lat) > HALF + 0.08, np.where(self.town[i], KERB, 0.0), 0.0)
+        lift = np.where(np.abs(lat) > self.half[i] + 0.08, np.where(self.town[i], KERB, 0.0), 0.0)
         inside = (np.abs(lat) <= self.edge[i] + 0.06) & (s >= -1) & (s <= line.s[-1] + 1)
-        inside &= np.where(np.abs(lat) > HALF + 0.08,
+        inside &= np.where(np.abs(lat) > self.half[i] + 0.08,
                            np.where(lat > 0, np.append(self.keep[1], False)[i], np.append(self.keep[-1], False)[i]), True)
         _, j = self.net.tree.query(pts)
         side = self.net.tree_z[j]
@@ -297,7 +301,7 @@ class Surfaces:
         junction = ~(self.keep[-1] & self.keep[1])
         tight = np.abs(line.curvature[:-1]) > 1 / 130.0
         code = np.where(junction & self.town[:-1], 2, np.where(tight, 1, 0)).astype(float)
-        half = np.full(n, HALF)
+        half = self.half
         s0, s1 = line.s[:-1], line.s[1:]
         for at in self.marks:
             code[(s0 >= at - 1.0) & (s0 < at + 1.0)] = 3
@@ -314,18 +318,18 @@ class Surfaces:
             for is_town in (True, False):
                 sel = keep & (self.town[:-1] == is_town) & (self.town[1:] == is_town)
                 if is_town:
-                    self._edge(side, sel, chunks, "kerb", HALF, HALF + 0.15, KERB, KERB, KERB_COL)
-                    self._edge(side, sel, chunks, "pavement", HALF + 0.15, TOWN_EDGE, KERB, KERB, PAVE_COL)
-                    face = strip(line, 0, n - 1, side * HALF, side * HALF, -0.01, KERB)[sel]
+                    self._edge(side, sel, chunks, "kerb", self.half, self.half + 0.15, KERB, KERB, KERB_COL)
+                    self._edge(side, sel, chunks, "pavement", self.half + 0.15, self.edge, KERB, KERB, PAVE_COL)
+                    face = strip(line, 0, n - 1, side * self.half, side * self.half, -0.01, KERB)[sel]
                     self._walls(face, chunks[sel], "road", "kerb", -side, KERB_COL, s0[sel], s1[sel])
                 else:
-                    self._edge(side, sel, chunks, "ground", HALF, GRAVEL_EDGE, 0.0, -0.005, GRAVEL_COL)
-                    self._edge(side, sel, chunks, "ground", GRAVEL_EDGE - 0.08, self.edge, -0.007, -0.012, VERGE_COL)
+                    self._edge(side, sel, chunks, "ground", self.half, GRAVEL_EDGE + self.half - HALF, 0.0, -0.005, GRAVEL_COL)
+                    self._edge(side, sel, chunks, "ground", GRAVEL_EDGE - 0.08 + self.half - HALF, self.edge, -0.007, -0.012, VERGE_COL)
                     # a skirt under the ground's inner edge closes hairline cracks between the two
                     self._edge(side, sel, chunks, "ground", self.edge, self.edge + 0.6, -0.012, -0.2, VERGE_COL)
             # where town and country meet, the step is bridged by a gravel quad
             sel = keep & (self.town[:-1] != self.town[1:])
-            self._edge(side, sel, chunks, "ground", HALF, self.edge, 0.0, 0.0, GRAVEL_COL)
+            self._edge(side, sel, chunks, "ground", self.half, self.edge, 0.0, 0.0, GRAVEL_COL)
 
     def _edge(self, side, sel, chunks, slot, a, b, lift_a, lift_b, col):
         line, n = self.line, len(self.line)
@@ -517,8 +521,18 @@ class Surfaces:
         idx = list(range(0, n - 1, step)) + [n - 1]
         for side in (-1, 1):
             p = line.at(np.array(idx), side * (self.barrier[idx] + 0.5))
-            for a, b in zip(p, p[1:]):
-                out.append((a, b, 0.5))
+            path, skip = [], None
+            for k, point in zip(idx, p):
+                opening = next((o for o in self.openings if o[0] == side and o[1] <= k <= o[2]), None)
+                if opening is None:
+                    path.append(point)
+                elif opening is not skip:  # leave the road's edge here and go round the arm
+                    path.extend([line.at(opening[1], side * (self.barrier[opening[1]] + 0.5)), *opening[3],
+                                 line.at(opening[2], side * (self.barrier[opening[2]] + 0.5))])
+                    skip = opening
+            for a, b in zip(path, path[1:]):
+                if np.linalg.norm(b - a) > 0.2:
+                    out.append((a, b, 0.5))
         for k, sign in ((0, -1), (n - 1, 1)):
             if any(j.sign == sign for j in self.joints):
                 continue  # the neighbouring section goes on here
