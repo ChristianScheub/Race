@@ -343,18 +343,15 @@ Without a GPU every run takes 1-5 minutes. Delete or ignore `.import` changes ou
 
 **Open faults, worst first** (after round 6; "generator" = track package)
 
-1. A real gap between verge and terrain right of the start (sky shows through, tufts float); much
-   terrain there is wound downwards, which the ground shader hides by drawing both sides (generator).
-2. A thin dark line at the outer edge of the verge and of the gravel strip: a crack in the mesh (generator).
-3. Fences and walls run across side roads and driveways; one grey hall has a floating roof (generator).
-4. In villages gravel still lies before the kerb: the road shader is ready, the generator has to add
+1. Fences and walls run across side roads and driveways; one grey hall has a floating roof (generator).
+2. In villages gravel still lies before the kerb: the road shader is ready, the generator has to add
    4 to `UV2.y` of the road there.
-5. `UV2.y` (height above ground) is metres off on hillside houses, so those get no dirt at the foot
+3. `UV2.y` (height above ground) is metres off on hillside houses, so those get no dirt at the foot
    (generator).
-6. No rain streaks below sills and no gable trim yet: the shader does not know where windows are.
-7. Bare embankments need real blades and bushes (instances), not only colour.
-8. Halls are plain boxes: profiled sheet, gates, roof edge.
-9. Building shadows on the road have hard corners; headlight cones need a real shape.
+4. No rain streaks below sills and no gable trim yet: the shader does not know where windows are.
+5. Bare embankments need real blades and bushes (instances), not only colour.
+6. Halls are plain boxes: profiled sheet, gates, roof edge.
+7. Building shadows on the road have hard corners; headlight cones need a real shape.
 
 ## 7. Working with few tokens
 

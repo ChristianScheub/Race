@@ -1,6 +1,4 @@
 shader_type spatial;
-// both faces: parts of the generated terrain are wound the wrong way round and would be holes
-render_mode cull_disabled;
 // Everything that is not built: verge and meadow, bare soil, gravel. Which of them is chosen by
 // the measured colour of the mesh; the scans give the grain. UV metres.
 
@@ -118,22 +116,22 @@ void fragment() {
 	vec3 litter = vec3(0.0);
 	float wood = 1.0 - smoothstep(0.006, 0.02, distance(base, vec3(0.042, 0.068, 0.028)));
 	if (wood > 0.0) {
-		litter = texture(soil_map, p / 1.6).rgb * vec3(0.23, 0.165, 0.09);
+		// grain of the scan in muted umber; from farther away only a dark, slightly mottled floor is left
+		litter = vec3(dot(texture(soil_map, p / 1.6).rgb, vec3(0.33))) * vec3(0.105, 0.085, 0.052);
 		vec2 at = p / 0.13 + (texture(wear_map, p / 0.9).bg - 0.5) * 2.5;
 		float one = fract(sin(dot(floor(at), vec2(39.35, 11.13))) * 43758.5453);
 		vec2 leaf = fract(at) - 0.5;
 		leaf = mat2(vec2(cos(one * 20.0), sin(one * 20.0)), vec2(-sin(one * 20.0), cos(one * 20.0))) * leaf;
 		float shape = 1.0 - smoothstep(0.35, 0.45, length(leaf * vec2(1.0, 1.9)));
-		vec3 brown = mix(vec3(0.13, 0.062, 0.022), vec3(0.27, 0.19, 0.055), fract(one * 5.7));
-		litter = mix(litter, brown * (0.7 + 0.6 * fract(one * 13.1)), shape * step(0.35, one) * close_up);
-		litter = mix(litter, vec3(0.115, 0.078, 0.033), step(0.35, one) * 0.35 * (1.0 - close_up));
-		float moss = smoothstep(0.55, 0.7, mid.g * 0.6 + texture(wear_map, p / 2.7).b * 0.5);
-		litter = mix(litter, vec3(0.05, 0.095, 0.018) * (0.6 + 1.6 * texture(wear_map, p / 0.4).a * scan.g * 0.6), moss);
-		float green = smoothstep(0.48, 0.66, texture(wear_map, p / 4.4 + 0.19).g);
-		litter = mix(litter, grass * 0.85, green * 0.75);
+		vec3 brown = mix(vec3(0.075, 0.042, 0.018), vec3(0.15, 0.11, 0.04), fract(one * 5.7));
+		litter = mix(litter, brown * (0.7 + 0.6 * fract(one * 13.1)), shape * step(0.45, one) * close_up);
+		float moss = smoothstep(0.5, 0.75, mid.g * 0.6 + texture(wear_map, p / 2.7).b * 0.5);
+		litter = mix(litter, vec3(0.036, 0.058, 0.018) * (0.6 + scan.g * 0.5), moss * 0.85);
+		float herbs = smoothstep(0.4, 0.7, texture(wear_map, p / 4.4 + 0.19).g);
+		litter = mix(litter, vec3(0.042, 0.07, 0.024) * scan.g, herbs * 0.7);
 		float root = texture(wear_map, p / 3.3 + (large.bg - 0.5) * 0.4).r;
-		litter = mix(litter, vec3(0.085, 0.052, 0.028), smoothstep(0.25, 0.6, root) * 0.8);
-		colour = mix(colour, litter * (0.48 + 0.4 * large.b), wood);
+		litter = mix(litter, vec3(0.07, 0.048, 0.028), smoothstep(0.25, 0.6, root) * 0.8 * close_up);
+		colour = mix(colour, litter * (0.75 + 0.5 * large.b), wood);
 	}
 	// the generator's gravel strip (its own colour, UV.x = metres from the centre line): grass grows
 	// into it from outside, so that the edge is broken and no even band is left
@@ -146,10 +144,6 @@ void fragment() {
 	AO = COLOR.a;
 	ROUGHNESS = mix(0.95, 0.55, wetness);
 	SPECULAR = 0.2;
-	// the mesh normals point up, whatever the winding says
-	if (!FRONT_FACING) {
-		NORMAL = -NORMAL;
-	}
 	vec3 t;
 	vec3 b;
 	uv_frame(VERTEX, p, NORMAL, t, b);
