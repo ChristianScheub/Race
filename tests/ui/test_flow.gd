@@ -113,6 +113,29 @@ func test_quick_race_card_shows_the_selected_car() -> void:
 	assert_true(quick.picture.resource_path.ends_with("hero_quick_%s.jpg" % _profile.selected_car))
 
 
+func test_night_and_rain_only_for_tracks_built_with_the_road_kit() -> void:
+	var b14: Dictionary = Catalog.track("b14_sulzbach")
+	assert_true(RaceSetup.normalized({"night": true}, b14)["night"])
+	assert_true(not RaceSetup.normalized({"night": true}, Catalog.track("harbor_night"))["night"])
+	await _press("quick_race")
+	assert_true(_app.screen.find_child("time", true, false) == null)
+	await _press("b14_sulzbach")
+	await _press("Chip_true")
+	assert_true(_app.screen._choice["night"])
+
+
+## The baked shadow below the car on the turntable: white is open floor. One picture kept its shadow
+## in the alpha channel, and the phone showed a black slab under the car.
+func test_the_floor_around_a_cars_shadow_is_open() -> void:
+	for car: Dictionary in Catalog.cars():
+		var path: String = "res://src/ui/studio/shadow/%s.png" % car["id"]
+		if ResourceLoader.exists(path):
+			var picture: Image = (load(path) as Texture2D).get_image()
+			assert_true(picture.get_pixel(1, 1).r > 0.95, "%s: open floor in the corner" % car["id"])
+			assert_true(picture.get_pixel(picture.get_width() / 2, picture.get_height() / 2).r < 0.2,
+					"%s: dark below the car" % car["id"])
+
+
 ## More tracks than fit: the row scrolls by a swipe, a swipe chooses nothing, and the chosen track
 ## is in view when the screen opens.
 func test_every_track_can_be_reached_in_the_quick_race() -> void:

@@ -14,8 +14,9 @@ const LEVELS: Array[Dictionary] = [
 	{"load": 750.0, "near": 140.0, "mid": 380.0, "far": 850.0},
 ]
 ## The generated sections that make up this world, in driving order. They share one coordinate
-## origin, so that a race can cross from one into the next.
-@export var sections: PackedStringArray = []
+## origin, so that a race can cross from one into the next. Not a PackedStringArray: Godot 4.8 drops
+## exported packed arrays from scenes when it exports the game, they come back empty on the phone.
+@export var sections: Array[String] = []
 ## Chunks are freed this much further away than they are loaded.
 const KEEP_M: float = 150.0
 
@@ -37,8 +38,8 @@ func _ready() -> void:
 	if graphics != null:
 		level = int(graphics.get("quality"))
 		graphics.connect("quality_changed", func() -> void: set_level(int(graphics.get("quality"))))
-	var folders: PackedStringArray = sections if not sections.is_empty() else PackedStringArray([_folder()])
-	for folder: String in folders:
+	assert(not sections.is_empty(), "a streamed track needs its sections")
+	for folder: String in sections:
 		_add_section(folder)
 	# The picture at the start line is there before the first frame.
 	show_around(start_at)
@@ -60,10 +61,6 @@ func _add_section(folder: String) -> void:
 		for s: int in mesh.get_surface_count():
 			mesh.surface_set_material(s, Kit.material("ground"))
 	add_child(horizon)
-
-
-func _folder() -> String:
-	return (get_script() as Script).resource_path.get_base_dir()
 
 
 func _apply() -> void:

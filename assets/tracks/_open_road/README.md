@@ -34,6 +34,9 @@ and LOD, sorted by 24 m cell around the camera, and removes them when their pare
 `Kit.set_quality(node, 0..3)` overrides the level taken from the `Graphics` autoload. The kind
 `delineator` (marker post, reflector towards +Z) exists too.
 
+**Origin shifting:** keep the instances below the nodes that are shifted (the chunks). The kit keeps
+no world position of its own; manager and night lamps follow when those nodes move.
+
 ## What the generator should know
 
 - **Parked cars** near the camera are the game's own saloon; tint = paint, so pass muted colours.
@@ -50,11 +53,14 @@ and LOD, sorted by 24 m cell around the camera, and removes them when their pare
 - `tree_broad`, `bush` etc. pick a species from their position; nothing needs to be passed.
 - **petrol_station**: no brand; origin in the middle of the forecourt on the ground, `yaw` = heading from
   the forecourt towards the road, footprint 20 x 17 m (pylon at the front right). Colours from the position,
-  or pass `variant` 0 (navy) / 1 (green). Keep buildings and plants out of the footprint. A parked car comes
+  `text` "shop" adds a shop (by default none: the map data
+  has the building). Keep buildings and plants out of the footprint. A parked car comes
   with it.
 - **Road paint** (`mark_arrow`, `mark_stop`, `mark_yield`, `mark_hatch`) and **island**: origin on the road
   surface, `yaw` = driving direction. `mark_arrow` takes `text` "0".."4": straight, left, right, straight
   and right, straight and left. Arrows are 7.5 m long; other sizes: see `marks.gd`.
+- **curve_board**: red and white chevron board, `yaw` = driving direction of the traffic addressed, `text`
+  "right", "left", "right-row" or "left-row" (four plates, for the far side of a T-junction).
 - **sign_way** (yellow direction plates): `left|Name 6`, `right|Name` or `ahead|Name` per line, one plate
   each, at most 3; without a direction no plate.
 

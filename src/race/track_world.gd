@@ -26,6 +26,27 @@ static func set_quality(world: Node, level: String) -> void:
 			node.set("quality", wanted)
 
 
+## Night and rain for a track lit by the road kit (call once the world is in the tree).
+static func set_night(world: Node) -> void:
+	var kit: GDScript = load("res://assets/tracks/_open_road/kit.gd")
+	for node: Node in world.find_children("KitLighting", "", true, false):
+		kit.call("apply_lighting", node.get_parent(), "night_rain")
+
+
+## On a wet road at night the car's lamps need far more power to show as two soft cones.
+static func widen_headlights(visuals: Node) -> void:
+	for light: Node in visuals.find_children("*", "SpotLight3D", true, false):
+		var lamp := light as SpotLight3D
+		lamp.light_energy = 45.0
+		lamp.spot_range = 60.0
+		lamp.spot_angle = 24.0
+		lamp.spot_angle_attenuation = 1.2
+		lamp.spot_attenuation = 1.1
+		lamp.rotation_degrees.x = -4.0
+		lamp.light_specular = 0.2
+		lamp.add_to_group("kit_headlights")  # the road kit draws their cones on the wet road
+
+
 static func _light(world: Node3D, mood: String) -> void:
 	var colors: Array = {"night": ["#05070f", "#1c2244", "#9db4ff", 0.5],
 		"sunset": ["#2b3566", "#f08a4b", "#ffb070", 1.4]}.get(mood, ["#3f6fb5", "#bcd3ee", "#fff2dc", 1.3])

@@ -15,6 +15,9 @@ extends RefCounted
 ##      guard_rail, fence, hedge: segment centred on the position, running along
 ##        the heading (lengths: guard_rail 4 m, fence 2 m, hedge 2 m);
 ##      petrol_station: heading = from the forecourt towards the road (footprint 20 x 17 m);
+##        item.text "shop" adds a shop behind the pumps;
+##      curve_board: heading = driving direction of the traffic addressed; item.text "right", "left",
+##        "right-row" or "left-row" (the way the bend goes; a row of four for the end of a T-junction);
 ##      mark_arrow, mark_stop, mark_yield, mark_hatch, island: origin on the road, heading = driving
 ##        direction; mark_arrow: item.text "0".."4" = straight, left, right, straight+right, +left;
 ##      sign_way: item.text "left|Name 6", "right|Name" or "ahead|Name" per line, one plate each;
@@ -38,7 +41,7 @@ const KINDS: PackedStringArray = ["tree_broad", "tree_conifer", "bush", "hedge",
 		"lamp", "traffic_light", "sign", "sign_plate", "sign_way_plate", "sign_round", "sign_triangle", "sign_rect", "sign_town",
 		"sign_town_end", "sign_way",
 		"guard_rail", "fence", "car_parked", "bin", "power_pole", "delineator", "petrol_station",
-		"mark_arrow", "mark_stop", "mark_yield", "mark_hatch", "island"]
+		"mark_arrow", "mark_stop", "mark_yield", "mark_hatch", "island", "curve_board"]
 
 static var _materials: Dictionary = {}
 static var _meshes: Dictionary = {}
@@ -98,6 +101,11 @@ static func add_instances(parent: Node3D, instances: Array, _chunk: float = 0.0)
 		# which arrow is painted and which sign stands where is the generator's choice
 		if item.has("variant"):
 			pick = posmod(int(item["variant"]), variants(kind))
+		elif kind == "petrol_station":
+			# colour from the place; the shop only on request (item.text "shop")
+			pick = pick % 2 + (2 if str(item.get("text", "")) == "shop" else 0)
+		elif kind == "curve_board":
+			pick = maxi(Props.CURVE_BOARDS.find(str(item.get("text", "right"))), 0)
 		elif kind == "mark_arrow":
 			pick = clampi(int(str(item.get("text", "0"))), 0, variants(kind) - 1)
 		# one kind of garden fence along a plot, not a mix of all of them

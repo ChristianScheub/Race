@@ -293,7 +293,7 @@ def write_scenes(cfg):
     with open("%s/assets/tracks/%s/%s.tscn" % (REPO, cfg["id"], cfg["id"]), "w") as f:
         f.write('[gd_scene format=3]\n\n[ext_resource type="Script" path="res://assets/tracks/b14_sulzbach/streamed_track.gd" '
                 'id="1"]\n\n[node name="Track" type="Node3D"]\nscript = ExtResource("1")\n'
-                'sections = PackedStringArray(%s)\nstart_at = Vector3(%s)\n'
+                'sections = Array[String]([%s])\nstart_at = Vector3(%s)\n'
                 % (sections, ", ".join(str(v) for v in track["start_grid"][0]["pos"])))
     with open("%s/assets/tracks/%s/%s_env.tscn" % (REPO, cfg["id"], cfg["id"]), "w") as f:
         f.write('[gd_scene format=3]\n\n[ext_resource type="Script" path="res://assets/tracks/b14_sulzbach/lighting.gd" '
