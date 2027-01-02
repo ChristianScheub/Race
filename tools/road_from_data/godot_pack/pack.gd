@@ -60,6 +60,8 @@ func _initialize() -> void:
 		_own(base, walls, shape)
 		number += 1
 	base.set_meta("chunks", chunks)
+	_save(_chunk(index["horizon"], FileAccess.get_file_as_bytes(source.path_join("chunks/horizon.bin"))),
+			target.path_join("horizon.scn"))
 	_save(base, target.path_join("base.scn"))
 	print("PACKED %d chunks, %d barrier boxes" % [chunks.size(), number])
 	quit(0)
@@ -120,7 +122,7 @@ func _chunk(chunk: Dictionary, bytes: PackedByteArray) -> Node3D:
 				_range(instance, 0.0, 550.0)
 		if name == "ground_far":
 			_range(instance, 0.0, 750.0)
-		if prefix in ["mid", "far", "dist", "ground"]:
+		if prefix in ["mid", "far", "dist", "ground", "horizon"]:
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_own(root_node, root_node, instance)
 	var instances: Array = []

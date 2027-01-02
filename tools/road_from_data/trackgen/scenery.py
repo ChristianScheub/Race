@@ -125,8 +125,8 @@ class Scenery:
                 dead[other] = True
         mean = np.array([84.0, 98.0, 66.0])
         for n, k in enumerate(pick):
-            far = dist[k] > 75
-            if far and n % (2 if dist[k] < 140 else 4):
+            far = dist[k] > 110
+            if far and n % (2 if dist[k] < 170 else 3):
                 continue
             j, i = jj[k], ii[k]
             ring = ndsm[max(j - 2, 0):j + 3, max(i - 2, 0):i + 3]
@@ -134,9 +134,9 @@ class Scenery:
             dark = rgb[k].mean() < 68
             kind = "tree_conifer" if (dark and h[k] > 7) or peaked > 0.28 else "tree_broad"
             tint = np.clip(1.0 + (linear(np.clip(rgb[k], 30, 190)) / linear(mean) - 1.0) * 0.35, 0.7, 1.35)
-            scale = float(np.clip(h[k] / NOMINAL[kind], 0.45, 2.4))
+            scale = float(np.clip(h[k] / NOMINAL[kind], 0.45, 1.35))
             if far:
-                scale *= 1.15 if dist[k] < 140 else 1.4
+                scale = min(scale * 1.2, 1.45)
             self.add(kind, *pts[k], yaw=self.rng.uniform(0, 2 * math.pi), scale=scale, tint=tint)
 
         # bushes and hedges: low green volume
@@ -174,6 +174,21 @@ class Scenery:
             self.add("bush", *p, yaw=self.rng.uniform(0, 6.3), scale=float(np.clip(hh / NOMINAL["bush"], 0.5, 1.6)))
 
         self.verges(ndsm, xs, ys)
+        self.field_hedges()
+
+    def field_hedges(self):
+        """Along some open stretches a hedge beyond the ditch."""
+        line, surf = self.line, self.surf
+        rng = np.random.default_rng(41)
+        for side in (-1, 1):
+            chosen = rng.random(int(line.s[-1] // 40) + 2) < 0.18
+            s = np.arange(0.0, line.s[-1], 2.0)
+            i = np.clip(np.searchsorted(line.s, s), 0, len(line) - 1)
+            sel = surf.open[i] & chosen[(s // 40).astype(int)]
+            pts = line.xy[i] + line.right[i] * (side * (surf.edge[i] + 3.6))[:, None]
+            sel &= self.clear_of_road(pts, 0.8) & (shapely.distance(shapely.points(pts), self.union) > 3)
+            for k in np.nonzero(sel)[0]:
+                self.add("hedge", *pts[k], yaw=heading_yaw(line.dir[i[k]]), scale=rng.uniform(0.8, 1.25))
 
     def verges(self, ndsm, xs, ys):
         """Grass in three rows beside the road, and a closed edge where the road runs through a wood."""
@@ -235,14 +250,14 @@ class Scenery:
             near[homes.query(shapely.points(beside), predicate="dwithin", distance=9.0)[0]] = True
             near = np.convolve(near.astype(float), np.ones(5), "same") > 0
             mouth = ~surf.keep[side][idx]
-            rail = ~surf.town[idx] & ~near & ~mouth & ~line.bridge[idx]
+            rail = surf.rail[side][idx] & ~near & ~mouth
             # rails shorter than 24 m look lost
             k = 0
             while k < len(rail):
                 e = k
                 while e < len(rail) and rail[e] == rail[k]:
                     e += 1
-                if rail[k] and e - k < 6:
+                if rail[k] and e - k < 5:
                     rail[k:e] = False
                 k = e
             for k, (i, s) in enumerate(zip(idx, stations)):
@@ -314,7 +329,8 @@ class Scenery:
         placed, lights = {}, []
         for f, k, off, ss, p in zip(items, i, lat, s, pts):
             kind = f["kind"]
-            if abs(off) > (25 if kind == "bin" else 60) or not -5 < ss < self.line.s[-1] + 5:
+            # measured bins stood where cars or walls are now; bins come from the houses instead
+            if kind == "bin" or abs(off) > 60 or not -5 < ss < self.line.s[-1] + 5:
                 continue
             edge = self.surf.barrier[k] + (1.6 if kind == "power_pole" else 1.05)
             z = None
@@ -327,7 +343,7 @@ class Scenery:
                 continue
             if shapely.contains_xy(self.union, p[0], p[1]) or shapely.contains_xy(self.surf.paved, p[0], p[1]) and abs(off) > self.surf.edge[k]:
                 continue
-            gap = {"traffic_light": 5.0, "lamp": 8.0}.get(kind, 3.0)
+            gap = {"traffic_light": 8.0, "lamp": 8.0}.get(kind, 3.0)
             near = placed.setdefault(kind, [])
             if any(math.hypot(*(p - q)) < gap for q in near):
                 continue
@@ -350,13 +366,19 @@ class Scenery:
         lights.sort(key=lambda l: l[3])
         groups = []
         for light in lights:
-            if groups and light[3] - groups[-1][0][3] < 60.0:
+            if groups and light[3] - groups[-1][0][3] < 150.0:
                 groups[-1].append(light)
             else:
                 groups.append([light])
+        mouths = self.line.s[:-1][~(self.surf.keep[-1] & self.surf.keep[1])]
         for group in groups:
+            # only at a real junction, and only the poles of one crossing
+            at = [g for g in group if len(mouths) and np.abs(mouths - g[3]).min() < 30.0]
+            if not at:
+                continue
+            group = [g for g in at if g[3] - at[0][3] < 45.0]
             keep = [group[0]]
-            while len(keep) < min(6, len(group)):
+            while len(keep) < min(4, len(group)):
                 far = max(group, key=lambda g: min(math.hypot(*(g[0] - k[0])) for k in keep))
                 if min(math.hypot(*(far[0] - k[0])) for k in keep) < 5.0:
                     break
@@ -391,7 +413,8 @@ class Scenery:
                     break
             if h.kind == "garage" and rng.random() < 0.5:
                 p = c + axis * (math.sqrt(h.footprint.area) / 2 + 0.7)
-                if self.clear_of_road(p[None], 0.4, 0.2)[0] and shapely.distance(shapely.points(p), self.union) > 0.4:
+                i, _, lat = self.line.project(p)
+                if self.clear_of_road(p[None], 2.5, 0.5)[0] and 0.5 < shapely.distance(shapely.points(p), self.union) < 3.0:
                     self.add("bin", *p, yaw=heading_yaw(normal))
 
 

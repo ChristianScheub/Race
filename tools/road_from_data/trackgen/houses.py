@@ -81,18 +81,9 @@ class House:
         self.rand = float(rng.random())
         self.c = b["c"]
         self.walls = [w for w in (self._wall(p) for p in walls) if w]
-        # LoD2 walls start at one height per house; on a slope they are carried down to the ground
+        # LoD2 walls start at one height per house: those at that height stand on the ground
         for w in self.walls:
-            if w["o"][2] > b["zmin"] + 0.3:
-                continue
-            ends = np.array([w["o"][:2], w["o"][:2] + w["t"][:2] * w["width"]])
-            drop = w["o"][2] - (float(dgm(ends[:, 0], ends[:, 1]).min()) - 0.1)
-            if drop > 0.15:
-                w["o"] = w["o"] - (0, 0, drop)
-                low = w["q"][:, 1] < 0.1
-                w["q"] = w["q"] + (0, drop)
-                w["q"][low, 1] = 0.0
-                w["top"] += drop
+            w["grounded"] = w["o"][2] <= b["zmin"] + 0.3
         self.style(rng, measured or {})
 
     def _wall(self, p):
@@ -108,12 +99,31 @@ class House:
         w = {"n": n, "t": t, "o": o, "q": q, "width": float(q[:, 0].max()), "top": float(q[:, 1].max())}
         return w if w["width"] > 0.3 and w["top"] > 0.5 else None
 
+    def settle(self, ground):
+        """Carries the walls that stand on the ground down to at least half a metre below it."""
+        for w in self.walls:
+            if not w["grounded"]:
+                continue
+            u = np.linspace(0, w["width"], max(2, int(math.ceil(w["width"] / 3.0)) + 1))
+            at = w["o"][:2] + w["t"][:2] * u[:, None] + w["n"][:2] * 0.15
+            g = np.array([ground(x, y) for x, y in at])
+            drop = w["o"][2] - (float(g.min()) - 0.5)
+            if drop > 0:
+                w["o"] = w["o"] - (0, 0, drop)
+                low = w["q"][:, 1] < 0.1
+                w["q"] = w["q"] + (0, drop)
+                w["q"][low, 1] = 0.0
+                w["top"] += drop
+            w["ground"] = (u, g - w["o"][2])
+            w["base"] = float(np.median(g)) - w["o"][2]
+
     def style(self, rng, measured):
         k = self.kind
         self.slot = "plaster"
+        self.large = False
         colour = PLASTER[rng.choice(len(PLASTER), p=PLASTER_P)][0]
         if k == "hall":
-            self.slot, colour = "cladding", pick(rng, CLADDING)
+            self.slot, colour = "frame", pick(rng, CLADDING)  # smooth panels
         elif k == "barn":
             self.slot, colour = ("timber", pick(rng, TIMBER)) if rng.random() < 0.7 else ("brick", pick(rng, BRICK))
         elif k == "shed":
@@ -137,6 +147,8 @@ class House:
         if slot in ("brick", "stone", "timber", "cladding", "concrete") and k not in ("church", "barn"):
             self.slot = slot
         self.measured_roof = measured.get("roof_color")
+        if k == "hall":
+            self.slot = "frame"
         light = self.wall_col.mean()
         self.frame_col = hexlin(pick(rng, ["#f0efe9", "#f0efe9", "#e8e4d8", "#7a5a40", "#55585c"]))
         if light > 0.6 and rng.random() < 0.3:
@@ -152,10 +164,15 @@ class House:
             self.window = (1.9, 1.5, 2.7)
 
 
+def base_of(h, w):
+    """Height of the ground floor above the foot of a wall."""
+    return w.get("base", h.ground - w["o"][2])
+
+
 def openings(h, w, street, blocked):
     """Window and door rectangles (u0, u1, v0, v1, kind) in wall coordinates."""
     rng = np.random.default_rng(h.seed + int(abs(w["o"][0] * 7 + w["o"][1] * 13)) % 100000)
-    base = h.ground - w["o"][2]
+    base = base_of(h, w)
     floor_h = min(max((h.eave - h.ground) / h.storeys, 2.4), 3.4)
     ww, wh, step = h.window
     out = []
@@ -295,9 +312,21 @@ def wall_polygon(x, w, q, slot, col):
     x.tris(slot, pts, w["n"], p2, col, ao)
 
 
+def panels(x, w):
+    """Halls: joints between cladding panels and the edge of the flat roof."""
+    h = x.h
+    base = base_of(h, w)
+    top = w["top"]
+    for u in np.arange(3.0, w["width"] - 1.0, 3.0):
+        if inside(w["q"], np.array([(u, base + 0.3), (u, top - 0.5)])).all():
+            x.rect(w, "metal", u - 0.035, u + 0.035, base, top - 0.4, 0.012, h.wall_col * 0.55)
+    if inside(w["q"], np.array([(0.3, top - 0.4), (w["width"] - 0.3, top - 0.4)])).all():
+        x.slab(w, "metal", 0.0, w["width"], top - 0.4, top + 0.02, 0.0, 0.08, h.wall_col * 0.45, ends=False)
+
+
 def near_wall(x, w, holes):
     h = x.h
-    base = h.ground - w["o"][2]
+    base = base_of(h, w)
     q = w["q"]
     upper = base + 2.75 if h.upper_timber else None
     us = sorted({0.0, w["width"], *[o[0] for o in holes], *[o[1] for o in holes]})
@@ -371,21 +400,37 @@ def near_wall(x, w, holes):
                 x.slab(w, "timber", a, a + sw, v0, v1, 0.0, 0.045, h.shutter_col)
                 for y in (v0 + 0.22, (v0 + v1) / 2, v1 - 0.3):
                     x.rect(w, "timber", a + 0.07, a + sw - 0.07, y, y + 0.09, 0.05, h.shutter_col * 0.65)
-    # plinth
-    if base > -0.4:
-        gates = [(o[0], o[1]) for o in holes if o[4] in ("door", "gate")]
-        cuts = sorted({0.0, w["width"], *[g[0] for g in gates], *[g[1] for g in gates]})
-        top = base + 0.5
-        for u0, u1 in zip(cuts, cuts[1:]):
-            if u1 - u0 < 0.15 or any(g[0] < (u0 + u1) / 2 < g[1] for g in gates):
-                continue
-            if inside(q, np.array([(u0 + 0.02, top - 0.02), (u1 - 0.02, top - 0.02)])).all():
-                x.slab(w, "stone" if h.slot in ("plaster", "timber") else "concrete", u0, u1, max(base - 0.3, 0),
-                       top, 0.0, 0.035, hexlin("#8f8a80"), ends=False)
+    if h.kind == "hall":
+        panels(x, w)
+    plinth(x, w, holes)
+
+
+def plinth(x, w, holes):
+    """One plinth, only at the foot of walls on the ground, following the slope."""
+    h = x.h
+    if "ground" not in w:
+        return
+    u, g = w["ground"]
+    slot, col = ("stone", hexlin("#8f8776")) if h.seed % 5 == 0 else ("concrete", hexlin("#8d8a83"))
+    high = 0.3 + (h.seed % 6) * 0.1
+    doors = [(o[0], o[1]) for o in holes if o[4] in ("door", "gate")]
+    cuts = sorted({*u.tolist(), *[d[0] for d in doors], *[d[1] for d in doors]})
+    cuts = [c for c in cuts if 0 <= c <= w["width"]]
+    for a, b in zip(cuts, cuts[1:]):
+        if b - a < 0.05 or any(d[0] < (a + b) / 2 < d[1] for d in doors):
+            continue
+        ga, gb = float(np.interp(a, u, g)), float(np.interp(b, u, g))
+        P = x.point
+        x.face(slot, [P(w, a, max(ga - 0.4, 0), 0.04), P(w, b, max(gb - 0.4, 0), 0.04), P(w, b, gb + high, 0.04),
+                      P(w, a, ga + high, 0.04)], w["n"], col, 0.85)
+        x.face(slot, [P(w, a, ga + high, 0.0), P(w, b, gb + high, 0.0), P(w, b, gb + high, 0.04),
+                      P(w, a, ga + high, 0.04)], np.array([0, 0, 1.0]), col)
 
 
 def mid_wall(x, w, holes):
     wall_polygon(x, w, w["q"], x.h.slot, x.h.wall_col)
+    if x.h.kind == "hall":
+        panels(x, w)
     for u0, u1, v0, v1, kind in holes:
         if kind in ("window", "band"):
             x.rect(w, "frame", u0 - 0.08, u1 + 0.08, v0 - 0.08, v1 + 0.08, 0.02, x.h.frame_col)
