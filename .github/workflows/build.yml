@@ -155,7 +155,7 @@ jobs:
     # Never publish an app that did not pass the start test in the emulator.
     needs: [test, android, emulator, ios]
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       contents: write
     concurrency:
@@ -174,8 +174,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release delete latest --cleanup-tag --yes || true
-          gh release create latest --prerelease --target "$GITHUB_SHA" \
+          # Upload to a hidden draft first and swap at the end: uploading takes minutes, and until
+          # then the old version stays available (also if the upload fails).
+          gh release delete latest-upload --yes 2>/dev/null || true
+          gh release create latest-upload --draft --prerelease --target "$GITHUB_SHA" \
             --title "Latest build (0.1.$GITHUB_RUN_NUMBER)" \
             --notes "Automatic test build of $GITHUB_SHA. race.apk installs directly on Android (arm64). race-unsigned.ipa must be signed before installing, see README." \
             files/race.apk files/race-unsigned.ipa
+          gh release delete latest --cleanup-tag --yes || true
+          gh release edit latest-upload --tag latest --draft=false --prerelease
