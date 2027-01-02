@@ -1,0 +1,304 @@
+"""Builds a whole drivable track from open data. One command, no hand work.
+
+    python3 build_track.py [--config configs/b14_sulzbach.json] [--cache DIR] [--godot PATH]
+
+Steps: prepare (download, cached) -> generate (Python) -> pack (Godot) -> check_track.py."""
+import argparse, json, math, os, shutil, subprocess, sys, time
+
+import numpy as np
+import shapely
+from shapely.ops import unary_union
+
+import prepare
+from trackgen import houses as H
+from trackgen import line as L
+from trackgen import road as R
+from trackgen import scenery as S
+from trackgen import terrain as T
+from trackgen.data import Data
+from trackgen.mesh import Builder, Frame
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(HERE))
+HOUSE_CELL = 60.0
+PLANT_CELL = 48.0
+T0 = time.time()
+
+
+def log(*a):
+    print("[%5.1fs]" % (time.time() - T0), *a, flush=True)
+
+
+def generate(cfg, cache, out):
+    info = prepare.prepare(cfg, cache, log)
+    work = info["work"]
+    data = Data(work, info["line"])
+    log("data loaded: %d buildings" % len(data.buildings))
+    datadir = os.path.join(HERE, "data", cfg["id"])
+    measured_attr = {}
+    if os.path.exists(datadir + "/attributes.json"):
+        raw = json.load(open(datadir + "/attributes.json"))
+        raw = raw.get("buildings", raw) if isinstance(raw, dict) else raw
+        measured_attr = raw if isinstance(raw, dict) else {r["id"]: r for r in raw}
+
+    # --- line
+    houses = []
+    tree = L.cKDTree(data.raw_line)
+    for b in data.buildings:
+        d, _ = tree.query(b["c"])
+        if d < 300:
+            h = H.House(b, data.dgm, measured_attr.get(b["id"]))
+            if h.footprint.area > 6 and h.walls:
+                houses.append(h)
+    near_union = unary_union([h.footprint for h in houses if tree.query(h.c)[0] < 60])
+    shapely.prepare(near_union)
+    xy = L.plan(data.raw_line, near_union, R.TOWN_BARRIER + 0.45)
+    probe = L.Line(xy, np.zeros(len(xy)), np.zeros(len(xy), bool))
+    segs = info["segments"]
+    first = R.Network(segs, probe, data.dgm)
+    z, bridge = L.profile(xy, data.dgm, first.known_bridges)
+    line = L.Line(xy, z, bridge)
+    net = R.Network(segs, line, data.dgm)
+    log("line %.2f km, %d side roads, %d crossings above" % (line.s[-1] / 1000, len(net.sides), len(net.over)))
+
+    mid = line.xy.mean(0)
+    frame = Frame(round(mid[0], -1), round(mid[1], -1), math.floor(line.z.min()))
+    m = Builder(frame)
+    town = R.towns(line, data.buildings)
+    start_s = cfg["start_line_m"]
+    finish_s = line.s[-1] - cfg["finish_before_end_m"]
+
+    # --- road
+    surf = R.Surfaces(line, net, town, m, cfg)
+    surf.marks = (start_s, finish_s)
+    surf.build()
+    surf.build_sides()
+    bridges = surf.build_bridges(data.dgm)
+    over = surf.build_overpasses(data.dgm)
+    gantries(m, line, surf, (start_s, finish_s))
+    log("road built: %d bridges, %d overpasses, %.0f%% built-up" % (bridges, over, town.mean() * 100))
+
+    # --- houses
+    footprints = [h.footprint for h in houses]
+    strtree = shapely.STRtree(footprints)
+    union = unary_union(footprints)
+    shapely.prepare(union)
+    stats = {"near": 0, "mid": 0, "dist": 0, "dropped": 0}
+    side_lines = [shapely.LineString(s["xy"]) for s in net.sides] + [shapely.LineString(line.xy)]
+    side_tree = shapely.STRtree(side_lines)
+    race = shapely.LineString(line.xy)
+    built = []
+    for h in houses:
+        dist = race.distance(h.footprint)
+        if dist > 280:
+            continue
+        # nothing may stand in the corridor
+        i, s, lat = line.project(np.array(h.footprint.centroid.coords))
+        if dist < surf.barrier[i[0]] - 0.05 and -5 < s[0] < line.s[-1] + 5:
+            stats["dropped"] += 1
+            continue
+        built.append(h)
+        cell = int(min(max(s[0], 0), line.s[-1]) // HOUSE_CELL)
+        chunk = R.chunk_of((cell + 0.5) * HOUSE_CELL)
+
+        def blocked(hh, w, u, v):
+            p = w["o"] + w["t"] * u + w["n"] * 0.35
+            pt = shapely.Point(p[0], p[1])
+            for k in strtree.query(pt, predicate="intersects"):
+                other = houses[k]
+                if other is not hh and other.b["zmax"] > w["o"][2] + v:
+                    return True
+            return False
+
+        # the wall that looks at the nearest road gets the door
+        street, best = -1, 1e9
+        for k, w in enumerate(h.walls):
+            if w["width"] < 3 or w["o"][2] > h.ground + 1.0:
+                continue
+            c = w["o"] + w["t"] * w["width"] / 2
+            pt = shapely.Point(c[0], c[1])
+            road = side_lines[side_tree.nearest(pt)]
+            q = np.array(shapely.shortest_line(pt, road).coords[-1])
+            to = q - c[:2]
+            d = np.linalg.norm(to)
+            score = d - 6.0 * float(np.dot(to / (d + 1e-9), w["n"][:2]))
+            if score < best:
+                street, best = k, score
+        if dist <= 40:
+            H.build(m, chunk, "near_%d" % cell, h, 0, data.dop, street, blocked)
+            H.build(m, chunk, "mid_%d" % cell, h, 1, data.dop, street, blocked)
+            H.build(m, chunk, "far_%d" % cell, h, 2, data.dop, street, blocked)
+            stats["near"] += 1
+        elif dist <= 100:
+            H.build(m, chunk, "near_%d" % cell, h, 1, data.dop, street, blocked)
+            H.build(m, chunk, "mid_%d" % cell, h, 1, data.dop, street, blocked)
+            H.build(m, chunk, "far_%d" % cell, h, 2, data.dop, street, blocked)
+            stats["mid"] += 1
+        else:
+            H.build(m, chunk, "dist_%d" % cell, h, 2, data.dop, street, blocked)
+            stats["dist"] += 1
+    log("houses", stats)
+
+    ground_tris = T.build(line, surf, data, m, union)
+    log("terrain %d triangles" % ground_tris)
+
+    sc = S.Scenery(line, surf, data, built, union, m)
+    sc.vegetation()
+    sc.road_furniture(S.load_measured(datadir))
+    sc.parked_cars()
+    kinds = {}
+    for it in sc.items:
+        kinds[it[0]] = kinds.get(it[0], 0) + 1
+    log("instances", kinds)
+
+    write_track_json(cfg, line, frame, start_s, finish_s)
+    export(cfg, out, line, frame, m, sc.items, surf)
+    json.dump({"houses": stats, "instances": kinds, "bridges": bridges, "overpasses": over,
+               "length_m": float(line.s[-1]), "race_m": float(finish_s - start_s),
+               "built_up_share": float(town.mean())}, open(out + "/stats.json", "w"), indent=1)
+    check_input(out, line, surf, built, sc.items, frame, start_s, finish_s)
+    log("generated %d triangles" % m.triangles())
+
+
+def gantries(m, line, surf, marks):
+    """Start and finish: two posts and a beam outside the corridor."""
+    steel = R.METAL_COL * 0.6
+    for s in marks:
+        k = int(np.searchsorted(line.s, s))
+        c = R.chunk_of(s)
+        across, along = np.array([*line.right[k], 0]), np.array([*line.dir[k], 0])
+        half = surf.barrier[k] + 0.6
+        for side in (-1, 1):
+            p = line.at(k, side * half, 3.0)
+            m.box(c, "road", "metal", p, across * 0.18, along * 0.18, (0, 0, 3.0), (0, 3), steel)
+        top = line.at(k, 0.0, 6.2)
+        m.box(c, "road", "metal", top, across * (half + 0.18), along * 0.22, (0, 0, 0.35), (0, 6), steel)
+        for n in range(-6, 6):
+            for row in (0, 1):
+                col = (0.75, 0.75, 0.75) if (n + row) % 2 == 0 else (0.02, 0.02, 0.02)
+                centre = top + across * (n + 0.5) * 0.45 - along * 0.23 + (0, 0, 0.15 - row * 0.3)
+                q = [centre - across * 0.225 - (0, 0, 0.15), centre + across * 0.225 - (0, 0, 0.15),
+                     centre + across * 0.225 + (0, 0, 0.15), centre - across * 0.225 + (0, 0, 0.15)]
+                m.quad(c, "road", "metal", q, -along, [(0, 0), (1, 0), (1, 1), (0, 1)], (0, 6), col)
+
+
+def write_track_json(cfg, line, frame, start_s, finish_s):
+    s = np.arange(0, line.s[-1], 5.0)
+    xy = np.stack([np.interp(s, line.s, line.xy[:, i]) for i in (0, 1)], 1)
+    pts = frame.g(np.column_stack([xy, np.interp(s, line.s, line.z)]))
+    first, last = int(round(start_s / 5)), int(round(finish_s / 5))
+    checkpoints = list(range(first, last, 80)) + [last]
+    if last - checkpoints[-2] < 20:
+        del checkpoints[-2]
+    grid = []
+    for k in range(8):
+        at = first * 5.0 - 7.0 - 6.5 * k
+        i = int(np.searchsorted(line.s, at))
+        side = -1 if k % 2 == 0 else 1
+        p = frame.g(line.at(i, side * 2.4, 0.4))
+        yaw = math.degrees(S.heading_yaw(line.dir[i]))
+        grid.append({"pos": [round(float(v), 3) for v in p], "yaw_deg": round(yaw, 2)})
+    track = {"id": cfg["id"], "name": cfg["name"], "type": "sprint",
+             "model": "res://assets/tracks/%s/%s.tscn" % (cfg["id"], cfg["id"]), "environment": "day",
+             "length_m": int(round((last - first) * 5, -1)), "road_width_m": cfg["road_width_m"],
+             "centerline": [[round(float(v), 3) for v in p] for p in pts], "checkpoints": checkpoints,
+             "start_grid": grid}
+    with open("%s/data/tracks/%s.json" % (REPO, cfg["id"]), "w") as f:
+        json.dump(track, f, ensure_ascii=False, separators=(",", ":"))
+
+
+def export(cfg, out, line, frame, m, items, surf):
+    """One binary per chunk for the Godot packer: indexed vertices, collision faces, instances."""
+    shutil.rmtree(out + "/chunks", ignore_errors=True)
+    os.makedirs(out + "/chunks")
+    n_chunks = R.chunk_of(line.s[-1]) + 1
+    chunks = []
+    for c in range(n_chunks):
+        a, b = c * R.CHUNK_M, min((c + 1) * R.CHUNK_M, line.s[-1])
+        origin = frame.g(line.at(int(np.searchsorted(line.s, a)), 0.0))
+        chunks.append({"id": c, "s0": a, "s1": b, "origin": np.round(origin).tolist(), "nodes": {},
+                       "instances": [], "collision": None})
+    blobs = [bytearray() for _ in chunks]
+
+    def put(c, arr):
+        off = len(blobs[c])
+        blobs[c] += arr.tobytes()
+        return off
+
+    collide = [[] for _ in chunks]
+    for (c, node, slot), lists in sorted(m.parts.items()):
+        c = min(c, n_chunks - 1)
+        v = np.concatenate(lists)
+        v = v.copy()
+        v[:, :3] -= np.array(chunks[c]["origin"], np.float32)
+        if node == "road":
+            collide[c].append(v[:, :3].copy())
+        rows = np.ascontiguousarray(v).view(np.dtype((np.void, 14 * 4)))
+        uniq, first, inverse = np.unique(rows.ravel(), return_index=True, return_inverse=True)
+        verts = v[first]
+        index = inverse.astype(np.int32).reshape(-1, 3)
+        index = index[(index[:, 0] != index[:, 1]) & (index[:, 1] != index[:, 2]) & (index[:, 0] != index[:, 2])]
+        chunks[c]["nodes"].setdefault(node, []).append(
+            {"slot": slot, "vertices": len(verts), "v_off": put(c, verts), "indices": index.size,
+             "i_off": put(c, np.ascontiguousarray(index))})
+    for c, faces in enumerate(collide):
+        if faces:
+            f = np.concatenate(faces)
+            chunks[c]["collision"] = {"vertices": len(f), "off": put(c, np.ascontiguousarray(f))}
+    # instances in spatial cells
+    cells = {}
+    for it in items:
+        cells.setdefault((it[0], int(it[1] // PLANT_CELL), int(it[2] // PLANT_CELL)), []).append(it)
+    centres = np.array([((k[1] + 0.5) * PLANT_CELL, (k[2] + 0.5) * PLANT_CELL) for k in cells])
+    _, s, _ = line.project(centres)
+    for (key, its), sc in zip(cells.items(), s):
+        c = min(R.chunk_of(min(max(sc, 0), line.s[-1])), n_chunks - 1)
+        arr = np.array([it[1:] for it in its], np.float64)
+        pos = frame.g(arr[:, :3]) - np.array(chunks[c]["origin"])
+        rec = np.column_stack([pos, arr[:, 3:]]).astype(np.float32)  # x y z yaw scale r g b
+        chunks[c]["instances"].append({"kind": key[0], "count": len(its), "off": put(c, np.ascontiguousarray(rec))})
+    for c, chunk in enumerate(chunks):
+        open("%s/chunks/%03d.bin" % (out, c), "wb").write(bytes(blobs[c]))
+    walls = []
+    for a, b, half in surf.barriers():
+        ga, gb = frame.g(a), frame.g(b)
+        walls.append([*ga.tolist(), *gb.tolist(), half])
+    json.dump({"chunks": chunks, "walls": walls, "chunk_m": R.CHUNK_M}, open(out + "/index.json", "w"))
+
+
+def check_input(out, line, surf, built, items, frame, start_s, finish_s):
+    """What check_track.py needs beside the packed scenes."""
+    import pickle
+    pickle.dump({"xy": line.xy, "z": line.z, "s": line.s, "bank": line.bank, "bridge": line.bridge,
+                 "curvature": line.curvature, "barrier": surf.barrier, "town": surf.town, "origin": frame.o,
+                 "footprints": [(h.footprint, h.ground, min(float(w["o"][2]) for w in h.walls), h.kind) for h in built],
+                 "items": items, "marks": (start_s, finish_s),
+                 "sides": len(surf.net.sides)}, open(out + "/check.pkl", "wb"), protocol=4)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--config", default=HERE + "/configs/b14_sulzbach.json")
+    p.add_argument("--cache", default=os.path.expanduser("~/.cache/road_from_data"))
+    p.add_argument("--godot", default=os.environ.get("GODOT", "godot"))
+    p.add_argument("--no-pack", action="store_true")
+    p.add_argument("--no-check", action="store_true")
+    a = p.parse_args()
+    cfg = prepare.load_config(a.config)
+    out = os.path.join(a.cache, cfg["id"], "build")
+    os.makedirs(out, exist_ok=True)
+    generate(cfg, a.cache, out)
+    if a.no_pack:
+        return
+    r = subprocess.run([a.godot, "--headless", "--path", REPO, "--script", "res://tools/road_from_data/godot_pack/pack.gd",
+                        "--", out, "res://assets/tracks/" + cfg["id"]])
+    if r.returncode:
+        sys.exit("packing failed")
+    log("packed")
+    if not a.no_check:
+        sys.exit(subprocess.run([sys.executable, HERE + "/check_track.py", "--build", out, "--id", cfg["id"],
+                                 "--godot", a.godot]).returncode)
+
+
+if __name__ == "__main__":
+    main()

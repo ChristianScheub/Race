@@ -1,0 +1,14 @@
+{
+  "id": "b14_sulzbach",
+  "name": "B14 Sulzbach–Backnang",
+  "ref": "B14",
+  "start": [49.01567, 9.508491],
+  "end": [48.957901, 9.421691],
+  "extend_start_m": 120,
+  "extend_end_m": 380,
+  "overture_release": "2026-12-16.0",
+  "corridor_m": 320,
+  "road_width_m": 10.0,
+  "finish_before_end_m": 380,
+  "start_line_m": 70
+}
