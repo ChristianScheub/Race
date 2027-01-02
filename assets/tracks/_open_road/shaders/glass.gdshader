@@ -8,6 +8,7 @@ shader_type spatial;
 uniform sampler2D wear_map : filter_linear_mipmap, repeat_enable;
 uniform float daylight = 1.0;
 uniform float lit_share = 0.0;
+uniform float interiors = 1.0;
 
 varying vec3 origin_seed;
 
@@ -100,6 +101,7 @@ void fragment() {
 			room = vec3(0.35, 0.12, 0.06);
 		}
 	}
+	room = mix(vec3(0.16, 0.15, 0.14), room, interiors);
 	float bright = daylight * 0.22;
 	float lit = step(hash(seed * 7.7), lit_share);
 	vec3 lamp = mix(vec3(1.0, 0.68, 0.38), vec3(0.75, 0.82, 1.0), step(0.85, r4));
@@ -107,12 +109,16 @@ void fragment() {
 
 	// casements: a post in the middle of wide windows, a transom in tall ones
 	float post = w > 0.95 ? 1.0 - smoothstep(0.025, 0.032, abs(p.x - w * 0.5)) : 0.0;
-	float border = 1.0 - smoothstep(0.045, 0.055, min(min(p.x, w - p.x), min(p.y, h - p.y)));
+	float rim = min(min(p.x, w - p.x), min(p.y, h - p.y));
+	float border = 1.0 - smoothstep(0.066, 0.074, rim);
 	float frame = max(post, border);
 	// the reveal shades the top and one side of the pane
 	float shade = mix(0.55, 1.0, smoothstep(0.0, 0.22, h - p.y)) * mix(0.75, 1.0, smoothstep(0.0, 0.12, p.x));
 
-	ALBEDO = mix(vec3(0.012), vec3(0.62, 0.63, 0.61), frame) * shade * mix(0.6, 1.0, COLOR.a);
+	// the inner edge of the casement catches shade: it reads as a profile with depth
+	float bevel = 1.0 - 0.45 * smoothstep(0.045, 0.062, rim) * border;
+	inside *= mix(0.55, 1.0, smoothstep(0.07, 0.12, rim));
+	ALBEDO = mix(vec3(0.012), vec3(0.62, 0.63, 0.61) * bevel, frame) * shade * mix(0.6, 1.0, COLOR.a);
 	ROUGHNESS = mix(0.03, 0.4, frame);
 	SPECULAR = mix(0.9, 0.35, frame);
 	METALLIC = 0.0;

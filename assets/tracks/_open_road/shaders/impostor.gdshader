@@ -7,6 +7,7 @@ render_mode cull_disabled, specular_disabled;
 uniform sampler2D albedo_map : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D normal_map : filter_linear_mipmap, repeat_disable;
 
+uniform float fill = 1.0;
 varying vec3 right_world;
 varying vec3 ahead_world;
 varying vec3 variation;
@@ -42,7 +43,7 @@ void vertex() {
 
 void fragment() {
 	vec4 photo = texture(albedo_map, UV);
-	vec2 texel = UV * 2048.0;
+	vec2 texel = UV * 4096.0;
 	float lod = max(0.0, 0.5 * log2(max(dot(dFdx(texel), dFdx(texel)), dot(dFdy(texel), dFdy(texel)))));
 	ALPHA = photo.a * (1.0 + lod * 0.25);
 	ALPHA_SCISSOR_THRESHOLD = 0.45;
@@ -53,4 +54,5 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(world, 0.0)).xyz);
 	ROUGHNESS = 1.0;
 	BACKLIGHT = ALBEDO * vec3(0.5, 0.6, 0.3);
+	EMISSION = ALBEDO * 0.07 * fill;
 }

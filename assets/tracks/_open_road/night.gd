@@ -5,9 +5,11 @@ extends Node3D
 
 const MIRRORED := 24
 const LIT := 6
+const MAX_LIT := 8
 
 var road_materials: Array[ShaderMaterial] = []
 var lamps := PackedVector3Array()
+var _count := -1
 
 var _lights: Array[SpotLight3D] = []
 var _halos: Array[MeshInstance3D] = []
@@ -38,7 +40,7 @@ void fragment() {
 		card.visible = false
 		add_child(card)
 		_halos.append(card)
-	for i: int in LIT:
+	for i: int in MAX_LIT:
 		var light := SpotLight3D.new()
 		light.light_color = Color(1.0, 0.74, 0.46)
 		light.light_energy = 30.0
@@ -54,7 +56,15 @@ void fragment() {
 
 func _process(_delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
-	if camera == null or camera.global_position.distance_squared_to(_last) < 9.0:
+	var manager := get_tree().get_first_node_in_group("kit_manager")
+	if camera == null or manager == null:
+		return
+	# chunks come and go: collect the lamps again now and then
+	_count += 1
+	if _count % 30 == 0:
+		lamps = manager.call("lamps")
+		_last = Vector3(INF, INF, INF)
+	if camera.global_position.distance_squared_to(_last) < 9.0:
 		return
 	_last = camera.global_position
 	# ahead of the camera matters more than behind it
@@ -67,15 +77,20 @@ func _process(_delta: float) -> void:
 	order.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	var near := PackedVector3Array()
 	near.resize(32)
-	var count := mini(order.size(), MIRRORED)
+	var level: int = manager.get("level")
+	var count := mini(order.size(), [8, 16, MIRRORED, MIRRORED][level])
+	var lit: int = [0, 2, LIT, 8][level]
 	for i: int in MIRRORED:
 		_halos[i].visible = i < count
 		if i < count:
 			near[i] = order[i][1]
 			_halos[i].global_position = order[i][1]
-	for i: int in LIT:
-		_lights[i].visible = i < count
-		if i < count:
+	var lens := get_parent().get_node_or_null("KitLens") as CanvasLayer
+	if lens != null:
+		(lens.get_child(0) as Control).visible = level >= 2
+	for i: int in MAX_LIT:
+		_lights[i].visible = i < mini(count, lit)
+		if i < mini(count, lit):
 			_lights[i].global_position = (order[i][1] as Vector3) + Vector3.DOWN * 0.15
 	for material: ShaderMaterial in road_materials:
 		material.set_shader_parameter("lamps", near)

@@ -9,7 +9,7 @@ uniform sampler2D grass_normal : filter_linear_mipmap_anisotropic, repeat_enable
 uniform sampler2D soil_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D gravel_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D wear_map : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform vec3 grass_tint : source_color = vec3(0.255, 0.325, 0.18);
+uniform vec3 grass_tint : source_color = vec3(0.25, 0.305, 0.175);
 uniform float wetness = 0.0;
 
 varying vec3 world;
@@ -28,19 +28,28 @@ void fragment() {
 	float grey = 1.0 - smoothstep(0.12, 0.35, (max(base.r, max(base.g, base.b)) - min(base.r, min(base.g, base.b))) / lum);
 
 	vec2 uv = p / 2.1;
-	// the scans are normalised to mid grey: the colour of the sward is set here
-	vec3 grass = texture(grass_map, uv).rgb * 2.0 * grass_tint;
-	// meadows are patchy: lush, yellowish and thin spots
-	grass *= mix(vec3(0.82, 0.92, 0.8), vec3(1.18, 1.09, 0.92), smoothstep(0.3, 0.75, large.b));
-	grass *= 0.8 + 0.45 * mid.g;
-	vec3 soil = texture(soil_map, p / 2.3).rgb * vec3(0.16, 0.12, 0.085);
-	vec3 gravel = texture(gravel_map, p / 2.0).rgb * 2.0 * mix(vec3(0.16, 0.15, 0.13), base, 0.5);
+	vec3 scan = texture(grass_map, uv).rgb * 2.0;
+	vec4 huge = texture(wear_map, p / 197.0 + 0.11);
+	vec3 grass = scan * grass_tint;
+	// meadows are patchy: lush, dry straw and darker weeds, at three sizes
+	vec3 straw = vec3(0.16, 0.13, 0.065) * scan.g;
+	grass = mix(grass, straw, smoothstep(0.52, 0.78, mid.b * 0.55 + large.g * 0.45) * 0.75);
+	grass *= mix(vec3(0.68, 0.76, 0.7), vec3(1.2, 1.13, 0.95), smoothstep(0.3, 0.72, large.b));
+	grass *= 0.72 + 0.6 * huge.g;
+	grass *= 0.8 + 0.42 * texture(wear_map, p / 3.1).b;
+	vec3 soil_scan = texture(soil_map, p / 2.3).rgb;
+	vec3 soil = mix(vec3(dot(soil_scan, vec3(0.33))), soil_scan, 0.4) * vec3(0.13, 0.115, 0.095);
+	vec3 gravel = texture(gravel_map, p / 2.0).rgb * 2.0 * mix(vec3(0.1, 0.095, 0.086), base * 0.55, 0.4);
 
-	// thin patches let the soil through
-	float bare = smoothstep(0.6, 0.8, mid.b * 0.6 + large.g * 0.4) * 0.45;
+	float bare = smoothstep(0.62, 0.8, mid.g * 0.6 + large.r * 0.15 + huge.b * 0.35) * 0.7;
 	grass = mix(grass, soil, bare);
-	vec3 colour = mix(soil * clamp(lum / 0.09, 0.7, 1.6), grass * clamp(lum / 0.11, 0.75, 1.25), greenness);
-	colour = mix(colour, gravel, grey * (1.0 - greenness));
+	// soft, ragged border between the sward and gravel or soil
+	float edge = (mid.b - 0.5) * 0.7 + (scan.g - 1.0) * 0.25;
+	greenness = smoothstep(0.25, 0.75, greenness + edge);
+	vec3 colour = mix(soil * clamp(lum / 0.09, 0.7, 1.25), grass * clamp(lum / 0.11, 0.8, 1.15), greenness);
+	// bare brown strips beside a road are gravel shoulder, not ploughed earth
+	colour = mix(colour, gravel * 0.9, (1.0 - greenness) * (1.0 - grey) * 0.55);
+	colour = mix(colour, gravel * (0.8 + 0.4 * mid.r + 0.2 * large.b), grey * (1.0 - greenness));
 	ALBEDO = colour * mix(0.45, 1.0, COLOR.a) * mix(1.0, 0.6, wetness);
 	AO = COLOR.a;
 	ROUGHNESS = mix(0.95, 0.55, wetness);
@@ -49,6 +58,6 @@ void fragment() {
 	vec3 b;
 	uv_frame(VERTEX, p, NORMAL, t, b);
 	vec3 n = texture(grass_normal, uv).rgb * 2.0 - 1.0;
-	float detail = 1.0 - smoothstep(15.0, 60.0, length(VERTEX));
+	float detail = 1.6 * (1.0 - smoothstep(25.0, 90.0, length(VERTEX)));
 	NORMAL = normalize(t * n.x * detail - b * n.y * detail + NORMAL * max(n.z, 0.2));
 }

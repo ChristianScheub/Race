@@ -26,6 +26,13 @@ Normals are needed, tangents are not.
 Use `add_instances`: it builds chunked MultiMeshes with distance LODs, shadow settings and
 contact shading. Conventions for position, yaw, scale and tint are documented at the top of `kit.gd`.
 
+## Instances, LODs and quality
+
+`add_instances` only records the instances; one manager draws all of them with one MultiMesh per model
+and LOD, sorted by 24 m cell around the camera, and removes them when their parent is freed.
+`Kit.set_quality(node, 0..3)` overrides the level taken from the `Graphics` autoload. The kind
+`delineator` (marker post, reflector towards +Z) exists too.
+
 ## What the generator should know
 
 - **Parked cars** near the camera are the game's own saloon; tint = paint, so pass muted colours.

@@ -105,15 +105,15 @@ static func plant(model: String, lod: int) -> Mesh:
 		"lime":
 			_broadleaf(wood, leaves, rng, lod, {"height": 12.0, "trunk": 0.3, "crown": 7.3,
 					"radius": Vector3(4.6, 4.9, 4.6), "clumps": 17, "clump": 1.75,
-					"cards": 520, "card": 1.25, "cells": [0, 1, 0, 3]})
+					"cards": 700, "card": 1.02, "cells": [0, 1, 0, 3]})
 		"ash":
 			_broadleaf(wood, leaves, rng, lod, {"height": 13.5, "trunk": 0.28, "crown": 8.4,
 					"radius": Vector3(5.0, 5.0, 5.0), "clumps": 15, "clump": 1.7,
-					"cards": 360, "card": 1.7, "cells": [4, 5]})
+					"cards": 480, "card": 1.35, "cells": [4, 5]})
 		"coppice":
 			_broadleaf(wood, leaves, rng, lod, {"height": 9.5, "trunk": 0.14, "crown": 5.0,
 					"radius": Vector3(4.0, 4.4, 4.0), "clumps": 18, "clump": 1.55,
-					"cards": 470, "card": 1.2, "cells": [2, 3, 2, 1], "stems": 4})
+					"cards": 640, "card": 0.98, "cells": [2, 3, 2, 1], "stems": 4})
 		"spruce":
 			_conifer(wood, leaves, rng, lod, 14.0, 3.3, 1.6, Color(1.0, 1.0, 1.0))
 		"fir":
@@ -121,15 +121,15 @@ static func plant(model: String, lod: int) -> Mesh:
 		"hazel":
 			_broadleaf(wood, leaves, rng, lod, {"height": 2.6, "trunk": 0.035, "crown": 1.3,
 					"radius": Vector3(1.4, 1.3, 1.4), "clumps": 9, "clump": 0.62,
-					"cards": 150, "card": 0.66, "cells": [2, 3], "stems": 6})
+					"cards": 210, "card": 0.54, "cells": [2, 3], "stems": 6})
 		"elder":
 			_broadleaf(wood, leaves, rng, lod, {"height": 2.2, "trunk": 0.03, "crown": 1.1,
 					"radius": Vector3(1.25, 1.1, 1.25), "clumps": 8, "clump": 0.55,
-					"cards": 130, "card": 0.62, "cells": [11, 0, 3], "stems": 5})
+					"cards": 180, "card": 0.52, "cells": [11, 0, 3], "stems": 5})
 		"willow":
 			_broadleaf(wood, leaves, rng, lod, {"height": 3.4, "trunk": 0.05, "crown": 1.8,
 					"radius": Vector3(1.7, 1.7, 1.7), "clumps": 10, "clump": 0.72,
-					"cards": 170, "card": 0.82, "cells": [6, 7, 1], "stems": 5})
+					"cards": 230, "card": 0.68, "cells": [6, 7, 1], "stems": 5})
 	var result := ArrayMesh.new()
 	wood.commit(result, bark_material())
 	leaves.commit(result, leaf_material())
@@ -219,15 +219,15 @@ static func _broadleaf(wood: Geo, leaves: Geo, rng: RandomNumberGenerator, lod: 
 		if stems > 1:
 			var a := TAU * (i % stems) / stems
 			from = Vector3(cos(a), 0.0, sin(a)) * float(p["trunk"]) * 2.0
-		if lod == 0 or i % 3 == 0:
+		if (stems == 1 and (lod == 0 or i % 3 == 0)) or (stems > 1 and i % 3 == 0):
 			var bend := from.lerp(clumps[i], 0.5) + Vector3(0.0, clump * 0.3, 0.0)
-			var thick: float = p["trunk"] * (0.42 if stems == 1 else 0.9)
+			var thick: float = p["trunk"] * (0.42 if stems == 1 else 0.4)
 			wood.tube(from, bend, thick, thick * 0.65, 5 if lod == 0 else 3, bark.darkened(0.15))
 			wood.tube(bend, clumps[i], thick * 0.65, thick * 0.2, 5 if lod == 0 else 3,
 					bark.darkened(0.25))
 	var cells: Array = p["cells"]
 	var total: int = p["cards"] if lod == 0 else p["cards"] / 3
-	var grow := 1.0 if lod == 0 else 1.5
+	var grow := 1.0 if lod == 0 else 1.55
 	for i: int in total:
 		var which := i % clumps.size()
 		var c: Vector3 = clumps[which]
@@ -237,7 +237,7 @@ static func _broadleaf(wood: Geo, leaves: Geo, rng: RandomNumberGenerator, lod: 
 		var out := (at - crown) / radius
 		# deep and low leaves get little sky
 		var open := clampf(out.length() * 0.75 + out.y * 0.3 + (reach - 0.7) * 0.5, 0.0, 1.0)
-		var ao := lerpf(0.22, 1.0, smoothstep(0.15, 0.95, open))
+		var ao := lerpf(0.45, 1.0, smoothstep(0.15, 0.95, open))
 		var facing := ((at - crown).normalized() + _random_direction(rng) * 0.9).normalized()
 		var right := facing.cross(Vector3.UP)
 		right = right.normalized() if right.length() > 0.01 else Vector3.RIGHT
@@ -332,24 +332,28 @@ static func _grass(lod: int, variant: int) -> Mesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 60 + variant
 	var leaves := Geo.new()
-	var count := 26 if lod == 0 else 8
+	var count := 44 if lod == 0 else 14
 	var grow := 1.0 if lod == 0 else 1.5
 	for i: int in count:
 		var a := i * 2.4
-		var r := sqrt((i + 0.5) / count) * 0.75
+		var r := sqrt((i + 0.5) / count) * 1.35
 		var at := Vector3(cos(a) * r, 0.0, sin(a) * r)
 		var cell := 13
 		if variant == 1:
-			cell = [13, 14, 12][i % 3]
+			cell = [13, 12, 13][i % 3]
 		elif variant == 2:
 			cell = [15, 12, 13][i % 3]
-		var tall := rng.randf_range(0.1, 0.22) if variant < 2 else rng.randf_range(0.26, 0.48)
-		var wide := rng.randf_range(0.28, 0.44) * grow
+		# a few straw-coloured tufts among the green
+		var dry := rng.randf() < 0.16
+		var tall := rng.randf_range(0.13, 0.3) if variant < 2 else rng.randf_range(0.26, 0.48)
+		var wide := rng.randf_range(0.3, 0.5) * grow
 		var yaw := rng.randf() * TAU
 		var right := Vector3(cos(yaw), 0.0, sin(yaw))
 		var lean := Vector3(-right.z, 0.0, right.x) * rng.randf_range(-0.35, 0.35)
 		var up := (Vector3.UP + lean).normalized()
-		var colour := Color.WHITE * rng.randf_range(0.85, 1.15)
+		var colour := Color.WHITE * rng.randf_range(0.75, 1.2)
+		if dry:
+			colour = Color(1.7, 1.25, 0.8) * rng.randf_range(0.85, 1.1)
 		colour.a = 0.95
 		card(leaves, cell, at + up * tall * 0.46, right, up, Vector2(wide, tall),
 				at + Vector3(0.0, -2.5, 0.0), 0.92, colour, 0.25)

@@ -229,6 +229,26 @@ Still looks fake: foliage at 40-90 m has a painted, streaky grain; verge grass r
 from above; house walls and roofs are too clean and regular; no wires, driveways, people or traffic;
 shadows are soft and weak; parked cars are one model; at night there is no rain in the air.
 
+### Quality levels (owner: slightly slower is fine, levels are selectable)
+
+Targets for track and kit together, per level of `src/core/graphics.gd`. Estimates by the coordinating
+session until measured on a Pixel 8 Pro.
+
+| Level | Visible triangles | Shadow triangles | Draw calls |
+|---|---|---|---|
+| Low | 150k | 0 | 200 |
+| Medium | 250k | 60k | 250 |
+| High (default) | 400k | 150k | 350 |
+| Ultra | 800k | 300k | 500 |
+
+Texture memory about 600 MB on High, more on Ultra; kit assets up to 250 MB in the app. The track switches
+chunk range and house detail; the kit switches itself (`manager.gd`: plant distances and density, shadow
+casters and range, interiors, night lights and lens drops) and gives up a level when `Graphics.relief` does.
+
+Measured on the generated B14 (kit share and track together, software GPU, views at s = 300/4200/6000 m):
+Low 58-112k / 0 / 32-80; High 155-263k / 51-205k / 41-92; Ultra 310-360k / 220-370k / 46-92; texture
+memory about 150 MB. The village view exceeds the High shadow target.
+
 ## 7. Working with few tokens
 
 - Write programs and run them. The two probes cost about 400,000 tokens together, almost all for writing, looking and fixing. Generating itself costs none.

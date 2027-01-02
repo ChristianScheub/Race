@@ -28,6 +28,8 @@ static func lod_ranges(kind: String) -> Array:
 			return [[0.0, 45.0], [45.0, 220.0]]
 		"fence", "bin":
 			return [[0.0, 110.0]]
+		"delineator":
+			return [[0.0, 130.0]]
 		"guard_rail":
 			return [[0.0, 160.0]]
 		"sign_round", "sign_triangle", "sign_rect", "sign_town":
@@ -141,6 +143,8 @@ static func mesh(kind: String, lod: int, variant: int) -> Mesh:
 			_bin(result, variant)
 		"power_pole":
 			_power_pole(result)
+		"delineator":
+			_delineator(result)
 	return result
 
 
@@ -485,3 +489,15 @@ static func _car(lod: int) -> Mesh:
 		plate.commit(result, _flat("plate", Color(0.7, 0.7, 0.68), 0.35))
 		arches.commit(result, _black())
 	return result
+
+
+## Leitpfosten: white post with a black band and a reflector, 1 m, reflector towards +Z.
+static func _delineator(result: ArrayMesh) -> void:
+	var g := Geo.new()
+	g.box(Vector3(0, 0.36, 0), Vector3(0.12, 0.74, 0.1), Color.WHITE)
+	g.box(Vector3(0, 0.97, 0), Vector3(0.12, 0.08, 0.1), Color.WHITE)
+	g.commit(result, _flat("post_white", Color(0.72, 0.72, 0.7), 0.45))
+	g.box(Vector3(0, 0.83, 0), Vector3(0.121, 0.2, 0.101), Color.WHITE)
+	g.commit(result, _black())
+	g.box(Vector3(0, 0.83, 0.052), Vector3(0.04, 0.16, 0.006), Color.WHITE)
+	g.commit(result, _lens("reflector", Color(0.9, 0.9, 0.85)))

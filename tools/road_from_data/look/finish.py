@@ -16,7 +16,7 @@ def main(raw, out):
     albedo[albedo[..., 3] < 128] = 0
     rows = albedo.shape[0] // 512
     # the atlas is square with eight rows
-    for name, picture, size in (("impostor_albedo.png", albedo, 2048), ("impostor_normal.png", normal, 1024)):
+    for name, picture, size in (("impostor_albedo.png", albedo, 4096), ("impostor_normal.png", normal, 2048)):
         filled = bleed(picture)
         cell = size // 8
         atlas = Image.new("RGBA", (size, size))

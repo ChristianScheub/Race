@@ -20,10 +20,15 @@ uniform float streaks = 0.25;
 uniform float moss = 0.0;
 uniform float blotches = 0.16;
 uniform float wetness = 0.0;
+// joints between kerb stones or slabs, metres apart along UV.x (0 = none)
+uniform float joints = 0.0;
+uniform float saturation = 1.0;
+// how much of the scan's light and dark is kept
+uniform float contrast = 1.0;
 
 void fragment() {
 	vec2 uv = vec2(UV.x, -UV.y) / tile + vec2(UV2.x * 7.31, UV2.x * 3.17);
-	vec3 scan = texture(albedo_map, uv).rgb * 2.0;
+	vec3 scan = mix(vec3(1.0), texture(albedo_map, uv).rgb * 2.0, contrast);
 	vec4 large = texture(wear_map, UV * vec2(0.11, 0.13) + vec2(UV2.x, UV2.x * 5.0));
 	vec3 colour = scan * COLOR.rgb;
 	colour *= 1.0 + (large.b - 0.5) * blotches * 2.0 + (UV2.x - 0.5) * 0.1;
@@ -34,6 +39,11 @@ void fragment() {
 	colour = mix(colour, colour * vec3(0.55, 0.5, 0.42), splash * dirt);
 	float green = smoothstep(0.52, 0.72, large.g * 0.6 + large.a * 0.25 + (1.0 - scan.g * 0.5) * 0.25) * moss;
 	colour = mix(colour, vec3(0.045, 0.055, 0.022) * (0.6 + scan.g * 0.5), green);
+	colour = mix(vec3(dot(colour, vec3(0.2126, 0.7152, 0.0722))), colour, saturation);
+	if (joints > 0.0) {
+		float gap = abs(fract(UV.x / joints) - 0.5) * joints;
+		colour *= 1.0 - 0.55 * smoothstep(joints * 0.5 - 0.014, joints * 0.5 - 0.006, gap);
+	}
 	float open = mix(0.4, 1.0, COLOR.a);
 	ALBEDO = colour * open * mix(1.0, 0.65, wetness);
 	AO = COLOR.a;
