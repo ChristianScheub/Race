@@ -98,7 +98,7 @@ def main():
     import ground_check
     cfg = json.load(open("%s/configs/%s.json" % (HERE, a.id)))
     builds = [a.build] + [os.path.join(os.path.dirname(os.path.dirname(a.build)), n, "build")
-                          for n in (cfg.get("joins_start"), cfg.get("joins_end")) if n]
+                          for n in (cfg.get(k) for k in ("joins_start", "joins_end", "joins_next", "starts_at")) if n]
     builds = [b for b in builds if os.path.exists(b + "/index.json")]
     track = json.load(open("%s/data/tracks/%s.json" % (REPO, a.id)))
     origin = d["origin"]

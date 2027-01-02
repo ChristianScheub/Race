@@ -116,6 +116,28 @@ def ease(p, radius, rounds=4000):
     return p
 
 
+def span_dips(s, z, limit=0.11):
+    """A long viaduct leads the smoothing down into its valley. Where the line gets steeper than any
+    main road here, it runs straight from rim to rim instead (and becomes a bridge)."""
+    k = 5
+    for attempt in range(8):
+        steep = np.nonzero(np.abs(z[k:] - z[:-k]) / (s[k:] - s[:-k]) > limit)[0]
+        if not len(steep):
+            return z
+        spans = [[steep[0], steep[0] + k]]
+        for i in steep[1:]:
+            if s[i] - s[min(spans[-1][1], len(s) - 1)] < 300:
+                spans[-1][1] = i + k
+            else:
+                spans.append([i, i + k])
+        pad = int((60 + 60 * attempt) / STEP)
+        for a, b in spans:
+            i0, i1 = max(a - pad, 0), min(b + pad, len(z) - 1)
+            z[i0:i1 + 1] = np.interp(s[i0:i1 + 1], [s[i0], s[i1]], [z[i0], z[i1]])
+        z = smooth(z, np.ones(len(z)), 400.0)
+    return z
+
+
 def profile(xy, dgm, known_bridges):
     """Height of the centre line. Terrain far below the smooth line is bridged (DGM1 has no bridges)."""
     ground = dgm(xy[:, 0], xy[:, 1]).astype(float)
@@ -131,6 +153,7 @@ def profile(xy, dgm, known_bridges):
         weight = np.where(forced | low, 1e-3, 1.0)
     # a last light pass keeps crests and dips drivable
     z = smooth(z, np.ones(len(z)), 400.0)
+    z = span_dips(s, z)
     gap = z - ground
     bridge = np.zeros(len(z), bool)
     i = 0

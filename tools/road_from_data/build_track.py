@@ -67,6 +67,16 @@ def generate(cfg, cache, out):
     near_union = unary_union([h.footprint for h in houses if tree.query(h.c)[0] < 60])
     shapely.prepare(near_union)
     xy = L.plan(data.raw_line, near_union, R.TOWN_BARRIER + 0.45)
+    begin = None
+    if cfg.get("starts_at"):
+        other = load_other(cfg["starts_at"])
+        neighbour = J.read(os.path.join(HERE, "data", other.get("data", other["id"])))
+        if neighbour is None:
+            raise SystemExit("build %s first: its joint.json is what this section is pinned to" % other["id"])
+        begin = J.Joint(neighbour["end"], -1)
+        joints.append(begin)
+        xy = L.resample(J.pin_start(xy, begin), L.STEP)
+        xy[0] = begin.p
     end = joints[0] if cfg.get("joins_end") else None
     if end:
         xy = L.resample(J.pin_plan(xy, end), L.STEP)
@@ -77,7 +87,13 @@ def generate(cfg, cache, out):
     z, bridge = L.profile(xy, data.dgm, first.known_bridges)
     if end:
         z = J.pin_profile(xy, z, end)
+    if begin:
+        z = J.pin_profile_start(xy, z, begin)
     line = L.Line(xy, z, bridge)
+    if begin:
+        w = np.clip(1.0 - line.s / 100.0, 0, 1)
+        line.bank = line.bank * (1 - w) + begin.bank * w
+        line.dir[0], line.right[0] = begin.d, np.array([begin.d[1], -begin.d[0]])
     if end:
         w = np.clip((line.s - (line.s[-1] - 100.0)) / 100.0, 0, 1)
         line.bank = line.bank * (1 - w) + end.bank * w
@@ -100,7 +116,15 @@ def generate(cfg, cache, out):
     start_s = open_start(data, line, start_s)
     if cfg.get("joins_start"):
         joints.append(J.Joint(J.record(line, surf, 0), -1))
+    # the section after this one is pinned to our last sample: we keep nothing beyond it
+    after = cfg.get("joins_next")
+    if after and os.path.exists("%s/configs/%s.json" % (HERE, after)):
+        joints.append(J.Joint(J.record(line, surf, len(line) - 1), 1))
     surf.joints = joints
+    if begin:
+        w = np.clip(1.0 - (line.s - 20.0) / 100.0, 0, 1)
+        surf.edge = surf.edge * (1 - w) + begin.edge * w
+        surf.barrier = surf.barrier * (1 - w) + begin.barrier * w
     if end:
         w = np.clip((line.s - (line.s[-1] - 120.0)) / 100.0, 0, 1)
         surf.edge = surf.edge * (1 - w) + end.edge * w
@@ -218,6 +242,10 @@ def write_scenes(cfg):
     names = [cfg["id"]]
     if cfg.get("joins_end"):
         names.append(cfg["joins_end"])
+    if cfg.get("starts_at"):
+        names.insert(0, cfg["starts_at"])
+    if cfg.get("joins_next") and os.path.exists("%s/assets/tracks/%s/base.scn" % (REPO, cfg["joins_next"])):
+        names.append(cfg["joins_next"])
     if cfg.get("joins_start") and os.path.exists("%s/assets/tracks/%s/base.scn" % (REPO, cfg["joins_start"])):
         names.insert(0, cfg["joins_start"])
     track = json.load(open("%s/data/tracks/%s.json" % (REPO, cfg["id"])))
