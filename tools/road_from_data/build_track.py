@@ -186,6 +186,7 @@ def generate(cfg, cache, out):
 
     sc = S.Scenery(line, surf, data, built, union, m, ground)
     sc.start_s = start_s
+    sc.crown_gap = cfg.get("crown_gap", 1.0)
     sc.vegetation()
     sc.road_furniture(S.load_measured(datadir))
     sc.parked_cars()

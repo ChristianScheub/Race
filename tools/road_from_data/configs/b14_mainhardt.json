@@ -12,6 +12,7 @@
   "overture_release": "2026-12-16.0",
   "corridor_m": 320,
   "road_width_m": 11.0,
+  "crown_gap": 1.08,
   "finish_before_end_m": 380,
   "start_line_m": 70,
   "joins_end": "b14_sulzbach",
