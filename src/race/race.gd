@@ -80,6 +80,10 @@ func _ready() -> void:
 	_spawn_player_parts()
 	if track.has("tunnels"):
 		add_child(Tunnels.new(track, path, player, world, config["night"]))
+	if config["night"]:
+		for child: Node in get_children():
+			if child.has_method("get_visuals"):
+				TrackWorld.glow_headlamps(child.get_visuals())
 	# Only the player's car lights the road: every further lamp costs the phone dearly.
 	if config["night"] and player.vehicle.has_method("get_visuals"):
 		player.vehicle.get_visuals().set_headlights(true)
@@ -164,8 +168,12 @@ func _spawn_field() -> void:
 		vehicle.call("reset_to", pose)
 		if is_player:
 			CarLook.apply(vehicle, Profile.look_of(own["id"]), color)
+			if RaceSetup.has_night(track):
+				TrackWorld.lighten_player(vehicle, data)
 		else:
 			FarModel.attach(vehicle, data)
+			if RaceSetup.has_night(track):
+				TrackWorld.lighten_rival(vehicle)
 		vehicle.set("controls_enabled", false)
 		racer.vehicle = vehicle
 		if not is_player:
