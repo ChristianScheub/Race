@@ -72,15 +72,16 @@ static func apply(track_root: Node3D, preset: String) -> Node3D:
 		sky_material.set_shader_parameter("haze", Color(0.7, 0.75, 0.8))
 		sun.light_color = Color(1.0, 0.945, 0.86)
 		sun.light_energy = 2.5
-		sun.shadow_opacity = 0.64
+		sun.shadow_opacity = 0.58
 		sun.rotation_degrees.x = -54.0
 		sun.shadow_blur = 1.8
-		env.ambient_light_energy = 0.95
+		env.ambient_light_energy = 1.15
 		env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 		env.tonemap_exposure = 1.0
 		env.tonemap_white = 5.0
-		env.fog_light_color = Color(0.66, 0.72, 0.8)
-		env.fog_density = 0.0008
+		env.fog_light_color = Color(0.64, 0.69, 0.72)
+		env.fog_density = 0.00045
+		env.fog_aerial_perspective = 0.32
 		env.adjustment_saturation = 1.02
 	else:
 		sky_material.set_shader_parameter("energy", 1.35)

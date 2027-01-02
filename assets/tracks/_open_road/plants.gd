@@ -332,7 +332,7 @@ static func _grass(lod: int, variant: int) -> Mesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 60 + variant
 	var leaves := Geo.new()
-	var count := 50 if lod == 0 else 14
+	var count := 64 if lod == 0 else 16
 	var grow := 1.0 if lod == 0 else 1.5
 	for i: int in count:
 		var a := i * 2.4
@@ -345,13 +345,15 @@ static func _grass(lod: int, variant: int) -> Mesh:
 			cell = [15, 12, 13][i % 3]
 		# a few straw-coloured tufts among the green
 		var dry := rng.randf() < 0.16
-		var tall := rng.randf_range(0.1, 0.2) if variant < 2 else rng.randf_range(0.26, 0.48)
-		var wide := rng.randf_range(0.17, 0.28) * grow
+		# mown unevenly: some corners of the patch stand higher
+		var lush := 0.6 + 0.8 * absf(sin(a * 0.9 + variant * 2.0))
+		var tall := rng.randf_range(0.06, 0.13) * lush if variant < 2 else rng.randf_range(0.22, 0.42)
+		var wide := rng.randf_range(0.11, 0.19) * grow
 		var yaw := rng.randf() * TAU
 		var right := Vector3(cos(yaw), 0.0, sin(yaw))
 		var lean := Vector3(-right.z, 0.0, right.x) * rng.randf_range(-0.35, 0.35)
 		var up := (Vector3.UP + lean).normalized()
-		var colour := Color.WHITE * rng.randf_range(0.75, 1.2)
+		var colour := Color(0.86, 0.86, 0.84) * rng.randf_range(0.8, 1.15)
 		if dry:
 			colour = Color(1.7, 1.25, 0.8) * rng.randf_range(0.85, 1.1)
 		colour.a = 0.95

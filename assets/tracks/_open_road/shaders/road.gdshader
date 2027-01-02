@@ -5,9 +5,11 @@ shader_type spatial;
 // UV.x metres from the centre line, UV.y metres along. UV2.x half width, UV2.y centre line style.
 
 #include "frame.gdshaderinc"
+#include "gravel.gdshaderinc"
 
 uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_map : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D gravel_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D wear_map : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 asphalt : source_color = vec3(0.3, 0.308, 0.322);
 uniform float markings = 1.0;
@@ -80,8 +82,9 @@ void fragment() {
 	colour = mix(colour, vec3(0.12, 0.1, 0.075) * (0.4 + fine.a * 1.2), edge * 0.45);
 	// outside the marked carriageway the asphalt crumbles into the gravel of the verge
 	float ragged_edge = abs(across) - half_w + (fine.g - 0.5) * 0.9 + (wide.a - 0.5) * 0.3;
-	float loose = UV2.x > 0.5 ? smoothstep(0.25, 1.05, ragged_edge) : 0.0;
-	colour = mix(colour, vec3(0.088, 0.082, 0.07) * (0.45 + scan.g * 0.35 + fine.a * 0.4), loose);
+	float loose = UV2.x > 0.5 ? smoothstep(0.15, 0.65, ragged_edge) : 0.0;
+	vec3 here = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	colour = mix(colour, shoulder_gravel(gravel_map, here.xz, wide.g), loose);
 
 	// markings: rounded by the grain, worn where tyres cross them
 	float soft = max(fwidth(across), 0.004);

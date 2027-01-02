@@ -31,20 +31,23 @@ static func make(slot: String) -> Material:
 		"road", "sideroad":
 			return _shader("road", {"albedo_map": _tex("asphalt_albedo.jpg"),
 					"normal_map": _tex("asphalt_normal.jpg"), "wear_map": _tex("wear.png"),
+					"gravel_map": _tex("gravel_albedo.jpg"),
 					"markings": 1.0 if slot == "road" else 0.0})
 		"ground":
 			return _shader("ground", {"grass_map": _tex("grass_albedo.jpg"),
 					"grass_normal": _tex("grass_normal.jpg"), "soil_map": _tex("soil_albedo.jpg"),
-					"gravel_map": _tex("gravel_albedo.jpg"), "wear_map": _tex("wear.png")})
+					"gravel_map": _tex("gravel_albedo.jpg"), "wear_map": _tex("wear.png"),
+					"paving_map": _tex("paving_albedo.jpg"), "asphalt_map": _tex("asphalt_albedo.jpg")})
 		"glass":
 			return _shader("glass", {"wear_map": _tex("wear.png")})
 		"pavement":
-			return _surface("paving", 1.8, {"streaks": 0.0, "dirt": 0.0, "blotches": 0.3, "roughness": 0.9})
+			return _surface("paving", 1.8, {"streaks": 0.0, "dirt": 0.0, "blotches": 0.3, "roughness": 0.9,
+					"saturation": 0.25, "banks": 1.0})
 		"kerb":
 			return _surface("concrete", 1.2, {"streaks": 0.0, "blotches": 0.08, "moss": 0.0, "joints": 1.0, "contrast": 0.4,
 					"roughness": 0.92, "specular": 0.15})
 		"plaster":
-			return _surface("plaster", 1.6, {"dirt": 0.4, "streaks": 0.03, "blotches": 0.02, "contrast": 0.35, "saturation": 1.3,
+			return _surface("plaster", 1.6, {"dirt": 0.4, "streaks": 0.03, "blotches": 0.02, "contrast": 0.35, "saturation": 1.12, "repaint": 1.0,
 					"normal_strength": 0.6})
 		"stone":
 			return _surface("stone", 0.85, {"moss": 0.06, "normal_strength": 0.9, "saturation": 0.4,
@@ -52,7 +55,7 @@ static func make(slot: String) -> Material:
 		"brick":
 			return _surface("brick", 1.0, {"dirt": 0.5})
 		"timber":
-			return _surface("wood", 1.6, {"streaks": 0.3, "roughness": 0.75})
+			return _surface("wood", 1.6, {"streaks": 0.15, "roughness": 0.75, "boards": 0.17, "normal_strength": 0.35})
 		"cladding":
 			# halls and sheds: smooth panels with upright joints
 			return _surface("plaster", 2.0, {"joints": 1.1, "streaks": 0.05, "blotches": 0.03, "contrast": 0.25,

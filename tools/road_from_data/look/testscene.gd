@@ -75,14 +75,15 @@ func _headlights(camera: Camera3D) -> void:
 	for x: float in [-0.65, 0.65]:
 		var light := SpotLight3D.new()
 		light.light_color = Color(0.92, 0.95, 1.0)
-		light.light_energy = 14.0
-		light.spot_range = 45.0
-		light.spot_angle = 26.0
-		light.spot_attenuation = 0.7
+		light.light_energy = 11.0
+		light.spot_range = 60.0
+		light.spot_angle = 38.0
+		light.spot_attenuation = 0.8
+		light.spot_angle_attenuation = 2.6
 		light.light_specular = 0.2
 		camera.add_child(light)
 		light.position = Vector3(x, -0.7, -1.5)
-		light.rotation_degrees.x = -3.0
+		light.rotation_degrees = Vector3(-4.0, -signf(x) * 5.0, 0.0)
 
 
 func _geo(slot: String) -> Geo:

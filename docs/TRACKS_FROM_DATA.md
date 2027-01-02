@@ -269,6 +269,90 @@ Still looks fake: leaf clumps at the kerb are crisp and large, some lie on pavin
 there; halls are plain grey; ground around houses is flat and featureless; pale slopes read as plastic; long
 straight house shadows have hard corners; night has no falling rain.
 
+### Third round: what the real data needed
+
+![Round 4](previews/open_road/b14_round4.jpg)
+
+- **Bright slits across shadows** came from one-sided walls: drawing built surfaces double-sided closes the
+  shadow casters. A lower shadow bias did not help.
+- **Shoulder seam:** the asphalt edge and the ground now call the same gravel function in world space.
+- **Grey streets:** most walls that measure neutral grey are repainted in the shader from a palette by the
+  house's random value (`repaint`). This overrides the measurement on purpose: photos under a grey sky lose
+  colour, and the owner wants a varied street. About one house in five stays as measured.
+- **Broad vertical bands on walls** were the generator's vertex occlusion, which jumps between far apart
+  vertices; `UV2.y` is negative on hillside houses, so height does not help. Plaster takes only a hint of it.
+- **Pink banks** were the `pavement` slot, laid from grey aerial-photo areas onto slopes with the photo's tint.
+  The kit desaturates paving and grows grass where it is steep.
+
+### Look kit: how to work on it
+
+**Where things are.** Kit: `assets/tracks/_open_road/` (interface and mesh contract in its
+[README](../assets/tracks/_open_road/README.md)). Build and test tools: `tools/road_from_data/look/`.
+
+| Task | Command (from the repo root) |
+|---|---|
+| Rebuild textures, sky, signs, impostors (needs network, about 10 min) | `tools/road_from_data/look/build.sh <cache> <godot>` |
+| Import after editing kit files | `tools/road_from_data/look/reimport.sh <godot>` |
+| Fixed views of the B14 with numbers | `GODOT=<godot> tools/road_from_data/look/views.sh <out> day 2 12 1500 5900` |
+| Small test road (own houses, chase and night views) | `tools/road_from_data/look/render.sh <out> day driver,village <godot>` |
+| Comparison sheet | `tools/road_from_data/look/sheet.py out.jpg before.png after.png ...` |
+| What surface is this? | `<godot> --headless --path . --script res://tools/road_from_data/look/probe.gd -- <s> <from> <to>` |
+
+Spots that show the usual faults: `12` (start, forest), `1500` and `3791` (fields), `4200:5.5:0:1.4:-18`
+(shoulder, rail), `5700:3:0:2.5:35` and `5900` (village), `5900:3:0:1.7:-45` (yard, halls, banks).
+Without a GPU every run takes 1-5 minutes. Delete or ignore `.import` changes outside the kit.
+
+**Which file does what**
+
+| File | Does |
+|---|---|
+| `kit.gd` | the interface; variant choice per instance |
+| `batch.gd`, `manager.gd` | instances packed per 24 m cell, drawn with one MultiMesh per model and LOD; quality levels |
+| `plants.gd`, `props.gd` | meshes built by rule |
+| `shaders/road.gdshader` | asphalt, markings, wear, gravel edge, wet night with mirrored lamps |
+| `shaders/ground.gdshader` | verge, meadow, parcels, shoulder and yards, chosen by the vertex colour |
+| `shaders/gravel.gdshaderinc` | the shoulder gravel shared by road and ground |
+| `shaders/surface.gdshader` | every built slot: plaster repaint, boards, joints, banks, weathering |
+| `shaders/glass.gdshader` | interior mapping |
+| `shaders/foliage.gdshader`, `impostor.gdshader` | leaves and distant plants |
+| `lighting.gd`, `sun.gd`, `night.gd` | the three presets, shadow levels, lamp lights |
+
+**Tried and did not help**
+
+- Lowering `shadow_normal_bias` for the bright slits across shadows (the fix was double-sided walls).
+- Pushing walls inward in the shadow pass (`IN_SHADOW_PASS`) against bands on walls (the bands were the
+  generator's vertex occlusion).
+- A height rule on that occlusion: `UV2.y` is negative on hillside houses.
+- AgX tone mapping: it washes the measured house colours to grey.
+- Asphalt scans that contain cracks: they repeat visibly.
+- Hand-lofted parked cars: they look low-poly; the game's own saloon is used near the road.
+- Fixed `visibility_range` LODs on large chunks: near plants turned into impostors or vanished.
+
+**Known limits**
+
+- Measured on a software GPU only. No phone, nothing judged in motion (LOD and cell switches unseen).
+- HIGH targets are 400k visible / 150k shadow triangles. Most views are 200-350k / 20-110k;
+  **s = 12 is over, at 428k / 167k**. Draw calls 46-91, texture memory about 148 MB.
+- The plaster repaint overrides measured greys on purpose. One house in five stays as measured.
+- The headlights in the test road are a stand-in; the car's own belong to the driving package.
+- `night_rain` is ready in the kit but not selectable for the B14 in the game.
+
+**Open faults, worst first** (coordinator and UX, after #117; "generator" = track package)
+
+1. Right of the start the ground is a bare, smooth dark brown and grey-blue area that reads as water or a
+   hole; tufts float on it. Needs a leaf and soil texture (kit: forest floor) and a check of the mesh (generator).
+2. The shoulder is one wide, even strip. In villages it should be narrow or absent in front of the kerb.
+3. A black vertical slit where two parts of a house meet (the yellow house at s = 5900).
+4. Walls are flat and clean: dirt at the base, downpipes, sills, more window types.
+5. Log fences look like a ranch: use German garden fences, hedges and low walls.
+6. A thin dark line runs diagonally through the verge grass (probably a seam in the ground mesh).
+7. Pavements end as a cut slab.
+8. Meadow slopes are smooth: blades and colour patches near the road.
+9. Timber cladding on upper floors still reads weakly.
+10. Halls are plain boxes: profiled sheet, gates, roof edge, dirt at the base.
+11. Building shadows on the road have hard corners.
+12. Headlight cones need a real shape.
+
 ## 7. Working with few tokens
 
 - Write programs and run them. The two probes cost about 400,000 tokens together, almost all for writing, looking and fixing. Generating itself costs none.
