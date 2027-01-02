@@ -99,7 +99,14 @@ healthy() {
 		echo "::error::the app crashed or stopped responding"
 		exit 1
 	fi
-	adb shell pidof "$package" >/dev/null || { echo "::error::app is no longer running"; exit 1; }
+	if ! adb shell pidof "$package" >/dev/null; then
+		# Without this the log does not tell a crash from a kill for lack of memory.
+		echo "last messages about the app:"
+		adb logcat -d -b all | grep -E "$package|lowmemorykiller|lmkd|Fatal signal|DEBUG   |RACE_" | grep -v "netd\|Finsky" | tail -60 || true
+		adb shell cat /proc/meminfo | head -5 || true
+		echo "::error::app is no longer running"
+		exit 1
+	fi
 }
 wait_for() { # marker, polls of 5 s
 	for _ in $(seq "$2"); do
