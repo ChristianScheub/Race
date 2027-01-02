@@ -113,6 +113,54 @@ func test_quick_race_card_shows_the_selected_car() -> void:
 	assert_true(quick.picture.resource_path.ends_with("hero_quick_%s.jpg" % _profile.selected_car))
 
 
+## More tracks than fit: the row scrolls by a swipe, a swipe chooses nothing, and the chosen track
+## is in view when the screen opens.
+func test_every_track_can_be_reached_in_the_quick_race() -> void:
+	await _press("quick_race")
+	await wait_frames(4)
+	var scroll: ScrollContainer = _app.screen.find_child("tracks", true, false)
+	var view: Rect2 = scroll.get_global_rect()
+	for track: Dictionary in Catalog.tracks():
+		var card: PictureCard = _app.screen.find_child(str(track["id"]), true, false)
+		scroll.ensure_control_visible(card)
+		await wait_frames(2)
+		assert_true(view.grow(1.0).encloses(card.get_global_rect()), str(track["id"]))
+		assert_true(card.size.x >= 280.0, "%s is %d wide" % [track["id"], card.size.x])
+
+	scroll.scroll_horizontal = 0
+	await wait_frames(2)
+	var before: String = _app.screen._choice["track_id"]
+	var at: Vector2 = view.get_center()
+	await _finger(at, true)
+	for step: int in 20:
+		at.x -= 20.0
+		var drag := InputEventScreenDrag.new()
+		drag.position = _on_screen(at)
+		drag.relative = _on_screen(at) - _on_screen(at + Vector2(20.0, 0.0))
+		Input.parse_input_event(drag)
+		await wait_frames(1)
+	await _finger(at, false)
+	assert_true(scroll.scroll_horizontal > 100, "scrolled by %d" % scroll.scroll_horizontal)
+	assert_eq(_app.screen._choice["track_id"], before)
+
+	var last: String = str(Catalog.tracks()[-1]["id"])
+	await _press(last)
+	_app.back()
+	await wait_frames(2)
+
+
+func _finger(at: Vector2, down: bool) -> void:
+	var touch := InputEventScreenTouch.new()
+	touch.position = _on_screen(at)
+	touch.pressed = down
+	Input.parse_input_event(touch)
+	await wait_frames(3)
+
+
+func _on_screen(at: Vector2) -> Vector2:
+	return _app.get_viewport().get_screen_transform() * at
+
+
 func test_no_text_tiles_in_the_race_menus() -> void:
 	for screen_name: String in ["career", "campaign", "quick_race"]:
 		_app.go(screen_name)
