@@ -5,6 +5,7 @@ Programs that produce `../data/b14_sulzbach/`. No language model reads single ho
     export MAPILLARY_TOKEN=...            # never commit it
     export ROAD_ROUTE=route.json          # ../route.py output: ordered centre line
     export ROAD_CACHE=/some/folder        # downloads, outside the repository (about 983 MB)
+    export ROAD_NAME=b14_sulzbach         # output folder below ../data; one per section
     python3 furniture.py                  # furniture.json         (1 min)
     python3 tiles.py                      # LoD2, roof pixels, camera ground heights (30 min, mostly download)
     python3 walls.py                      # wall colour observations from street photos (20 to 40 min, 4 cores)
