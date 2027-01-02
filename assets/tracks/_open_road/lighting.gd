@@ -11,13 +11,14 @@ static func apply(track_root: Node3D, preset: String) -> Node3D:
 		track_root.remove_child(old)
 		old.queue_free()
 	var night := preset == "night_rain"
+	var sunny := preset == "day"
 	var holder := Node3D.new()
 	holder.name = NODE_NAME
 	track_root.add_child(holder)
 
 	var sky_material := ShaderMaterial.new()
 	sky_material.shader = load(DIR + "shaders/sky.gdshader")
-	sky_material.set_shader_parameter("photo", load(DIR + "tex/sky.jpg"))
+	sky_material.set_shader_parameter("photo", load(DIR + ("tex/sky_sunny.jpg" if sunny else "tex/sky.jpg")))
 	var sky := Sky.new()
 	sky.sky_material = sky_material
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
@@ -41,7 +42,6 @@ static func apply(track_root: Node3D, preset: String) -> Node3D:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 55.0
 	sun.directional_shadow_split_1 = 0.22
-	sun.shadow_blur = 2.4
 	sun.shadow_bias = 0.04
 	sun.shadow_normal_bias = 1.6
 
@@ -65,14 +65,34 @@ static func apply(track_root: Node3D, preset: String) -> Node3D:
 		env.glow_intensity = 0.7
 		env.glow_bloom = 0.06
 		env.glow_hdr_threshold = 0.9
+	elif sunny:
+		# broken cloud: a warm sun from the front left of the photographed one, cool light from the sky
+		sky_material.set_shader_parameter("energy", 1.05)
+		sky_material.set_shader_parameter("turn", 0.244)
+		sky_material.set_shader_parameter("haze", Color(0.7, 0.75, 0.8))
+		sun.light_color = Color(1.0, 0.945, 0.86)
+		sun.light_energy = 2.5
+		sun.shadow_opacity = 0.64
+		sun.rotation_degrees.x = -54.0
+		sun.shadow_blur = 1.8
+		env.ambient_light_energy = 0.95
+		env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+		env.tonemap_exposure = 1.0
+		env.tonemap_white = 5.0
+		env.fog_light_color = Color(0.66, 0.72, 0.8)
+		env.fog_density = 0.0008
+		env.adjustment_saturation = 1.02
 	else:
 		sky_material.set_shader_parameter("energy", 1.35)
-		sun.light_color = Color(1.0, 0.94, 0.85)
-		sun.light_energy = 1.45
-		env.ambient_light_energy = 1.15
-		env.tonemap_exposure = 1.2
-		env.tonemap_agx_contrast = 1.35
-		env.adjustment_saturation = 0.96
+		sun.light_color = Color(1.0, 0.95, 0.88)
+		sun.light_energy = 1.2
+		# an overcast sky throws no hard shadows
+		sun.shadow_opacity = 0.45
+		sun.shadow_blur = 3.0
+		env.ambient_light_energy = 1.2
+		env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+		env.tonemap_exposure = 1.0
+		env.tonemap_white = 5.0
 
 	var world := WorldEnvironment.new()
 	sun.set_script(load(DIR + "sun.gd"))
