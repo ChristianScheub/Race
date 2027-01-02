@@ -159,6 +159,20 @@ func test_touch_buttons_are_big_enough_and_movable() -> void:
 	assert_almost((before["throttle"] as Rect2).position.y - (after["throttle"] as Rect2).position.y, 30.0)
 
 
+func test_touch_buttons_follow_a_moved_cut_out() -> void:
+	var touch := TouchControls.new()
+	add_node(touch)
+	await wait_frames(2)
+	var before: Rect2 = touch.button_rects()["left"]
+	# As if the last layout had seen the cut-out somewhere else.
+	touch._laid_out_area = Rect2(80.0, 0.0, 100.0, 100.0)
+	touch._buttons["left"] = Vector3.ZERO
+	touch._fingers[0] = "left"
+	touch._process(1.0)
+	assert_eq(touch.button_rects()["left"], before)
+	assert_false(touch.is_down("left"))
+
+
 func test_touch_controls_can_be_mirrored() -> void:
 	var touch := TouchControls.new()
 	add_node(touch)
