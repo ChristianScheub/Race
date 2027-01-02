@@ -1,0 +1,120 @@
+extends Node3D
+## A long track built from open data (tools/road_from_data): the collision of the
+## whole course stays loaded, the picture comes in 250 m chunks around the camera.
+##
+## Materials and plant / furniture meshes come from the open road kit when it is
+## there, else from the plain stand-in beside this file.
+
+const KIT_PATH: String = "res://assets/tracks/_open_road/kit.gd"
+const STANDIN_PATH: String = "res://assets/tracks/b14_sulzbach/standin_kit.gd"
+const LOAD_M: float = 550.0
+const FREE_M: float = 700.0
+var quality: String = "high"
+
+var _kit: GDScript
+var _chunks: Array = []
+## Chunk index -> node, or null while it loads in the background.
+var _live: Dictionary = {}
+var _timer: float = 0.0
+
+
+func _ready() -> void:
+	_kit = load(KIT_PATH if ResourceLoader.exists(KIT_PATH) else STANDIN_PATH) as GDScript
+	var base: Node3D = (load(_folder().path_join("base.scn")) as PackedScene).instantiate()
+	add_child(base)
+	_chunks = base.get_meta("chunks")
+	# The picture at the start line is there before the first frame.
+	var at: Vector3 = _chunks[0]["origin"]
+	show_around(at)
+
+
+func _folder() -> String:
+	return (get_script() as Script).resource_path.get_base_dir()
+
+
+func _apply() -> void:
+	pass
+
+
+func _process(delta: float) -> void:
+	_timer -= delta
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	_collect()
+	if _timer > 0.0:
+		return
+	_timer = 0.25
+	var at: Vector3 = camera.global_position
+	for i: int in _chunks.size():
+		var near: float = _distance(i, at)
+		if near < LOAD_M and not _live.has(i):
+			ResourceLoader.load_threaded_request(_chunks[i]["path"])
+			_live[i] = null
+		elif near > FREE_M and _live.get(i) != null:
+			(_live[i] as Node).queue_free()
+			_live.erase(i)
+
+
+## Loads every chunk near `position` at once (start of a race, tests, checks).
+func show_around(position: Vector3, radius: float = LOAD_M) -> void:
+	for i: int in _chunks.size():
+		if _distance(i, position) < radius and _live.get(i) == null:
+			var scene: PackedScene
+			if _live.has(i):
+				scene = ResourceLoader.load_threaded_get(_chunks[i]["path"]) as PackedScene
+			else:
+				scene = load(_chunks[i]["path"]) as PackedScene
+			_place(i, scene)
+
+
+func loaded_chunks() -> Array:
+	return _live.keys().filter(func(i: int) -> bool: return _live[i] != null)
+
+
+## Distance on the ground to the chunk, from three points along it.
+func _distance(i: int, position: Vector3) -> float:
+	var a: Vector3 = _chunks[i]["origin"]
+	var b: Vector3 = _chunks[mini(i + 1, _chunks.size() - 1)]["origin"]
+	var flat := Vector3(position.x, 0.0, position.z)
+	var best: float = INF
+	for t: float in [0.0, 0.5, 1.0]:
+		var p: Vector3 = a.lerp(b, t)
+		best = minf(best, flat.distance_to(Vector3(p.x, 0.0, p.z)))
+	return best
+
+
+func _collect() -> void:
+	# One chunk per frame: building its instances takes a few milliseconds.
+	for i: int in _live:
+		if _live[i] == null and ResourceLoader.load_threaded_get_status(_chunks[i]["path"]) \
+				== ResourceLoader.THREAD_LOAD_LOADED:
+			_place(i, ResourceLoader.load_threaded_get(_chunks[i]["path"]) as PackedScene)
+			return
+
+
+func _place(i: int, scene: PackedScene) -> void:
+	var node: Node3D = scene.instantiate()
+	node.name = "Chunk%03d" % i
+	node.position = _chunks[i]["origin"]
+	for child: Node in node.get_children():
+		var mesh: ArrayMesh = (child as MeshInstance3D).mesh
+		for s: int in mesh.get_surface_count():
+			mesh.surface_set_material(s, _kit.material(mesh.surface_get_name(s)))
+	var items: Array = []
+	for group: Array in node.get_meta("instances"):
+		_unpack(items, group[0], group[1], group[2])
+	add_child(node)
+	_kit.add_instances(node, items)
+	_live[i] = node
+
+
+## `data`: x y z yaw scale r g b per instance, relative to the chunk.
+func _unpack(items: Array, kind: String, data: PackedFloat32Array, texts: Array) -> void:
+	for i: int in data.size() / 8:
+		var k: int = i * 8
+		var item: Dictionary = {"kind": kind, "position": Vector3(data[k], data[k + 1], data[k + 2]),
+				"yaw": rad_to_deg(data[k + 3]), "scale": data[k + 4], "tint": Color(data[k + 5], data[k + 6], data[k + 7])}
+		if i < texts.size() and not str(texts[i]).is_empty():
+			item["text"] = texts[i]
+		items.append(item)

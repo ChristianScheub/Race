@@ -5,6 +5,22 @@ and a comparison with a real street photo. No language model, no hand placement.
 
 **Read [`docs/TRACKS_FROM_DATA.md`](../../docs/TRACKS_FROM_DATA.md) first**: goal, findings, known faults and the plan.
 
+## Building a drivable track
+
+    pip install numpy pillow scipy shapely pyarrow
+    GODOT=/path/to/godot python3 build_track.py            # --config configs/b14_sulzbach.json
+
+One command: downloads (cached, raw files deleted tile by tile), generates, packs into
+`assets/tracks/<id>/`, writes `data/tracks/<id>.json` and runs `check_track.py`. About 3 minutes with a
+filled cache; the first run downloads about 2 GB. Measured data in `data/<id>/` (`furniture.json`,
+`attributes.json`) is used when present.
+
+- `prepare.py` corridor cache · `trackgen/` generator · `godot_pack/pack.gd` chunk scenes
+- `check_track.py` checks by program · `contact_sheet.py` many driver views in one picture ·
+  `menu_pictures.py` card and menu panorama · AI race: `tests/tracks/race_b14.gd`
+
+Everything below describes the older one-spot probe (`build.py`).
+
 ## Requirements
 - Python 3 with `numpy` and `Pillow`; `pyarrow` for `route.py`
 - Godot 4.8 (`--godot` or environment variable `GODOT`) with Vulkan. On Linux without a display also `xvfb-run` and `mesa-vulkan-drivers`

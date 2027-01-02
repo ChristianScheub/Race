@@ -2,7 +2,7 @@ extends SceneTree
 ## Ray casts and visibility counts on the packed track, called by check_track.py.
 ##   godot --headless --path . --script res://tools/road_from_data/godot_pack/check.gd -- <track id> <out.json>
 
-const LANES: Array = [-4.6, -2.5, 0.0, 2.5, 4.6]
+const LANES: Array = [-5.1, -2.7, 0.0, 2.7, 5.1]
 const FOV_DEG: float = 70.0
 const ASPECT: float = 19.5 / 9.0
 
@@ -71,7 +71,7 @@ func _run() -> void:
 				var wall: Dictionary = space.intersect_ray(ray)
 				if wall.is_empty():
 					report["holes"].append([s, side])
-				elif (wall["position"] as Vector3 - eye).length() < 4.95:
+				elif (wall["position"] as Vector3 - eye).length() < 5.45:
 					report["blocked"].append([s, side * (wall["position"] as Vector3 - eye).length(),
 							str((wall["collider"] as Node).name)])
 	report.merge(_visible(world, line))

@@ -16,12 +16,14 @@ func _run() -> void:
 	race.set("config", {"track_id": TRACK, "car_id": "lumo", "color": "#c8102e", "mode": "sprint",
 			"opponents": 7, "difficulty": "medium", "autopilot": true})
 	root.add_child(race)
-	var ticks: int = 0
 	var next_report: float = 60.0
 	var rules: RaceRules = race.get("rules")
+	var player: Racer = race.get("player")
 	while rules.time < LIMIT_S and not rules.over:
 		await physics_frame
-		ticks += 1
+		# The game ends a race shortly after the player; here everyone has to arrive.
+		if player.finished:
+			race.set("_end_left", 1000.0)
 		if rules.time > next_report:
 			next_report += 60.0
 			var line: String = "t=%.0f s" % rules.time
@@ -40,7 +42,6 @@ func _run() -> void:
 			fallen += 1
 		print("%-8s finished=%s time=%.1f resets=%d" % [racer.name, racer.finished, racer.finish_time,
 				racer.driver.resets])
-	var player: Racer = race.get("player")
 	var ok: bool = finished == rules.racers.size() and fallen == 0
 	print("RACE_B14 %s: %d of %d finished in %.0f s, %d resets, length %.0f m" % [
 			"ok" if ok else "FAILED", finished, rules.racers.size(), rules.time, resets, rules.finish_distance])

@@ -51,7 +51,7 @@ def main():
     floating, buried = [], []
     for poly, ground, zmin, kind in d["footprints"]:
         dist = race.distance(poly)
-        if dist < 5.2:
+        if dist < 5.7:
             inside.append(round(float(dist), 2))
         # zmin: where the built walls really start
         if zmin - ground > 0.8:
@@ -64,10 +64,10 @@ def main():
     check("buildings sunk > 4.5 m (< 3 %)", len(buried) < 0.03 * n, "%d of %d, worst %.1f m" % (len(buried), n, max(buried, default=0)))
     trees = np.array([(it[1], it[2]) for it in d["items"] if it[0] in TREES])
     dist = shapely.distance(shapely.points(trees), race)
-    check("trees or bushes inside the corridor", (dist >= 5.6).all(), int((dist < 5.6).sum()))
+    check("trees or bushes inside the corridor", (dist >= 6.1).all(), int((dist < 6.1).sum()))
     solid = np.array([(it[1], it[2]) for it in d["items"] if it[0] not in ("grass", "fence", "guard_rail")])
     dist = shapely.distance(shapely.points(solid), race)
-    check("props inside the corridor", (dist >= 5.3).all(), int((dist < 5.3).sum()))
+    check("props inside the corridor", (dist >= 5.8).all(), int((dist < 5.8).sum()))
 
     out = a.build + "/godot_report.json"
     if os.path.exists(out):

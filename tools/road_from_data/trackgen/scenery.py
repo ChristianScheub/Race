@@ -15,7 +15,7 @@ import geodata
 from .mesh import linear
 from .road import HALF, RURAL_BARRIER, chunk_of
 
-NOMINAL = {"tree_broad": 10.0, "tree_conifer": 12.0, "bush": 1.5}
+NOMINAL = {"tree_broad": 12.0, "tree_conifer": 14.0, "bush": 2.0}  # sizes of the kit meshes at scale 1
 CAR_PAINT = ["#b9bcc0", "#b9bcc0", "#e8e8e6", "#e8e8e6", "#1c1e22", "#1c1e22", "#55585d", "#23406a", "#8c2722",
              "#2f5844", "#c9b48a"]
 WHITE = (1.0, 1.0, 1.0)
@@ -168,13 +168,13 @@ class Scenery:
         green, rgb = self.green(pts)
         keep = green & (dist < 90) & self.clear_of_road(pts, 0.8) & (self.rng.random(len(pts)) < 0.6)
         for p, hh in zip(pts[keep], ndsm[jj, ii][keep]):
-            self.add("bush", *p, yaw=self.rng.uniform(0, 6.3), scale=float(np.clip(hh / 1.5, 0.6, 2.0)))
+            self.add("bush", *p, yaw=self.rng.uniform(0, 6.3), scale=float(np.clip(hh / NOMINAL["bush"], 0.5, 1.6)))
 
         # grass tufts along the verges
         n = len(line)
         for side in (-1, 1):
-            idx = self.rng.integers(0, n, int(line.s[-1] * 1.1))
-            off = side * (self.surf.edge[idx] + self.rng.uniform(0.15, 4.5, len(idx)) ** 1.0)
+            idx = self.rng.integers(0, n, int(line.s[-1] * 0.45))
+            off = side * (self.surf.edge[idx] + self.rng.uniform(0.7, 4.5, len(idx)))
             pts = line.xy[idx] + line.right[idx] * off[:, None] + line.dir[idx] * self.rng.uniform(-1, 1, (len(idx), 1))
             green, _ = self.green(pts)
             ok = green & self.clear_of_road(pts, 0.2, 0.15) & ~line.bridge[idx]
@@ -206,7 +206,7 @@ class Scenery:
                 elif mouth:
                     _, p = self.along(s, side * (surf.barrier[i] + 0.15))
                     self.add("fence", p[0], p[1], heading_yaw(line.dir[i]), z=p[2])
-                    s += 2.5
+                    s += 2.0
                     continue
                 elif not surf.town[i]:
                     _, p = self.along(s, side * (RURAL_BARRIER + 0.15))
@@ -231,25 +231,41 @@ class Scenery:
         self.measured(measured)
 
     def measured(self, items):
-        """furniture.json from measured data: nearest sensible place outside the corridor."""
+        """furniture.json from measured data: nearest sensible place outside the corridor.
+
+        `heading` is the compass direction the front faces (sign face, lamp arm)."""
         if not items:
             return
         pts = np.array([(f["e"], f["n"]) for f in items])
         i, s, lat = self.line.project(pts)
+        placed = {}
         for f, k, off, ss, p in zip(items, i, lat, s, pts):
-            if abs(off) > 60 or not -5 < ss < self.line.s[-1] + 5:
+            kind = f["kind"]
+            if abs(off) > (25 if kind == "bin" else 60) or not -5 < ss < self.line.s[-1] + 5:
                 continue
-            edge = self.surf.barrier[k] + 0.35
+            edge = self.surf.barrier[k] + (1.5 if kind == "power_pole" else 0.75)
             z = None
             if abs(off) < edge:
                 off = math.copysign(edge, off if off else 1.0)
                 q = self.line.at(k, off)
                 p, z = q[:2], q[2]
-            if f["kind"] == "lamp":
-                yaw = heading_yaw(-math.copysign(1.0, off) * self.line.right[k])
-            else:  # the readable face looks at the driver coming towards it
+            # one pole for signs mounted together, and no crowds of detections of one object
+            gap = {"traffic_light": 5.0, "lamp": 8.0, "bin": 3.0}.get(kind, 2.5)
+            near = placed.setdefault(kind, [])
+            if any(math.hypot(*(p - q)) < gap for q in near):
+                continue
+            near.append(p)
+            face = None
+            if f.get("heading") is not None:
+                h = math.radians(f["heading"])
+                face = np.array([math.sin(h), math.cos(h)])
+            if kind == "lamp":
+                yaw = heading_yaw(face if face is not None else -math.copysign(1.0, off) * self.line.right[k])
+            elif face is not None and kind not in ("bin", "power_pole"):
+                yaw = heading_yaw(-face)
+            else:
                 yaw = heading_yaw(self.line.dir[k])
-            self.add(f["kind"], p[0], p[1], yaw, z=z)
+            self.add(kind, p[0], p[1], yaw, z=z)
 
     def parked_cars(self):
         """Unbranded parked cars on paved yards beside houses, bins next to garages."""
@@ -299,5 +315,5 @@ def load_measured(folder):
         if e is None and "lat" in f:
             e, n = (float(v) for v in geodata.utm32(f["lat"], f["lon"]))
         if kind in known and e is not None:
-            out.append({"kind": kind, "e": float(e), "n": float(n)})
+            out.append({"kind": kind, "e": float(e), "n": float(n), "heading": f.get("heading")})
     return out

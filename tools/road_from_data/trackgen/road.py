@@ -11,12 +11,12 @@ from scipy.spatial import Delaunay, cKDTree
 from .line import STEP, resample, smooth
 from .mesh import hexlin, linear
 
-HALF = 5.0            # half width of the asphalt: 10 m drivable everywhere
-MARK = 4.35           # half width between the edge lines
-TOWN_BARRIER = 5.35   # invisible wall just behind the kerb face
-RURAL_BARRIER = 5.9
-TOWN_EDGE = 7.0       # outer edge of the pavement
-RURAL_EDGE = 6.2      # outer edge of the gravel shoulder
+HALF = 5.5            # half width of the asphalt: 11 m drivable everywhere, as wide as the Alpine pass
+MARK = 4.6            # half width between the edge lines
+TOWN_BARRIER = 5.85   # invisible wall just behind the kerb face
+RURAL_BARRIER = 6.4
+TOWN_EDGE = 7.5       # outer edge of the pavement
+RURAL_EDGE = 6.7      # outer edge of the gravel shoulder
 KERB = 0.12
 CHUNK_M = 250.0
 SIDE_WIDTH = {"primary": 7.5, "secondary": 7.0, "tertiary": 6.5, "unclassified": 5.5, "residential": 5.5,
@@ -251,7 +251,7 @@ class Surfaces:
         line, m, n = self.line, self.m, len(self.line)
         i = np.arange(n - 1)
         chunks = np.array([chunk_of(s) for s in line.s[:-1]])
-        cols = [-HALF, -MARK, -2.4, 0.0, 2.4, MARK, HALF]
+        cols = [-HALF, -MARK, -2.5, 0.0, 2.5, MARK, HALF]
         junction = ~(self.keep[-1] & self.keep[1])
         tight = np.abs(line.curvature[:-1]) > 1 / 130.0
         code = np.where(junction & self.town[:-1], 2, np.where(tight, 1, 0)).astype(float)

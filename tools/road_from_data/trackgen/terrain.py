@@ -87,7 +87,7 @@ def build(line, surf, data, m, buildings_union):
     rgb = np.where(rgb.sum(1, keepdims=True) < 5, np.array([90, 100, 60.0]), rgb)
     grey = rgb.mean(1, keepdims=True)
     rgb = grey + (rgb - grey) * 0.9
-    col = np.clip(linear(rgb) * 0.92, 0.01, 0.8)
+    col = np.clip(linear(rgb) * 0.68, 0.01, 0.6)
     ao = np.ones(len(pts))
     if buildings_union is not None:
         d = shapely.distance(shapely.points(pts), buildings_union)

@@ -9,6 +9,7 @@ import numpy as np
 import shapely
 from shapely.ops import unary_union
 
+import geodata
 import prepare
 from trackgen import houses as H
 from trackgen import line as L
@@ -207,6 +208,14 @@ def write_track_json(cfg, line, frame, start_s, finish_s):
         json.dump(track, f, ensure_ascii=False, separators=(",", ":"))
 
 
+def place_name(cfg, e, n):
+    """The nearest town of the configuration, for the yellow town signs."""
+    def dist(p):
+        x, y = geodata.utm32(p[1], p[2])
+        return math.hypot(float(x) - e, float(y) - n)
+    return min(cfg.get("places", [["", 0, 0]]), key=dist)[0]
+
+
 def export(cfg, out, line, frame, m, items, surf):
     """One binary per chunk for the Godot packer: indexed vertices, collision faces, instances."""
     shutil.rmtree(out + "/chunks", ignore_errors=True)
@@ -256,7 +265,10 @@ def export(cfg, out, line, frame, m, items, surf):
         arr = np.array([it[1:] for it in its], np.float64)
         pos = frame.g(arr[:, :3]) - np.array(chunks[c]["origin"])
         rec = np.column_stack([pos, arr[:, 3:]]).astype(np.float32)  # x y z yaw scale r g b
-        chunks[c]["instances"].append({"kind": key[0], "count": len(its), "off": put(c, np.ascontiguousarray(rec))})
+        group = {"kind": key[0], "count": len(its), "off": put(c, np.ascontiguousarray(rec))}
+        if key[0] == "sign_town":
+            group["texts"] = [place_name(cfg, it[1], it[2]) for it in its]
+        chunks[c]["instances"].append(group)
     for c, chunk in enumerate(chunks):
         open("%s/chunks/%03d.bin" % (out, c), "wb").write(bytes(blobs[c]))
     walls = []
