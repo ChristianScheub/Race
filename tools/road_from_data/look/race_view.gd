@@ -3,6 +3,7 @@ extends SceneTree
 ## Usage: xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-method mobile \
 ##   --audio-driver Dummy --resolution 1600x900 --script res://tools/road_from_data/look/race_view.gd \
 ##   --fixed-fps 60 -- <track id> <out dir> <day|night> <s in metres>...
+## Environment: OPPONENTS = cars on the grid beside the player's (default 0).
 
 
 func _initialize() -> void:
@@ -13,13 +14,22 @@ func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var race: Node3D = (load("res://scenes/race/race.tscn") as PackedScene).instantiate()
 	race.set("config", {"track_id": args[0], "night": args[2] == "night", "mode": "sprint",
-			"opponents": 0, "autopilot": false})
+			"opponents": int(OS.get_environment("OPPONENTS")), "autopilot": false})
 	root.add_child(race)
 	var number := 0
 	for spot: String in args.slice(3):
 		var player: RefCounted = race.get("player")
 		var pose: Transform3D = AiDriver.pose_on_track(race.get("path"), float(spot))
 		player.get("vehicle").call("reset_to", pose)
+		# any opponents drive just ahead, left and right, so that their lamps are in the picture
+		var path: TrackPath = race.get("path")
+		var ahead := 0
+		for racer: RefCounted in race.get("rules").get("racers"):
+			if racer != player:
+				var other: Transform3D = AiDriver.pose_on_track(path, float(spot) + 11.0 + ahead * 9.0)
+				other.origin += other.basis.x * (2.4 if ahead % 2 == 0 else -2.4)
+				racer.get("vehicle").call("reset_to", other)
+				ahead += 1
 		for node: Node in race.find_children("*", "Node3D", true, false):
 			if node.has_method("show_around"):
 				node.call("show_around", pose.origin)

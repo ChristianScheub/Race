@@ -59,6 +59,10 @@ func _ready() -> void:
 		TrackWorld.set_night(world)
 	_spawn_field()
 	_spawn_player_parts()
+	if config["night"]:
+		for child: Node in get_children():
+			if child.has_method("get_visuals"):
+				TrackWorld.glow_headlamps(child.get_visuals())
 	# Only the player's car lights the road: every further lamp costs the phone dearly.
 	if config["night"] and player.vehicle.has_method("get_visuals"):
 		player.vehicle.get_visuals().set_headlights(true)

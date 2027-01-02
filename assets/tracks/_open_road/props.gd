@@ -274,13 +274,16 @@ static func set_preset(preset: String) -> void:
 			var m: StandardMaterial3D = _materials[name]
 			m.emission_energy_multiplier = (6.0 if name == "lamp_lens" else 3.0) if night \
 					else (0.0 if name == "lamp_lens" else 1.2)
+	if _materials.has("reflector"):
+		# marker posts flash back at night
+		(_materials["reflector"] as StandardMaterial3D).emission_energy_multiplier = 4.5 if night else 0.2
 	for name: String in ["board_red", "board_white"]:
 		if _materials.has(name):
 			# reflective sheeting, like the signs
-			(_materials[name] as StandardMaterial3D).emission_energy_multiplier = 0.08 if night else 0.0
+			(_materials[name] as StandardMaterial3D).emission_energy_multiplier = 0.5 if night else 0.0
 	if _materials.has("sign_face"):
 		# retroreflective sheeting: signs stay readable at night
-		(_materials["sign_face"] as ShaderMaterial).set_shader_parameter("glow", 0.05 if night else 0.0)
+		(_materials["sign_face"] as ShaderMaterial).set_shader_parameter("glow", 0.75 if night else 0.0)
 
 
 static func mesh(kind: String, lod: int, variant: int) -> Mesh:
@@ -386,12 +389,14 @@ static func _sign(result: ArrayMesh, kind: String, variant: int) -> void:
 uniform sampler2D faces : source_color, filter_linear_mipmap_anisotropic;
 uniform float glow = 0.0; // retroreflective sheeting at night
 void fragment() {
+	// it throws the headlights straight back: bright when seen face on, fading with distance
+	float back = smoothstep(0.55, 0.95, dot(NORMAL, VIEW)) / (1.0 + pow(length(VERTEX) / 70.0, 2.0));
 	vec4 c = texture(faces, UV);
 	ALBEDO = c.rgb;
 	ALPHA = c.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	ROUGHNESS = 0.4;
-	EMISSION = c.rgb * glow;
+	EMISSION = c.rgb * glow * back;
 }"""
 		var made := ShaderMaterial.new()
 		made.shader = face_shader
