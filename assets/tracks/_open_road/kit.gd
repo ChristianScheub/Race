@@ -77,6 +77,9 @@ static func add_instances(parent: Node3D, instances: Array, _chunk: float = 0.0)
 		var at: Vector3 = item["position"]
 		var size: float = float(item.get("scale", 1.0))
 		var pick: int = posmod(hash(Vector3i((at * 10.0).round())), variants(kind))
+		# one kind of garden fence along a plot, not a mix of all of them
+		if kind == "fence":
+			pick = posmod(hash(Vector2i((Vector2(at.x, at.z) / 40.0).floor())), variants(kind))
 		# small grass is the mown verge
 		if kind == "grass" and size < 0.85:
 			pick = 0

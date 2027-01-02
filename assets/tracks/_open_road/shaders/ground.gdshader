@@ -1,4 +1,6 @@
 shader_type spatial;
+// both faces: parts of the generated terrain are wound the wrong way round and would be holes
+render_mode cull_disabled;
 // Everything that is not built: verge and meadow, bare soil, gravel. Which of them is chosen by
 // the measured colour of the mesh; the scans give the grain. UV metres.
 
@@ -95,10 +97,59 @@ void fragment() {
 	// mown strips and field boundaries in the meadows
 	float strip = floor((p.x * 0.8 + p.y * 0.6) / 5.5);
 	colour *= 1.0 + (fract(sin(strip * 12.9) * 437.5) - 0.5) * 0.14 * greenness * smoothstep(8.0, 30.0, length(VERTEX));
+	float dist = length(VERTEX);
+	float close_up = 1.0 - smoothstep(14.0, 34.0, dist);
+	// meadow close to the road: clumps of herbs, clover and flowers
+	float sward = smoothstep(0.6, 1.0, greenness) * (1.0 - field * 0.6);
+	if (sward > 0.0) {
+		vec4 tuft = texture(wear_map, p / 1.7 + 0.53);
+		colour = mix(colour, colour * vec3(0.52, 0.72, 0.42), smoothstep(0.56, 0.72, tuft.g) * sward);
+		colour = mix(colour, colour * vec3(1.35, 1.22, 0.75), smoothstep(0.58, 0.76, tuft.b) * sward * 0.8);
+		float drift = smoothstep(0.55, 0.7, texture(wear_map, p / 13.0 + 0.71).g) * sward * close_up;
+		if (drift > 0.0) {
+			vec2 at = p / 0.11;
+			float one = fract(sin(dot(floor(at), vec2(12.99, 78.23))) * 43758.5453);
+			float dot_mask = 1.0 - smoothstep(0.16, 0.36, length(fract(at) - 0.5));
+			vec3 bloom = fract(one * 7.3) < 0.55 ? vec3(0.62, 0.62, 0.55) : vec3(0.75, 0.52, 0.03);
+			colour = mix(colour, bloom, dot_mask * step(0.86, one) * drift);
+		}
+	}
+	// forest floor: fallen leaves over dark humus, moss cushions and roots
+	vec3 litter = vec3(0.0);
+	float wood = 1.0 - smoothstep(0.006, 0.02, distance(base, vec3(0.042, 0.068, 0.028)));
+	if (wood > 0.0) {
+		litter = texture(soil_map, p / 1.6).rgb * vec3(0.23, 0.165, 0.09);
+		vec2 at = p / 0.13 + (texture(wear_map, p / 0.9).bg - 0.5) * 2.5;
+		float one = fract(sin(dot(floor(at), vec2(39.35, 11.13))) * 43758.5453);
+		vec2 leaf = fract(at) - 0.5;
+		leaf = mat2(vec2(cos(one * 20.0), sin(one * 20.0)), vec2(-sin(one * 20.0), cos(one * 20.0))) * leaf;
+		float shape = 1.0 - smoothstep(0.35, 0.45, length(leaf * vec2(1.0, 1.9)));
+		vec3 brown = mix(vec3(0.13, 0.062, 0.022), vec3(0.27, 0.19, 0.055), fract(one * 5.7));
+		litter = mix(litter, brown * (0.7 + 0.6 * fract(one * 13.1)), shape * step(0.35, one) * close_up);
+		litter = mix(litter, vec3(0.115, 0.078, 0.033), step(0.35, one) * 0.35 * (1.0 - close_up));
+		float moss = smoothstep(0.55, 0.7, mid.g * 0.6 + texture(wear_map, p / 2.7).b * 0.5);
+		litter = mix(litter, vec3(0.05, 0.095, 0.018) * (0.6 + 1.6 * texture(wear_map, p / 0.4).a * scan.g * 0.6), moss);
+		float green = smoothstep(0.48, 0.66, texture(wear_map, p / 4.4 + 0.19).g);
+		litter = mix(litter, grass * 0.85, green * 0.75);
+		float root = texture(wear_map, p / 3.3 + (large.bg - 0.5) * 0.4).r;
+		litter = mix(litter, vec3(0.085, 0.052, 0.028), smoothstep(0.25, 0.6, root) * 0.8);
+		colour = mix(colour, litter * (0.48 + 0.4 * large.b), wood);
+	}
+	// the generator's gravel strip (its own colour, UV.x = metres from the centre line): grass grows
+	// into it from outside, so that the edge is broken and no even band is left
+	float strip_here = 1.0 - smoothstep(0.004, 0.012, distance(base, vec3(0.107, 0.097, 0.102)));
+	if (strip_here > 0.0) {
+		float reach = UV.x - 5.9 + (texture(wear_map, p / 2.3).g - 0.5) * 2.2 + (texture(wear_map, p / 0.61).a - 0.5) * 0.7;
+		colour = mix(colour, scan * grass_tint * (0.7 + 0.6 * mid.b), smoothstep(-0.12, 0.12, reach) * strip_here);
+	}
 	ALBEDO = colour * mix(0.45, 1.0, COLOR.a) * mix(1.0, 0.6, wetness);
 	AO = COLOR.a;
 	ROUGHNESS = mix(0.95, 0.55, wetness);
 	SPECULAR = 0.2;
+	// the mesh normals point up, whatever the winding says
+	if (!FRONT_FACING) {
+		NORMAL = -NORMAL;
+	}
 	vec3 t;
 	vec3 b;
 	uv_frame(VERTEX, p, NORMAL, t, b);

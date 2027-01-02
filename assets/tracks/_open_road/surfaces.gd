@@ -48,12 +48,13 @@ static func make(slot: String) -> Material:
 					"roughness": 0.92, "specular": 0.15})
 		"plaster":
 			return _surface("plaster", 1.6, {"dirt": 0.4, "streaks": 0.03, "blotches": 0.02, "contrast": 0.35, "saturation": 1.12, "repaint": 1.0,
-					"normal_strength": 0.6})
+					"normal_strength": 0.9})
 		"stone":
 			return _surface("stone", 0.85, {"moss": 0.06, "normal_strength": 0.9, "saturation": 0.4,
-					"contrast": 0.7})
+					"contrast": 0.7, "rendered": 0.75, "plaster_map": _tex("plaster_albedo.jpg")})
 		"brick":
-			return _surface("brick", 1.0, {"dirt": 0.5})
+			return _surface("brick", 1.0, {"dirt": 0.5, "contrast": 0.8, "saturation": 0.85, "rendered": 0.7,
+					"plaster_map": _tex("plaster_albedo.jpg")})
 		"timber":
 			return _surface("wood", 1.6, {"streaks": 0.15, "roughness": 0.75, "boards": 0.17, "normal_strength": 0.35})
 		"cladding":
@@ -62,7 +63,7 @@ static func make(slot: String) -> Material:
 					"roughness": 0.6, "normal_strength": 0.2})
 		"roof_tile":
 			return _surface("roof", 2.2, {"moss": 0.4, "streaks": 0.2, "dirt": 0.0, "roughness": 0.78,
-					"normal_strength": 1.4, "blotches": 0.16, "saturation": 1.0})
+					"normal_strength": 1.8, "blotches": 0.16, "saturation": 1.0, "courses": 0.32})
 		"roof_flat":
 			return _surface("gravel", 2.0, {"streaks": 0.0, "dirt": 0.0, "moss": 0.2})
 		"concrete":
