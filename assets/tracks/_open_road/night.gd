@@ -81,7 +81,8 @@ func _process(_delta: float) -> void:
 		return
 	# chunks come and go: collect the lamps again now and then
 	_count += 1
-	if _count % 30 == 0:
+	# ... and at once after a jump (restart, reset to the road)
+	if _count % 30 == 0 or camera.global_position.distance_squared_to(_last) > 2500.0:
 		lamps = manager.call("lamps")
 		_last = Vector3(INF, INF, INF)
 	if camera.global_position.distance_squared_to(_last) < 9.0:
