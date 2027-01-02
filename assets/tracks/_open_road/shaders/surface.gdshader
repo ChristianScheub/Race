@@ -72,9 +72,12 @@ void fragment() {
 		vec4 clumps = texture(wear_map, UV * 0.37);
 		colour = mix(colour, vec3(0.062, 0.082, 0.03) * (0.55 + clumps.a * 0.6 + large.b * 0.5), steep);
 	}
-	float open = mix(0.4, 1.0, COLOR.a);
+	// the generator's occlusion jumps between the far apart vertices of a plaster wall and would show
+	// as broad bands, so plaster takes only a hint of it
+	float occlusion = mix(1.0, COLOR.a, repaint > 0.0 ? 0.15 : 1.0);
+	float open = mix(0.4, 1.0, occlusion);
 	ALBEDO = colour * open * mix(1.0, 0.65, wetness);
-	AO = COLOR.a;
+	AO = occlusion;
 	AO_LIGHT_AFFECT = 0.3;
 	ROUGHNESS = mix(roughness + (large.a - 0.5) * 0.1, roughness * 0.4, wetness);
 	SPECULAR = specular;

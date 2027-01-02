@@ -273,6 +273,8 @@ straight house shadows have hard corners; night has no falling rain.
 - **Grey streets:** most walls that measure neutral grey are repainted in the shader from a palette by the
   house's random value (`repaint`). This overrides the measurement on purpose: photos under a grey sky lose
   colour, and the owner wants a varied street. About one house in five stays as measured.
+- **Broad vertical bands on walls** were the generator's vertex occlusion, which jumps between far apart
+  vertices; `UV2.y` is negative on hillside houses, so height does not help. Plaster takes only a hint of it.
 - **Pink banks** were the `pavement` slot, laid from grey aerial-photo areas onto slopes with the photo's tint.
   The kit desaturates paving and grows grass where it is steep.
 
