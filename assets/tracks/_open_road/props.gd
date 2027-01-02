@@ -22,6 +22,53 @@ const PLATES: Dictionary = {"sign_town": ["town", 1.5, 1.85], "sign_town_end": [
 		"sign_way": ["way", 1.7, 2.1]}
 
 
+## Most plates on one post, the highest top edge of such a post and the lowest free edge, in metres.
+const STACK := 3
+const TOP_EDGE := 3.7
+const LOW_EDGE := 1.2
+## Height of the centre of the lowest plate in the sign mesh.
+const PLATE_AT := 2.25
+
+
+## Edge length of the square a sign of this cell is drawn into.
+static func size_of(cell: int) -> float:
+	var value: String = faces().find_key(float(cell))
+	if value.begins_with("warning--") or value.ends_with("yield"):
+		return 0.95
+	if value.begins_with("information--") or value.ends_with("priority-road") or value.ends_with("zone"):
+		return 0.66
+	return 0.75
+
+
+## Turns one sign instance into one per plate. item.text has one value per line, top to bottom. The
+## lowest plate stands on the post, the others continue it upwards; a tall stack starts lower, so that
+## its top stays at a usual height. Values without a picture are left out; nothing left = no sign.
+static func plates_of(item: Dictionary) -> Array:
+	var cells: Array[int] = []
+	for line: String in str(item.get("text", "")).split("\n", false):
+		var cell := face_of(line.strip_edges())
+		if cell >= 0 and cells.size() < STACK:
+			cells.append(cell)
+	if cells.is_empty():
+		return []
+	cells.reverse()  # from the lowest up
+	# centre of each plate above the centre of the lowest
+	var lifts: Array[float] = [0.0]
+	for i: int in range(1, cells.size()):
+		lifts.append(lifts[i - 1] + (size_of(cells[i - 1]) + size_of(cells[i])) * 0.5 + 0.03)
+	var top: float = PLATE_AT + lifts[-1] + size_of(cells[-1]) * 0.5
+	var bottom := PLATE_AT - size_of(cells[0]) * 0.5
+	var sink := clampf(top - TOP_EDGE, 0.0, maxf(bottom - LOW_EDGE, 0.0)) if cells.size() > 1 else 0.0
+	var result: Array = []
+	for i: int in cells.size():
+		var copy := item.duplicate()
+		copy["kind"] = "sign" if i == 0 else "sign_plate"
+		copy["variant"] = cells[i]
+		copy["position"] = (item["position"] as Vector3) + Vector3.UP * (lifts[i] - sink) * float(item.get("scale", 1.0))
+		result.append(copy)
+	return result
+
+
 ## value -> cell of the sign atlas.
 static func faces() -> Dictionary:
 	if _faces.is_empty():
@@ -37,7 +84,7 @@ static func face_of(value: String) -> int:
 
 
 static func variants(kind: String) -> int:
-	if kind in VALUE_SIGNS:
+	if kind in VALUE_SIGNS or kind == "sign_plate":
 		return faces().size()
 	match kind:
 		"bin":
@@ -57,7 +104,7 @@ static func lod_ranges(kind: String) -> Array:
 			return [[0.0, 130.0]]
 		"guard_rail":
 			return [[0.0, 160.0]]
-		"sign", "sign_round", "sign_triangle", "sign_rect", "sign_town", "sign_town_end", "sign_way":
+		"sign", "sign_plate", "sign_round", "sign_triangle", "sign_rect", "sign_town", "sign_town_end", "sign_way":
 			return [[0.0, 150.0]]
 	return [[0.0, 300.0]]
 
@@ -153,9 +200,8 @@ static func set_preset(preset: String) -> void:
 			m.emission_energy_multiplier = (6.0 if name == "lamp_lens" else 3.0) if night \
 					else (0.0 if name == "lamp_lens" else 1.2)
 	if _materials.has("sign_face"):
-		var face: StandardMaterial3D = _materials["sign_face"]
 		# retroreflective sheeting: signs stay readable at night
-		face.emission_energy_multiplier = 0.05 if night else 0.0
+		(_materials["sign_face"] as ShaderMaterial).set_shader_parameter("glow", 0.05 if night else 0.0)
 
 
 static func mesh(kind: String, lod: int, variant: int) -> Mesh:
@@ -167,7 +213,7 @@ static func mesh(kind: String, lod: int, variant: int) -> Mesh:
 			_lamp(result)
 		"traffic_light":
 			_traffic_light(result)
-		"sign", "sign_round", "sign_triangle", "sign_rect", "sign_town", "sign_town_end", "sign_way":
+		"sign", "sign_plate", "sign_round", "sign_triangle", "sign_rect", "sign_town", "sign_town_end", "sign_way":
 			_sign(result, kind, variant)
 		"guard_rail":
 			_guard_rail(result)
@@ -246,13 +292,26 @@ static func _traffic_light(result: ArrayMesh) -> void:
 ## Sign faces look towards +Z.
 static func _sign(result: ArrayMesh, kind: String, variant: int) -> void:
 	var g := Geo.new()
-	var face := _flat("sign_face", Color.WHITE, 0.4, 0.0, false, {
-			"albedo_texture": load(DIR + "tex/signs.png"),
-			"transparency": BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR,
-			"texture_filter": BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC,
-			"emission_enabled": true, "emission_texture": load(DIR + "tex/signs.png"),
-			"emission_energy_multiplier": 0.0, "emission_operator": BaseMaterial3D.EMISSION_OP_MULTIPLY,
-			"emission": Color.WHITE})
+	# its own shader: a StandardMaterial3D with alpha scissor got no light at all on the software
+	# Vulkan driver (black signs), this one is lit everywhere
+	if not _materials.has("sign_face"):
+		var face_shader := Shader.new()
+		face_shader.code = """shader_type spatial;
+uniform sampler2D faces : source_color, filter_linear_mipmap_anisotropic;
+uniform float glow = 0.0; // retroreflective sheeting at night
+void fragment() {
+	vec4 c = texture(faces, UV);
+	ALBEDO = c.rgb;
+	ALPHA = c.a;
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
+	ROUGHNESS = 0.4;
+	EMISSION = c.rgb * glow;
+}"""
+		var made := ShaderMaterial.new()
+		made.shader = face_shader
+		made.set_shader_parameter("faces", load(DIR + "tex/signs.png"))
+		_materials["sign_face"] = made
+	var face: ShaderMaterial = _materials["sign_face"]
 	var cell_index: int = variant
 	var size := 0.75
 	var height := 2.25
@@ -263,16 +322,11 @@ static func _sign(result: ArrayMesh, kind: String, variant: int) -> void:
 		height = PLATES[kind][2]
 		posts = [-0.5, 0.5]
 	else:
-		var value: String = faces().find_key(float(variant))
-		if value.begins_with("warning--"):
-			size = 0.95
-		elif value.ends_with("yield"):
-			size = 0.95
-			height = 2.2
-		elif value.begins_with("information--") or value.ends_with("priority-road") or value.ends_with("zone"):
-			size = 0.66
+		size = size_of(variant)
+	# a plate above another one only needs the piece of post down to it
+	var foot := height - size * 0.9 if kind == "sign_plate" else 0.0
 	for x: float in posts:
-		g.tube(Vector3(x, 0, -0.045), Vector3(x, height + size * 0.12, -0.045), 0.032, 0.032, 8, Color.WHITE,
+		g.tube(Vector3(x, foot, -0.045), Vector3(x, height + size * 0.12, -0.045), 0.032, 0.032, 8, Color.WHITE,
 				0.0, true)
 		# the two clamps that hold the plate
 		for y: float in [-0.14, 0.1]:
