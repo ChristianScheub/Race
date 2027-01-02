@@ -23,6 +23,7 @@ OPEN_EDGE = 7.9
 GRAVEL_EDGE = 6.4     # outer edge of the gravel shoulder; grass beyond
 KERB = 0.12
 CHUNK_M = 250.0
+SIDE_REACH_M = 200.0  # side roads end this far from the race road
 SIDE_WIDTH = {"primary": 7.5, "secondary": 7.0, "tertiary": 6.5, "unclassified": 5.5, "residential": 5.5,
               "living_street": 4.5, "service": 3.5, "pedestrian": 3.5, "track": 2.8}
 ASPHALT = linear([78, 79, 82])
@@ -134,44 +135,51 @@ class Network:
                 continue
             if any(t > 0.5 for a, b in flag_ranges(seg, "is_tunnel") for t in [b - a]):
                 continue
-            q = resample(p, 3.0) if total > 6 else p
-            if len(q) < 2:
+            whole = resample(p, 3.0) if total > 6 else p
+            if len(whole) < 2:
                 continue
-            frac = np.linspace(0, 1, len(q))
-            levels = np.array([level_at(seg, t) for t in frac])
-            width = None
-            for r in seg.get("width_rules") or []:
-                width = r["value"]
-            width = width or SIDE_WIDTH.get(cls, 4.0)
-            width = float(np.clip(width, 2.5, 11.0))
-            if seg["subtype"] == "rail":
-                width = 4.0
-            cross = race.intersection(ls)
-            if not cross.is_empty and levels.max() > 0:
-                # something passing above the race road
-                for pt in (cross.geoms if hasattr(cross, "geoms") else [cross]):
-                    t = ls.project(pt) / total
-                    if level_at(seg, t) > 0:
-                        _, s, _ = line.project(np.array(pt.coords[0][:2]))
-                        self.over.append({"s": float(s[0]), "at": np.array(pt.coords[0][:2]),
-                                          "dir": _dir_at(q, pt), "width": width, "rail": seg["subtype"] == "rail"})
-                continue
-            if seg["subtype"] == "rail" or (seg.get("road_flags") and levels.max() != 0):
-                continue
-            surface = (seg.get("road_surface") or [{}])[0].get("value") or ""
-            unpaved = cls == "track" or surface in ("gravel", "unpaved", "dirt", "ground", "compacted")
-            z = dgm(q[:, 0], q[:, 1]).astype(float)
-            if len(z) > 4:
-                z = smooth(z, np.ones(len(z)), 6.0)
-            i, s, lat = line.project(q)
-            z_race = line.height(s, np.clip(lat, -HALF, HALF))
-            w = np.clip((np.abs(lat) - 7.0) / 22.0, 0.0, 1.0)
-            end_gap = np.abs(s - np.clip(s, 0, line.s[-1]))
-            w = np.where(end_gap > 2, 1.0, w)
-            z = z_race * (1 - w) + z * w
-            if np.abs(lat).min() > 95:
-                continue
-            self.sides.append({"xy": q, "z": z, "width": width, "unpaved": unpaved, "class": cls})
+            near = race.distance(shapely.points(whole)) < SIDE_REACH_M
+            fractions = np.linspace(0, 1, len(whole))
+            starts = np.nonzero(np.diff(np.concatenate([[False], near, [False]]).astype(int)))[0]
+            for i0, i1 in zip(starts[::2], starts[1::2]):
+                if i1 - i0 < 2:
+                    continue
+                q = whole[i0:i1]
+                frac = fractions[i0:i1]
+                levels = np.array([level_at(seg, t) for t in frac])
+                width = None
+                for r in seg.get("width_rules") or []:
+                    width = r["value"]
+                width = width or SIDE_WIDTH.get(cls, 4.0)
+                width = float(np.clip(width, 2.5, 11.0))
+                if seg["subtype"] == "rail":
+                    width = 4.0
+                cross = race.intersection(ls)
+                if not cross.is_empty and levels.max() > 0:
+                    # something passing above the race road
+                    for pt in (cross.geoms if hasattr(cross, "geoms") else [cross]):
+                        t = ls.project(pt) / total
+                        if level_at(seg, t) > 0:
+                            _, s, _ = line.project(np.array(pt.coords[0][:2]))
+                            self.over.append({"s": float(s[0]), "at": np.array(pt.coords[0][:2]),
+                                              "dir": _dir_at(q, pt), "width": width, "rail": seg["subtype"] == "rail"})
+                    continue
+                if seg["subtype"] == "rail" or (seg.get("road_flags") and levels.max() != 0):
+                    continue
+                surface = (seg.get("road_surface") or [{}])[0].get("value") or ""
+                unpaved = cls == "track" or surface in ("gravel", "unpaved", "dirt", "ground", "compacted")
+                z = dgm(q[:, 0], q[:, 1]).astype(float)
+                if len(z) > 4:
+                    z = smooth(z, np.ones(len(z)), 6.0)
+                i, s, lat = line.project(q)
+                z_race = line.height(s, np.clip(lat, -HALF, HALF))
+                w = np.clip((np.abs(lat) - 7.0) / 22.0, 0.0, 1.0)
+                end_gap = np.abs(s - np.clip(s, 0, line.s[-1]))
+                w = np.where(end_gap > 2, 1.0, w)
+                z = z_race * (1 - w) + z * w
+                if np.abs(lat).min() > 95:
+                    continue
+                self.sides.append({"xy": q, "z": z, "width": width, "unpaved": unpaved, "class": cls})
         self.tree_pts = np.concatenate([s["xy"] for s in self.sides]) if self.sides else np.zeros((1, 2))
         self.tree_z = np.concatenate([s["z"] for s in self.sides]) if self.sides else np.zeros(1)
         self.tree = cKDTree(self.tree_pts)
@@ -312,6 +320,8 @@ class Surfaces:
                 else:
                     self._edge(side, sel, chunks, "ground", HALF, GRAVEL_EDGE, 0.0, -0.005, GRAVEL_COL)
                     self._edge(side, sel, chunks, "ground", GRAVEL_EDGE, self.edge, -0.005, -0.012, VERGE_COL)
+                    # a skirt under the ground's inner edge closes hairline cracks between the two
+                    self._edge(side, sel, chunks, "ground", self.edge, self.edge + 0.6, -0.012, -0.2, VERGE_COL)
             # where town and country meet, the step is bridged by a gravel quad
             sel = keep & (self.town[:-1] != self.town[1:])
             self._edge(side, sel, chunks, "ground", HALF, self.edge, 0.0, 0.0, GRAVEL_COL)

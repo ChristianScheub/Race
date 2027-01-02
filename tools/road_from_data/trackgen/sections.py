@@ -8,6 +8,7 @@ import numpy as np
 
 REACH = 600.0  # the cross plane only cuts near the joint; elsewhere a winding road may cross it
 PIN_M = 220.0
+BORDER_M = 460.0  # a winding road brings ground this far from the joint within reach
 
 
 class Joint:
@@ -28,7 +29,7 @@ class Joint:
 
     def border(self, dgm):
         """Ground points on the cross plane, computed from the joint alone, so both sides agree."""
-        off = np.concatenate([np.arange(self.edge, 322.0, 4.0), -np.arange(self.edge, 322.0, 4.0)])
+        off = np.concatenate([np.arange(self.edge, BORDER_M, 4.0), -np.arange(self.edge, BORDER_M, 4.0)])
         pts = self.p + self.r * off[:, None]
         road = self.z + np.clip(off, -self.edge, self.edge) * self.bank
         w = np.clip((np.abs(off) - self.edge) / 7.0, 0, 1)

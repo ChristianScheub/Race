@@ -126,6 +126,10 @@ Tiles: UTM 32N (EPSG:25832), `<E>` odd km, `<N>` even km. Baden-Württemberg onl
   triangulate the ground along the same border points; `check_joint.py` measured all border vertices shared with at
   most 3 cm height difference. Both sit in one world with one coordinate origin; either race loads both.
   Order: build the later section, then the earlier, then the later again (it cuts itself at its start).
+- Lesson (bare ground at the start): side roads taken at their full length filed geometry kilometres away into the
+  first chunk; its mesh centre then lay beyond the mesh's own view range and the engine hid the whole ground there.
+  Ray casts against the geometry saw nothing wrong. Side roads now end 200 m beside the road, ground and road have no
+  view range, and `ground_check.py` probes the drawn meshes every 5 m out to 200 m and limits the size of chunk meshes.
 - What is not done: **origin shifting** (not needed for 22 km around one origin, needed before the 67 km),
   generating from one command for all sections, tunnels, separate carriageways with several lanes, grade-separated
   junctions, dense city, stages 1 and 4 to 6, the long race, a quick race menu with room for seven tracks.
