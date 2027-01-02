@@ -56,7 +56,7 @@ static func apply(track_root: Node3D, preset: String) -> Node3D:
 		# the sky alone leaves everything black: a little blue night and town glow from all sides
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color(0.32, 0.36, 0.5)
-		env.ambient_light_energy = 0.42
+		env.ambient_light_energy = 0.65
 		env.tonemap_exposure = 1.45
 		env.fog_light_color = Color(0.085, 0.085, 0.11)
 		env.fog_density = 0.006

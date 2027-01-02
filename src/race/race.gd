@@ -55,8 +55,14 @@ func _ready() -> void:
 	var world: Node3D = TrackWorld.build(track, path)
 	add_child(world)
 	TrackWorld.set_quality(world, MenuGraphics.resolve(self, str(Profile.setting("quality"))))
+	if config["night"]:
+		TrackWorld.set_night(world)
 	_spawn_field()
 	_spawn_player_parts()
+	# Only the player's car lights the road: every further lamp costs the phone dearly.
+	if config["night"] and player.vehicle.has_method("get_visuals"):
+		player.vehicle.get_visuals().set_headlights(true)
+		TrackWorld.widen_headlights(player.vehicle.get_visuals())
 	if config["mode"] == "drift":
 		drift = DriftScorer.new()
 		player.vehicle.connect("collided", func(_impact: float) -> void: drift.collided())

@@ -113,6 +113,17 @@ func test_quick_race_card_shows_the_selected_car() -> void:
 	assert_true(quick.picture.resource_path.ends_with("hero_quick_%s.jpg" % _profile.selected_car))
 
 
+func test_night_and_rain_only_for_tracks_built_with_the_road_kit() -> void:
+	var b14: Dictionary = Catalog.track("b14_sulzbach")
+	assert_true(RaceSetup.normalized({"night": true}, b14)["night"])
+	assert_true(not RaceSetup.normalized({"night": true}, Catalog.track("harbor_night"))["night"])
+	await _press("quick_race")
+	assert_true(_app.screen.find_child("time", true, false) == null)
+	await _press("b14_sulzbach")
+	await _press("Chip_true")
+	assert_true(_app.screen._choice["night"])
+
+
 ## The baked shadow below the car on the turntable: white is open floor. One picture kept its shadow
 ## in the alpha channel, and the phone showed a black slab under the car.
 func test_the_floor_around_a_cars_shadow_is_open() -> void:

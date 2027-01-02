@@ -80,6 +80,22 @@ func _follow() -> void:
 	level = int(graphics.get("quality")) - (2 if given >= 6 else 1 if given >= 3 else 0)
 
 
+## Where the manager's own space begins (zero until the world is shifted).
+func origin() -> Vector3:
+	return global_position if is_inside_tree() else position
+
+
+## An origin shift moves the nodes the instances belong to: follow them. One batch tells it all.
+func sync() -> void:
+	for batch: Node3D in _batches:
+		if batch.packed and batch.is_inside_tree():
+			var moved: Vector3 = batch.global_position - origin() - batch.packed_at
+			if moved.length_squared() > 0.01:
+				position += moved
+				_dirty = true
+			return
+
+
 func add(batch: Node) -> void:
 	_batches.append(batch)
 	for cell: Vector2i in batch.cells:
@@ -106,14 +122,19 @@ func lamps() -> PackedVector3Array:
 	var all := PackedVector3Array()
 	for batch: Node in _batches:
 		all.append_array(batch.lamps)
+	var shift := origin()
+	if shift != Vector3.ZERO:
+		for i: int in all.size():
+			all[i] += shift
 	return all
 
 
 func _process(_delta: float) -> void:
+	sync()
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return
-	var at := camera.global_position
+	var at := camera.global_position - origin()
 	var ahead := -camera.global_basis.z
 	if _dirty or at.distance_squared_to(_last) > 25.0 or ahead.dot(_ahead) < 0.93:
 		_dirty = false

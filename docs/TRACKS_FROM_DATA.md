@@ -349,8 +349,8 @@ Without a GPU every run takes 1-5 minutes. Delete or ignore `.import` changes ou
 - HIGH targets are 400k visible / 150k shadow triangles. Most views are 200-350k / 20-110k;
   s = 12 is the heaviest, at 383k / 145k (ULTRA 681k / 221k). Draw calls 44-96, texture memory about 170 MB.
 - The plaster repaint overrides measured greys on purpose. One house in five stays as measured.
-- The headlights in the test road are a stand-in; the car's own belong to the driving package.
-- `night_rain` is ready in the kit but not selectable for the B14 in the game.
+- Night and rain is a choice in the quick race for the B14 (`RaceSetup.has_night`). Headlight cones are
+  drawn by the road shader; only the player's car has lamps.
 
 **Open faults, worst first** (after round 6; "generator" = track package)
 
@@ -363,7 +363,7 @@ Without a GPU every run takes 1-5 minutes. Delete or ignore `.import` changes ou
 4. No rain streaks below sills and no gable trim yet: the shader does not know where windows are.
 5. Bare embankments need real blades and bushes (instances), not only colour.
 6. Halls are plain boxes: profiled sheet, gates, roof edge.
-7. Building shadows on the road have hard corners; headlight cones need a real shape.
+7. Building shadows on the road have hard corners.
 
 ## 7. Working with few tokens
 
