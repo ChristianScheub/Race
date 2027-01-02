@@ -17,6 +17,10 @@ uniform float markings = 1.0;
 uniform float wetness = 0.0;
 uniform int lamp_count = 0;
 uniform vec3 lamps[32];
+// the player's headlights: world position of both lamps and the way they look (level)
+uniform int car_lamp_count = 0;
+uniform vec3 car_lamps[2];
+uniform vec3 car_heading = vec3(0.0, 0.0, -1.0);
 uniform vec3 lamp_colour : source_color = vec3(1.0, 0.72, 0.45);
 
 // where the local origin lies: patterns stay put when the world is moved back to the car
@@ -173,5 +177,18 @@ void fragment() {
 		// the night sky with the town's glow lies on the water, brighter at flat angles
 		float flat_view = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
 		EMISSION += vec3(0.016, 0.019, 0.03) * wetness * (0.25 + flat_view) * (0.5 + puddle);
+	}
+	if (wetness > 0.0 && car_lamp_count > 0) {
+		// a wet road throws little of a lamp back, so the two soft cones are added here
+		vec3 spot = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		vec2 ahead = normalize(car_heading.xz);
+		float cone = 0.0;
+		for (int i = 0; i < car_lamp_count; i++) {
+			vec2 to = spot.xz - car_lamps[i].xz;
+			float reach = dot(to, ahead);
+			float aside = dot(to, vec2(-ahead.y, ahead.x)) / (0.55 + max(reach, 0.0) * 0.15);
+			cone += smoothstep(0.5, 5.0, reach) * exp(-aside * aside) / (1.0 + pow(reach / 34.0, 3.0));
+		}
+		EMISSION += vec3(0.8, 0.86, 1.0) * cone * (ALBEDO * 3.2 + 0.022) * wetness;
 	}
 }

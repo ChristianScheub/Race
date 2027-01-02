@@ -24,6 +24,7 @@ func _init() -> void:
 
 func _build() -> void:
 	_choice = _last.duplicate()
+	_choice.merge({"night": false})
 	var column: VBoxContainer = Ui.column(16)
 	column.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	body.add_child(column)
@@ -97,6 +98,13 @@ func _refresh() -> void:
 		_hint = Ui.label(RaceSetup.MODE_HINTS[mode], "Muted")
 		_hint.custom_minimum_size.y = 96
 		line.add_child(_hint)
+	if RaceSetup.has_night(track):
+		var times: HBoxContainer = Ui.chips([false, true], ["Tag", "Nacht & Regen"], _choice["night"],
+				func(night: Variant) -> void:
+					_choice["night"] = night
+					_refresh(), 160.0)
+		times.name = "time"
+		line.add_child(times)
 	_options.add_child(line)
 	_difficulty.visible = RaceSetup.has_opponents(mode)
 	_difficulty.text = "KI: %s" % RaceSetup.DIFFICULTY_NAMES[_choice["difficulty"]]

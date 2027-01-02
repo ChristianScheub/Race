@@ -19,6 +19,11 @@ const DIFFICULTY_NAMES: Dictionary = {"easy": "Leicht", "medium": "Mittel", "har
 const MAX_OPPONENTS: int = 7
 
 
+## Tracks built with the road kit can also be driven at night in the rain.
+static func has_night(track: Dictionary) -> bool:
+	return str(track.get("id", "")).begins_with("b14_")
+
+
 ## Modes that make sense on a track of this type ("circuit" or "sprint").
 static func modes_for(track_type: String) -> PackedStringArray:
 	if track_type == "sprint":
@@ -39,7 +44,7 @@ static func has_opponents(mode: String) -> bool:
 static func normalized(request: Dictionary, track: Dictionary) -> Dictionary:
 	var result: Dictionary = {
 		"track_id": "harbor_night", "car_id": "lumo", "color": "#c8102e", "mode": "circuit",
-		"laps": 3, "opponents": 5, "difficulty": "medium",
+		"laps": 3, "opponents": 5, "difficulty": "medium", "night": false,
 		# Story races: named drivers, a driver's ghost, a duel.
 		"rivals": [], "ghost_driver": "", "duel": false, "story": false,
 	}
@@ -55,6 +60,7 @@ static func normalized(request: Dictionary, track: Dictionary) -> Dictionary:
 		result["opponents"] = 0
 	elif result["mode"] == "elimination":
 		result["opponents"] = maxi(1, int(result["opponents"]))
+	result["night"] = bool(result["night"]) and has_night(track)
 	if not DIFFICULTIES.has(str(result["difficulty"])):
 		result["difficulty"] = "medium"
 	return result
