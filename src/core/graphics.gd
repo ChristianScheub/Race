@@ -72,6 +72,7 @@ var _window_frames: int = 0
 var _relief_reversals: int = 0
 var _relief_direction: int = 0
 var _fps_label: Label
+var _fps_holder: Control
 ## Set only in the APK for the emulator test (export preset "Android Emulator"):
 ## the software GPU needs the cheapest picture to get past a few frames a second.
 var _ci_low: bool = OS.has_feature("ci_lowgfx")
@@ -111,6 +112,9 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if _fps_label != null and _fps_label.visible:
+		# The safe area moves when the phone is turned over.
+		if Engine.get_process_frames() % 60 == 0:
+			_place_fps()
 		var shown: Vector2 = Vector2(DisplayServer.window_get_size()) * get_viewport().scaling_3d_scale
 		_fps_label.text = "%d fps · %d×%d · %s · %s" % [Engine.get_frames_per_second(),
 				roundi(shown.x), roundi(shown.y), _current_method(), QUALITY_NAMES[quality]]
@@ -167,16 +171,32 @@ func set_show_fps(value: bool, store: bool = true) -> void:
 		var layer := CanvasLayer.new()
 		layer.layer = 100
 		add_child(layer)
+		_fps_holder = Control.new()
+		_fps_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_fps_holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		layer.add_child(_fps_holder)
+		# Small at the bottom centre: the top row belongs to the HUD and the
+		# lower corners to the thumbs.
 		_fps_label = Label.new()
-		_fps_label.position = Vector2(12.0, 4.0)
-		_fps_label.add_theme_font_size_override("font_size", 24)
-		_fps_label.add_theme_constant_override("outline_size", 6)
+		_fps_label.name = "FpsLine"
+		_fps_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_fps_label.add_theme_font_size_override("font_size", 16)
+		_fps_label.add_theme_constant_override("outline_size", 4)
 		_fps_label.add_theme_color_override("font_outline_color", Color.BLACK)
-		layer.add_child(_fps_label)
+		_fps_holder.add_child(_fps_label)
+		_fps_holder.resized.connect(_place_fps)
+		_place_fps.call_deferred()
 	if _fps_label != null:
 		_fps_label.visible = value
 	if store:
 		_save()
+
+
+func _place_fps() -> void:
+	var area: Rect2 = SafeArea.rect(_fps_holder)
+	var height: float = _fps_label.get_combined_minimum_size().y
+	_fps_label.position = Vector2(area.position.x, area.end.y - height)
+	_fps_label.size = Vector2(area.size.x, height)
 
 
 ## The relief step after a measuring window with this average frame time.
