@@ -6,8 +6,8 @@ extends RefCounted
 ## Conventions (see README.md next to this file):
 ##  - instance position = point on the ground at the foot of the object;
 ##  - yaw in degrees like rotation_degrees.y, 0 = the object's heading is -Z:
-##      sign: its picture is chosen by item.text, the value of the map data
-##        ("regulatory--maximum-speed-limit-50--g1"); no picture for it = no sign;
+##      sign: one post; item.text holds the values of the map data, top to bottom, one per line, at
+##        most 3 ("regulatory--maximum-speed-limit-50--g1"); no picture for a value = not shown;
 ##        sign_town, sign_town_end, sign_way (direction plate): lettered with item.text;
 ##      signs, traffic_light: heading = driving direction of the traffic they
 ##        address (their face points back towards that traffic);
@@ -31,7 +31,7 @@ const SLOTS: PackedStringArray = ["road", "sideroad", "pavement", "kerb", "groun
 		"plaster", "stone", "brick", "timber", "cladding", "roof_tile", "roof_flat",
 		"glass", "frame", "door", "metal", "concrete"]
 const KINDS: PackedStringArray = ["tree_broad", "tree_conifer", "bush", "hedge", "grass",
-		"lamp", "traffic_light", "sign", "sign_round", "sign_triangle", "sign_rect", "sign_town",
+		"lamp", "traffic_light", "sign", "sign_plate", "sign_round", "sign_triangle", "sign_rect", "sign_town",
 		"sign_town_end", "sign_way",
 		"guard_rail", "fence", "car_parked", "bin", "power_pole", "delineator"]
 
@@ -76,17 +76,20 @@ static func mesh(kind: String, lod: int, variant: int = 0) -> Mesh:
 static func add_instances(parent: Node3D, instances: Array, _chunk: float = 0.0) -> void:
 	var batch := Batch.new()
 	batch.name = "KitBatch"
+	# a post with several signs becomes one instance per plate
+	var plates: Array = []
 	for item: Dictionary in instances:
+		if item["kind"] in Props.VALUE_SIGNS:
+			plates.append_array(Props.plates_of(item))
+		else:
+			plates.append(item)
+	for item: Dictionary in plates:
 		var kind: String = item["kind"]
 		var at: Vector3 = item["position"]
 		var size: float = float(item.get("scale", 1.0))
 		var pick: int = posmod(hash(Vector3i((at * 10.0).round())), variants(kind))
-		# a sign shows what really stands there, or nothing at all
-		if kind in Props.VALUE_SIGNS:
-			pick = Props.face_of(str(item.get("text", "")))
-			if pick < 0:
-				continue
-			kind = "sign"
+		if item.has("variant"):
+			pick = posmod(int(item["variant"]), variants(kind))
 		# one kind of garden fence along a plot, not a mix of all of them
 		if kind == "fence":
 			pick = posmod(hash(Vector2i((Vector2(at.x, at.z) / 40.0).floor())), variants(kind))
