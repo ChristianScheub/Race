@@ -5,6 +5,7 @@ extends SceneTree
 const LANES: Array = [-5.1, -2.7, 0.0, 2.7, 5.1]
 const FOV_DEG: float = 70.0
 const ASPECT: float = 19.5 / 9.0
+const SHADOW_M: float = 55.0
 
 
 func _initialize() -> void:
@@ -74,7 +75,10 @@ func _run() -> void:
 				elif (wall["position"] as Vector3 - eye).length() < 5.45:
 					report["blocked"].append([s, side * (wall["position"] as Vector3 - eye).length(),
 							str((wall["collider"] as Node).name)])
-	report.merge(_visible(world, line))
+	for level: int in [2, 0]:
+		var seen: Dictionary = await _visible(world, line, level)
+		for key: String in seen:
+			report[key + ("" if level == 2 else "_low")] = seen[key]
 	for key: String in ["misses", "steps", "blocked", "holes"]:
 		var list: Array = report[key]
 		report[key + "_count"] = list.size()
@@ -108,15 +112,31 @@ func _in_view(box: AABB, planes: Array) -> bool:
 
 
 ## Triangles, draw calls and instances a driver sees every 100 m, by visibility range and view cone.
-func _visible(world: Node3D, line: PackedVector3Array) -> Dictionary:
+func _visible(world: Node3D, line: PackedVector3Array, level: int) -> Dictionary:
+	for child: Node in world.get_children():
+		if child.name.begins_with("Chunk"):
+			child.free()
+	world.set("_live", {})
+	world.set("level", level)
+	var load_m: float = world.get("LEVELS")[level]["load"]
+	await process_frame
+	await process_frame
 	world.call("show_around", Vector3.ZERO, 1e9)
+	# the kit draws all instances through one manager; it is asked for each sample position
+	var manager: Node = null
+	for i: int in 4:
+		await process_frame
+		manager = get_first_node_in_group("kit_manager")
+	manager.set("forced", level)
+	manager.set("level", level)
+	manager.set_process(false)
 	var items: Array = []
 	var cache: Dictionary = {}
 	var per_chunk: Array = []
 	for chunk: Node in world.get_children():
 		if not chunk.name.begins_with("Chunk"):
 			continue
-		var total: Dictionary = {"chunk": str(chunk.name), "triangles": 0, "instances": 0}
+		var total: Dictionary = {"chunk": str(chunk.name), "triangles": 0, "instances": 0, "bytes": 0}
 		for node: Node in chunk.get_children():
 			var instance := node as GeometryInstance3D
 			if not (node is MeshInstance3D or node is MultiMeshInstance3D):
@@ -135,13 +155,21 @@ func _visible(world: Node3D, line: PackedVector3Array) -> Dictionary:
 						else instance.custom_aabb)
 			if not cache.has(mesh):
 				cache[mesh] = _triangles(mesh)
+				# own meshes: about 32 bytes a vertex and 4 an index
+				if instance is MeshInstance3D:
+					for s: int in mesh.get_surface_count():
+						total["bytes"] += (mesh as ArrayMesh).surface_get_array_len(s) * 32 \
+								+ (mesh as ArrayMesh).surface_get_array_index_len(s) * 4
+			if instance is MultiMeshInstance3D:
+				total["bytes"] += count * 64
 			var triangles: int = cache[mesh] * count
 			if instance.visibility_range_begin == 0.0:
 				total["triangles"] += triangles
 				if instance is MultiMeshInstance3D:
 					total["instances"] += count
 			items.append([box, instance.visibility_range_begin, instance.visibility_range_end, triangles,
-					mesh.get_surface_count(), instance.name.get_slice("_", 0) if instance is MeshInstance3D else "plants"])
+					mesh.get_surface_count(), instance.name.get_slice("_", 0) if instance is MeshInstance3D else "plants",
+					instance.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, chunk])
 		per_chunk.append(total)
 	var camera := Camera3D.new()
 	camera.fov = FOV_DEG
@@ -160,15 +188,38 @@ func _visible(world: Node3D, line: PackedVector3Array) -> Dictionary:
 		for n: Vector3 in [Vector3(1, 0, tan_v * ASPECT), Vector3(-1, 0, tan_v * ASPECT),
 				Vector3(0, 1, tan_v), Vector3(0, -1, tan_v), Vector3(0, 0, 1)]:
 			planes.append(Plane((basis * n).normalized(), origin))
-		var sum: Dictionary = {"s": i * 5, "triangles": 0, "draws": 0, "by": {}}
+		var sum: Dictionary = {"s": i * 5, "triangles": 0, "draws": 0, "shadow": 0, "by": {}}
 		for item: Array in items:
 			var box: AABB = item[0]
 			var distance: float = origin.distance_to(box.get_center())
-			if distance < item[1] or (item[2] > 0.0 and distance >= item[2]) or not _in_view(box, planes):
+			if distance < item[1] or (item[2] > 0.0 and distance >= item[2]):
+				continue
+			if (world.call("_distance", int(str(item[7].name).trim_prefix("Chunk")), origin) as float) > load_m:
+				continue
+			# casters around the car are drawn into the shadow map, in view or not
+			if level > 0 and item[6] and distance < SHADOW_M + box.size.length() * 0.5:
+				sum["shadow"] += item[3]
+			if not _in_view(box, planes):
 				continue
 			sum["triangles"] += item[3]
 			sum["draws"] += item[4]
 			sum["by"][item[5]] = int(sum["by"].get(item[5], 0)) + item[3]
+		manager.call("refresh", origin, -camera.global_basis.z)
+		for node: Node in manager.get_children():
+			var drawn := node as MultiMeshInstance3D
+			var count: int = drawn.multimesh.instance_count
+			if not drawn.visible or count == 0:
+				continue
+			var mesh: Mesh = drawn.multimesh.mesh
+			if not cache.has(mesh):
+				cache[mesh] = _triangles(mesh)
+			var triangles: int = cache[mesh] * count
+			if level > 0 and drawn.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				sum["shadow"] += triangles
+			if drawn.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+				sum["triangles"] += triangles
+				sum["draws"] += mesh.get_surface_count()
+				sum["by"]["plants"] = int(sum["by"].get("plants", 0)) + triangles
 		samples.append(sum)
 		if sum["triangles"] > worst["triangles"]:
 			worst = sum
@@ -177,7 +228,18 @@ func _visible(world: Node3D, line: PackedVector3Array) -> Dictionary:
 	triangles.sort()
 	var draws: Array = samples.map(func(e: Dictionary) -> int: return e["draws"])
 	draws.sort()
-	return {"visible_median": triangles[triangles.size() / 2], "visible_p95": triangles[triangles.size() * 95 / 100],
+	var shadows: Array = samples.map(func(e: Dictionary) -> int: return e["shadow"])
+	shadows.sort()
+	# memory of the chunks that are loaded together, without the kit's shared meshes and textures
+	var most: float = 0.0
+	for i: int in per_chunk.size():
+		var held: float = 0.0
+		var around: Vector3 = (world.get("_chunks")[i]["origin"] as Vector3)
+		for k: int in per_chunk.size():
+			if (world.call("_distance", k, around) as float) < load_m + 150.0:
+				held += per_chunk[k]["bytes"]
+		most = maxf(most, held)
+	return {"shadow_p95": shadows[shadows.size() * 95 / 100], "loaded_mb_max": snappedf(most / 1e6, 0.1), "visible_median": triangles[triangles.size() / 2], "visible_p95": triangles[triangles.size() * 95 / 100],
 			"visible_worst": worst, "draws_median": draws[draws.size() / 2], "draws_worst": draws[-1],
 			"chunk_triangles_max": per_chunk.reduce(func(a: int, c: Dictionary) -> int: return maxi(a, c["triangles"]), 0),
 			"chunk_instances_max": per_chunk.reduce(func(a: int, c: Dictionary) -> int: return maxi(a, c["instances"]), 0)}

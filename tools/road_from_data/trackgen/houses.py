@@ -129,9 +129,10 @@ class House:
         value = float(rng.uniform(0.9, 1.06))
         self.wall_col = np.clip(hexlin(colour) * value * (1 + rng.uniform(-0.03, 0.03, 3)), 0.01, 0.85)
         if measured.get("wall_color"):
-            # a rule-based colour in the data gets the same small variation as ours
-            vary = value if measured.get("source") == "rule" else 1.0
-            self.wall_col = np.clip(np.array(measured["wall_color"], float) * vary, 0.01, 0.85)
+            # the less the data knows, the more our own pick per house counts, so no row looks alike
+            trust = 0.35 if measured.get("source") == "rule" else 0.6 + 0.4 * float(measured.get("wall_confidence", 0.0))
+            data = np.array(measured["wall_color"], float) * (value if trust < 0.5 else 1.0)
+            self.wall_col = np.clip(data * trust + self.wall_col * (1.0 - trust), 0.01, 0.85)
         slot = {"metal_panel": "cladding"}.get(measured.get("material"), measured.get("material"))
         if slot in ("brick", "stone", "timber", "cladding", "concrete") and k not in ("church", "barn"):
             self.slot = slot
@@ -320,7 +321,7 @@ def near_wall(x, w, holes):
             if c is not None:
                 wall_polygon(x, w, c, "timber" if timber else h.slot,
                              hexlin(TIMBER[h.seed % len(TIMBER)]) if timber else h.wall_col)
-    D = 0.18
+    D = 0.16  # depth of the window and door reveals
     up = np.array([0, 0, 1.0])
     P = x.point
     t, n = w["t"], w["n"]
@@ -338,6 +339,12 @@ def near_wall(x, w, holes):
             x.rect(w, "door", u0, u1, v0, v1, -D, h.door_col, 0.8, (u0, v0))
             x.rect(w, "glass", u0 + 0.25, u1 - 0.25, v1 - 0.55, v1 - 0.18, -D + 0.015, (0.05, 0.06, 0.07), 0.8,
                    (u0, v0))
+            # frame, handle and the step in front
+            for a, b, lo, hi in ((u0 - 0.09, u0 + 0.04, v0, v1 + 0.09), (u1 - 0.04, u1 + 0.09, v0, v1 + 0.09),
+                                 (u0 + 0.04, u1 - 0.04, v1 - 0.04, v1 + 0.09)):
+                x.slab(w, "frame", a, b, lo, hi, -D, 0.025, h.frame_col)
+            x.slab(w, "metal", u1 - 0.2, u1 - 0.12, v0 + 1.0, v0 + 1.05, -D, -D + 0.07, hexlin("#b9bdc0"))
+            x.rect(w, "door", u0 + 0.18, u1 - 0.18, v0 + 0.2, v0 + 0.85, -D + 0.012, h.door_col * 0.75, 0.8, (u0, v0))
             x.slab(w, "concrete", u0 - 0.2, u1 + 0.2, v0 - 0.35, v0, 0.0, 0.5, hexlin("#a5a29a"))
             x.slab(w, "metal", u0 - 0.3, u1 + 0.3, v1 + 0.18, v1 + 0.26, 0.0, 0.75, hexlin("#8d9296"))
             continue

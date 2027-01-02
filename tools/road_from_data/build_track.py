@@ -17,7 +17,7 @@ from trackgen import road as R
 from trackgen import scenery as S
 from trackgen import terrain as T
 from trackgen.data import Data
-from trackgen.mesh import Builder, Frame
+from trackgen.mesh import Builder, Frame, hexlin
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -144,9 +144,12 @@ def generate(cfg, cache, out):
     log("terrain %d triangles" % ground_tris)
 
     sc = S.Scenery(line, surf, data, built, union, m, ground)
+    sc.start_s = start_s
     sc.vegetation()
     sc.road_furniture(S.load_measured(datadir))
     sc.parked_cars()
+    sc.items = [it + (pitch_of(it, line, ground),) for it in sc.items]
+    garden_walls(m, line, frame, sc.walls)
     kinds = {}
     for it in sc.items:
         kinds[it[0]] = kinds.get(it[0], 0) + 1
@@ -159,6 +162,38 @@ def generate(cfg, cache, out):
                "built_up_share": float(town.mean())}, open(out + "/stats.json", "w"), indent=1)
     check_input(out, line, surf, built, sc.items, frame, start_s, finish_s)
     log("generated %d triangles" % m.triangles())
+
+
+def pitch_of(item, line, ground):
+    """Rails, fences and hedges follow the slope: radians, positive = the heading end higher."""
+    kind, x, y, _, yaw, scale = item[:6]
+    if kind not in ("guard_rail", "fence", "hedge"):
+        return 0.0
+    d = np.array([-math.sin(yaw), math.cos(yaw)]) * 2.0
+    if kind == "guard_rail":
+        _, s, lat = line.project(np.array([(x, y) - d, (x, y) + d]))
+        rise = float(line.height(s[1], lat[1]) - line.height(s[0], lat[0]))
+    else:
+        rise = ground(x + d[0], y + d[1]) - ground(x - d[0], y - d[1])
+    return float(np.clip(math.atan2(rise, 4.0), -0.3, 0.3))
+
+
+def garden_walls(m, line, frame, walls):
+    """Low walls of stone, plaster or concrete along properties."""
+    looks = [("stone", "#9d9282"), ("plaster", "#d8d2c4"), ("concrete", "#aaa8a0"), ("stone", "#8a7f70"),
+             ("brick", "#8f5a47")]
+    for a, b, z, height, stretch in walls:
+        slot, colour = looks[stretch % len(looks)]
+        mid, half = (a + b) / 2, (b - a) / 2
+        across = np.array([half[1], -half[0]])
+        across = across / (np.linalg.norm(across) + 1e-9) * 0.12
+        _, s, _ = line.project(mid)
+        cell = int(min(max(s[0], 0), line.s[-1]) // HOUSE_CELL)
+        chunk = R.chunk_of((cell + 0.5) * HOUSE_CELL)
+        m.box(chunk, "props", slot, (*mid, z + height / 2), (*half, 0), (*across, 0), (0, 0, height / 2),
+              (stretch % 10 / 10.0, height / 2), hexlin(colour), skip=("-z",))
+        m.box(chunk, "props", "concrete", (*mid, z + height + 0.04), (*half, 0), (*(across * 1.35), 0), (0, 0, 0.04),
+              (0, height), hexlin("#b4b1a8"), skip=("-z",))
 
 
 def gantries(m, line, surf, marks):
@@ -235,7 +270,17 @@ def export(cfg, out, line, frame, m, items, surf):
         return off
 
     collide = [[] for _ in chunks]
-    for (c, node, slot), lists in sorted(m.parts.items()):
+    # far houses need few materials, which saves draw calls: the colour is in the vertices anyway
+    merged = {}
+    for (c, node, slot), lists in m.parts.items():
+        level = node.split("_")[0]
+        if level == "mid":
+            slot = {"stone": "plaster", "brick": "plaster", "timber": "plaster", "cladding": "plaster",
+                    "concrete": "plaster", "metal": "plaster", "roof_flat": "roof_tile", "door": "frame"}.get(slot, slot)
+        elif level in ("far", "dist"):
+            slot = "roof_tile" if slot.startswith("roof") else "plaster"
+        merged.setdefault((c, node, slot), []).extend(lists)
+    for (c, node, slot), lists in sorted(merged.items()):
         c = min(c, n_chunks - 1)
         v = np.concatenate(lists)
         v = v.copy()

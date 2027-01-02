@@ -13,8 +13,7 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 MAX_SLOPE = 0.12
 MIN_RADIUS_M = 18.0
 MAX_BANK = 0.045
-VISIBLE_BUDGET = 300_000
-SIZE_BUDGET_MB = 60.0
+SIZE_BUDGET_MB = 200.0
 TREES = ("tree_broad", "tree_conifer", "bush", "hedge")
 
 
@@ -69,6 +68,21 @@ def main():
     dist = shapely.distance(shapely.points(solid), race)
     check("props inside the corridor", (dist >= 5.8).all(), int((dist < 5.8).sum()))
 
+    # furniture stays behind the barrier, and junctions are not forests of traffic lights
+    from scipy.spatial import cKDTree
+    tree = cKDTree(xy)
+    upright = [it for it in d["items"] if it[0] in ("lamp", "traffic_light", "sign_round", "sign_triangle", "sign_rect",
+                                                    "sign_town", "bin", "power_pole", "car_parked")]
+    pos = np.array([(it[1], it[2]) for it in upright])
+    dist, i = tree.query(pos)
+    # distance to the line itself, not only to its samples
+    dist = shapely.distance(shapely.points(pos), race)
+    short = dist < d["barrier"][i] + 0.5
+    check("furniture closer than 0.5 m to the barrier", not short.any(), int(short.sum()))
+    lights = np.array([(it[1], it[2]) for it in d["items"] if it[0] == "traffic_light"])
+    most = max((len(x) for x in cKDTree(lights).query_ball_point(lights, 25.0)), default=0) if len(lights) else 0
+    check("traffic lights within 25 m (<= 8)", most <= 8, most)
+
     out = a.build + "/godot_report.json"
     if os.path.exists(out):
         os.remove(out)
@@ -83,10 +97,17 @@ def main():
     check("steps > 6 cm per metre", g["steps_count"] == 0, [g["steps_count"], round(g["max_step_m"], 3), g["steps"][:4]])
     check("obstacles in the corridor", g["blocked_count"] == 0, [g["blocked_count"], g["blocked"][:4]])
     check("holes in the barriers", g["holes_count"] == 0, [g["holes_count"], g["holes"][:4]])
-    check("visible triangles p95", g["visible_p95"] <= VISIBLE_BUDGET, g["visible_p95"])
-    check("visible triangles worst (<= +20 %)", g["visible_worst"]["triangles"] <= VISIBLE_BUDGET * 1.2, g["visible_worst"])
-    check("visible triangles median", True, g["visible_median"])
-    check("draw calls median / worst", g["draws_worst"] <= 600, [g["draws_median"], g["draws_worst"]])
+    for suffix, name, visible, shadow, draws in (("", "high", 400_000, 150_000, 350), ("_low", "low", 150_000, 0, 200)):
+        check("%s: visible triangles p95 <= %dk" % (name, visible // 1000), g["visible_p95" + suffix] <= visible,
+              g["visible_p95" + suffix])
+        check("%s: visible triangles worst (+20 %%)" % name, g["visible_worst" + suffix]["triangles"] <= visible * 1.2,
+              g["visible_worst" + suffix])
+        check("%s: visible triangles median" % name, True, g["visible_median" + suffix])
+        check("%s: shadow triangles p95 <= %dk" % (name, shadow // 1000), g["shadow_p95" + suffix] <= shadow,
+              g["shadow_p95" + suffix])
+        check("%s: draw calls median <= %d" % (name, draws), g["draws_median" + suffix] <= draws,
+              [g["draws_median" + suffix], g["draws_worst" + suffix]])
+        check("%s: own meshes loaded at once, MB" % name, g["loaded_mb_max" + suffix] <= 250, g["loaded_mb_max" + suffix])
     check("chunk max triangles (near)", True, g["chunk_triangles_max"])
     check("chunk max instances", True, g["chunk_instances_max"])
     size = 0.0

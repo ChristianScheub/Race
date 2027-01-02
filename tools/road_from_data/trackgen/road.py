@@ -24,7 +24,7 @@ SIDE_WIDTH = {"primary": 7.5, "secondary": 7.0, "tertiary": 6.5, "unclassified":
 ASPHALT = linear([78, 79, 82])
 KERB_COL = linear([168, 166, 160])
 PAVE_COL = linear([140, 136, 130])
-GRAVEL_COL = linear([125, 118, 104])
+GRAVEL_COL = np.array([0.10, 0.095, 0.085])  # neutral grey-brown, the kit's wish
 CONCRETE_COL = linear([160, 158, 150])
 METAL_COL = linear([140, 144, 148])
 
