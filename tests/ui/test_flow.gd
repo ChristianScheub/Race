@@ -113,6 +113,18 @@ func test_quick_race_card_shows_the_selected_car() -> void:
 	assert_true(quick.picture.resource_path.ends_with("hero_quick_%s.jpg" % _profile.selected_car))
 
 
+## The baked shadow below the car on the turntable: white is open floor. One picture kept its shadow
+## in the alpha channel, and the phone showed a black slab under the car.
+func test_the_floor_around_a_cars_shadow_is_open() -> void:
+	for car: Dictionary in Catalog.cars():
+		var path: String = "res://src/ui/studio/shadow/%s.png" % car["id"]
+		if ResourceLoader.exists(path):
+			var picture: Image = (load(path) as Texture2D).get_image()
+			assert_true(picture.get_pixel(1, 1).r > 0.95, "%s: open floor in the corner" % car["id"])
+			assert_true(picture.get_pixel(picture.get_width() / 2, picture.get_height() / 2).r < 0.2,
+					"%s: dark below the car" % car["id"])
+
+
 ## More tracks than fit: the row scrolls by a swipe, a swipe chooses nothing, and the chosen track
 ## is in view when the screen opens.
 func test_every_track_can_be_reached_in_the_quick_race() -> void:
