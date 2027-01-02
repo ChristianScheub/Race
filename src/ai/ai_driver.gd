@@ -27,6 +27,7 @@ var _side_now: float = 0.0
 var _mistake_left: float = 0.0
 var _mistake_side: float = 0.0
 var _clock: float = 0.0
+var _angle: float = 0.0
 
 
 func _init(racing_line: RacingLine, car_vehicle: Node3D, car_data: Dictionary,
@@ -103,7 +104,10 @@ func drive(delta: float, racer: Racer, rules: RaceRules = null) -> void:
 	var local: Vector3 = vehicle.global_transform.affine_inverse() * target
 	# Positive = target is to the right.
 	var angle: float = atan2(local.x, -local.z)
-	var steer: float = clampf(angle * 3.2, -1.0, 1.0)
+	# Above about 200 km/h the steering is damped, or it weaves on long straights.
+	var turning: float = (angle - _angle) / maxf(delta, 0.001)
+	_angle = angle
+	var steer: float = clampf(angle * 3.2 + turning * 1.4 * clampf((speed - 52.0) / 10.0, 0.0, 1.0), -1.0, 1.0)
 
 	# Late brakers look less far ahead.
 	var look: int = path.segment_at(racer.s + speed * lerpf(0.5, 0.2, persona.late_braking) + 3.0)

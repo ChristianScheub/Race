@@ -88,6 +88,23 @@ Tiles: UTM 32N (EPSG:25832), `<E>` odd km, `<N>` even km. Baden-Württemberg onl
 4. Missing clutter: fences, parked cars, bins, cables, driveways.
 5. Facades come from a kit instead of real images.
 
+## 5b. The first drivable track: B14 Sulzbach–Backnang
+
+`build_track.py` builds `b14_sulzbach` (10.1 km race, sprint, quick race only). Section 2 describes the state before it.
+
+- 11 m drivable everywhere (as wide as the Alpine pass; the real road is about 7.5 m), invisible walls behind kerb or shoulder.
+- Houses within 40 m of the centre line get recessed windows, shutters, doors, gutters and chimneys; further ones are simplified.
+- Bridges are found where the smoothed road leaves the terrain; crossings above come from Overture `level_rules`.
+- Findings:
+  - LGL throttles each connection to a few hundred kB/s. Aerial photos are read as single zip members with parallel
+    range requests (`rangezip.py`), only the 1 km squares the road touches.
+  - A Delaunay triangulation of paved outline plus a distance-graded grid closes ground, road and junctions without gaps.
+  - Pushing the centre line away from houses creates kinks of 11 m radius; they have to be eased afterwards.
+  - Aerial photo colours are too bright as ground colour; they are darkened by 0.68.
+  - Long straights reach speeds no other track has; the AI weaved there until its steering got a damping term.
+- Not checked: nothing was measured on a phone; collision, picture and frame rate only in headless runs and software
+  rendering. Rail tracks and water are not drawn. Road widths of the main road are not taken from data (Overture has none).
+
 ## 6. Plan
 
 Keep the order: **first one convincing spot, then many places, then length.** After stages 1, 1b and 2, show the owner photo and engine image side by side.
