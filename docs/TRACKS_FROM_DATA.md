@@ -88,6 +88,44 @@ Tiles: UTM 32N (EPSG:25832), `<E>` odd km, `<N>` even km. Baden-Württemberg onl
 4. Missing clutter: fences, parked cars, bins, cables, driveways.
 5. Facades come from a kit instead of real images.
 
+## 5b. The first drivable track: B14 Sulzbach–Backnang
+
+`build_track.py` builds `b14_sulzbach` (10.1 km race, sprint, quick race only). Section 2 describes the state before it.
+
+- 11 m drivable everywhere (as wide as the Alpine pass; the real road is about 7.5 m), invisible walls behind kerb or shoulder.
+- Houses within 40 m of the centre line get recessed windows, shutters, doors, gutters and chimneys; further ones are simplified.
+- Bridges are found where the smoothed road leaves the terrain; crossings above come from Overture `level_rules`.
+- Findings:
+  - LGL throttles each connection to a few hundred kB/s. Aerial photos are read as single zip members with parallel
+    range requests (`rangezip.py`), only the 1 km squares the road touches.
+  - A Delaunay triangulation of paved outline plus a distance-graded grid closes ground, road and junctions without gaps.
+  - Pushing the centre line away from houses creates kinks of 11 m radius; they have to be eased afterwards.
+  - Aerial photo colours are too bright as ground colour; they are darkened by 0.68.
+  - Long straights reach speeds no other track has; the AI weaved there until its steering got a damping term.
+- Quality levels: the track switches how far chunks, ground and house details reach (`LEVELS` in
+  `streamed_track.gd`); the kit scales plants, furniture and shadows itself. `check_track.py` measures high and low
+  from positions every 100 m: high p95 342k visible and 71k shadow triangles, median 151 draw calls (worst 231);
+  low p95 96k visible, no shadows, median 88 draw calls. Its own meshes loaded at once: about 21 MB (kit textures
+  not counted).
+- Size 25 MB for 10.1 km (2.5 MB per km) plus the kit; generating takes about 14 s per km once the data is cached.
+- Not checked: nothing was measured on a phone; collision, picture and frame rate only in headless runs and software
+  rendering. Rail tracks and water are not drawn. Road widths of the main road are not taken from data (Overture has none).
+
+## 5c. Phase 2: the whole route (ordered, not started)
+
+- One world, seven races in quick race: six stages and one long race over all 67 km (about 25 to 27 minutes).
+- Cuts in km: 0-12 Schwäbisch Hall to near Mainhardt, 12-24 to before Sulzbach, 24-34 the current track, 34-45
+  Backnang to Winnenden, 45-56 towards Fellbach, 56-67 to Stuttgart Neckartor; each may move by 1 km to a straight,
+  wide piece for grid and finish.
+- A race is only a data file (section range, grid, checkpoints, finish); all share the generated sections and the kit.
+- The long race needs origin shifting, background chunk loading, sensible AI pace over 27 minutes, resets that always
+  work and a pause that survives the app going to the background.
+- Size: about 15 MB per km allowed, APK below 2 GiB, no file above 50 MB; generated sections preferably as release
+  assets fetched by CI with a checksum.
+- What the current code does not yet do: generate by section (one run covers one route), shift the origin (one origin
+  per track; chunk meshes are already relative to their chunk, collision is not), tunnels, separate carriageways with
+  several lanes, grade-separated junctions, dense city.
+
 ## 6. Plan
 
 Keep the order: **first one convincing spot, then many places, then length.** After stages 1, 1b and 2, show the owner photo and engine image side by side.

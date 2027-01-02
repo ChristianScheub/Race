@@ -1,0 +1,127 @@
+"""Quality checks of a built track, without looking at it.
+
+    python3 check_track.py --build ~/.cache/road_from_data/b14_sulzbach/build --id b14_sulzbach
+
+Exit code 1 when a check fails. The report is written to <build>/report.json."""
+import argparse, json, os, pickle, subprocess, sys
+
+import numpy as np
+import shapely
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(HERE))
+MAX_SLOPE = 0.12
+MIN_RADIUS_M = 18.0
+MAX_BANK = 0.045
+SIZE_BUDGET_MB = 200.0
+TREES = ("tree_broad", "tree_conifer", "bush", "hedge")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--build", required=True)
+    p.add_argument("--id", default="b14_sulzbach")
+    p.add_argument("--godot", default=os.environ.get("GODOT", "godot"))
+    a = p.parse_args()
+    d = pickle.load(open(a.build + "/check.pkl", "rb"))
+    failed, report = [], {}
+
+    def check(name, ok, value):
+        report[name] = value
+        print("%-4s %-34s %s" % ("ok" if ok else "FAIL", name, value))
+        if not ok:
+            failed.append(name)
+
+    xy, z, s = d["xy"], d["z"], d["s"]
+    # slope over 10 m and plan radius over 16 m
+    k = int(round(10 / (s[1] - s[0])))
+    slope = np.abs(z[k:] - z[:-k]) / (s[k:] - s[:-k])
+    check("slope max (<= %.0f %%)" % (MAX_SLOPE * 100), slope.max() <= MAX_SLOPE, round(float(slope.max()), 4))
+    radius = 1.0 / np.maximum(np.abs(d["curvature"]), 1e-6)
+    inner = (s > 20) & (s < s[-1] - 20)
+    check("radius min (>= %.0f m)" % MIN_RADIUS_M, radius[inner].min() >= MIN_RADIUS_M, round(float(radius[inner].min()), 1))
+    from trackgen.line import local_radius
+    sharp = local_radius(xy)
+    check("sharpest kink (>= 22 m)", sharp.min() >= 22.0, round(float(sharp.min()), 1))
+    check("cross slope max", np.abs(d["bank"]).max() <= MAX_BANK, round(float(np.abs(d["bank"]).max()), 4))
+
+    race = shapely.LineString(xy)
+    inside = []
+    floating, buried = [], []
+    for poly, ground, zmin, kind in d["footprints"]:
+        dist = race.distance(poly)
+        if dist < 5.7:
+            inside.append(round(float(dist), 2))
+        # zmin: where the built walls really start
+        if zmin - ground > 0.8:
+            floating.append(round(float(zmin - ground), 2))
+        if ground - zmin > 4.5:
+            buried.append(round(float(ground - zmin), 2))
+    n = len(d["footprints"])
+    check("buildings inside the corridor", not inside, len(inside))
+    check("buildings floating > 0.8 m (< 1 %)", len(floating) < 0.01 * n, "%d of %d, worst %.1f m" % (len(floating), n, max(floating, default=0)))
+    check("buildings sunk > 4.5 m (< 3 %)", len(buried) < 0.03 * n, "%d of %d, worst %.1f m" % (len(buried), n, max(buried, default=0)))
+    trees = np.array([(it[1], it[2]) for it in d["items"] if it[0] in TREES])
+    dist = shapely.distance(shapely.points(trees), race)
+    check("trees or bushes inside the corridor", (dist >= 6.1).all(), int((dist < 6.1).sum()))
+    solid = np.array([(it[1], it[2]) for it in d["items"] if it[0] not in ("grass", "fence", "guard_rail")])
+    dist = shapely.distance(shapely.points(solid), race)
+    check("props inside the corridor", (dist >= 5.8).all(), int((dist < 5.8).sum()))
+
+    # furniture stays behind the barrier, and junctions are not forests of traffic lights
+    from scipy.spatial import cKDTree
+    tree = cKDTree(xy)
+    upright = [it for it in d["items"] if it[0] in ("lamp", "traffic_light", "sign_round", "sign_triangle", "sign_rect",
+                                                    "sign_town", "bin", "power_pole", "car_parked")]
+    pos = np.array([(it[1], it[2]) for it in upright])
+    dist, i = tree.query(pos)
+    # distance to the line itself, not only to its samples
+    dist = shapely.distance(shapely.points(pos), race)
+    short = dist < d["barrier"][i] + 0.5
+    check("furniture closer than 0.5 m to the barrier", not short.any(), int(short.sum()))
+    lights = np.array([(it[1], it[2]) for it in d["items"] if it[0] == "traffic_light"])
+    most = max((len(x) for x in cKDTree(lights).query_ball_point(lights, 25.0)), default=0) if len(lights) else 0
+    check("traffic lights within 25 m (<= 8)", most <= 8, most)
+
+    out = a.build + "/godot_report.json"
+    if os.path.exists(out):
+        os.remove(out)
+    r = subprocess.run([a.godot, "--headless", "--path", REPO, "--script", "res://tools/road_from_data/godot_pack/check.gd",
+                        "--", a.id, out], capture_output=True, text=True, timeout=3000)
+    errors = [l for l in (r.stdout + r.stderr).splitlines() if "ERROR" in l]
+    if errors or not os.path.exists(out):
+        print("\n".join((r.stdout + r.stderr).splitlines()[-30:]))
+    g = json.load(open(out))
+    check("engine errors", not errors, len(errors))
+    check("road missing (rays of %d)" % g["rays"], g["misses_count"] == 0, [g["misses_count"], g["misses"][:4]])
+    check("steps > 6 cm per metre", g["steps_count"] == 0, [g["steps_count"], round(g["max_step_m"], 3), g["steps"][:4]])
+    check("obstacles in the corridor", g["blocked_count"] == 0, [g["blocked_count"], g["blocked"][:4]])
+    check("holes in the barriers", g["holes_count"] == 0, [g["holes_count"], g["holes"][:4]])
+    for suffix, name, visible, shadow, draws in (("", "high", 400_000, 150_000, 350), ("_low", "low", 150_000, 0, 200)):
+        check("%s: visible triangles p95 <= %dk" % (name, visible // 1000), g["visible_p95" + suffix] <= visible,
+              g["visible_p95" + suffix])
+        check("%s: visible triangles worst (+20 %%)" % name, g["visible_worst" + suffix]["triangles"] <= visible * 1.2,
+              g["visible_worst" + suffix])
+        check("%s: visible triangles median" % name, True, g["visible_median" + suffix])
+        check("%s: shadow triangles p95 <= %dk" % (name, shadow // 1000), g["shadow_p95" + suffix] <= shadow,
+              g["shadow_p95" + suffix])
+        check("%s: draw calls median <= %d" % (name, draws), g["draws_median" + suffix] <= draws,
+              [g["draws_median" + suffix], g["draws_worst" + suffix]])
+        check("%s: own meshes loaded at once, MB" % name, g["loaded_mb_max" + suffix] <= 250, g["loaded_mb_max" + suffix])
+    check("chunk max triangles (near)", True, g["chunk_triangles_max"])
+    check("chunk max instances", True, g["chunk_instances_max"])
+    size = 0.0
+    for base in ("assets/tracks/" + a.id, "data/tracks/%s.json" % a.id):
+        path = os.path.join(REPO, base)
+        if os.path.isfile(path):
+            size += os.path.getsize(path)
+        for root, _, files in os.walk(path):
+            size += sum(os.path.getsize(os.path.join(root, f)) for f in files if not f.endswith(".import"))
+    check("size MB (<= %d)" % SIZE_BUDGET_MB, size / 1e6 <= SIZE_BUDGET_MB, round(size / 1e6, 1))
+    json.dump(report, open(a.build + "/report.json", "w"), indent=1, default=str)
+    print("%d checks failed" % len(failed))
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()

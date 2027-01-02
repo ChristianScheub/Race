@@ -1,6 +1,6 @@
 """Download, cache and load free geodata (LGL Baden-Wuerttemberg open data, Mapillary, OSM).
 Everything is cached per LGL 2 km tile under <cache>/32_<x>_<y>/ and may be deleted at any time."""
-import glob, json, math, os, shutil, urllib.parse, urllib.request, zipfile
+import glob, json, math, os, shutil, time, urllib.parse, urllib.request, zipfile
 import xml.etree.ElementTree as ET
 import numpy as np
 from PIL import Image
@@ -45,8 +45,15 @@ def download(url, path, log=print):
         return path
     os.makedirs(os.path.dirname(path), exist_ok=True)
     req = urllib.request.Request(url, headers=UA)
-    with urllib.request.urlopen(req, timeout=600) as r, open(path + ".part", "wb") as f:
-        shutil.copyfileobj(r, f)
+    for attempt in range(5):
+        try:
+            with urllib.request.urlopen(req, timeout=600) as r, open(path + ".part", "wb") as f:
+                shutil.copyfileobj(r, f)
+            break
+        except OSError:
+            if attempt == 4:
+                raise
+            time.sleep(2 ** attempt)
     os.replace(path + ".part", path)
     log("downloaded %s (%.1f MB)" % (url.split("?")[0].split("/")[-1], os.path.getsize(path) / 1e6))
     return path
