@@ -30,6 +30,10 @@ func _run() -> void:
 	await _screen("quick_race", "quick_race")
 	_press("elimination")
 	await _shot("quick_race_elimination")
+	if _wanted("quick_race_b14") and _app.screen_name == "quick_race":
+		_press("b14_sulzbach")
+		_app.screen.find_child("tracks", true, false).scroll_horizontal = 10000
+		await _shot("quick_race_b14")
 	await _screen("career", "career")
 	_press("sport")
 	await _shot("career_locked")

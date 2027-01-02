@@ -3,9 +3,14 @@ extends Screen
 
 var _choice: Dictionary = {}
 var _options: VBoxContainer
+var _scroll: ScrollContainer
 var _cards: HBoxContainer
 var _hint: Label
 var _difficulty: Button
+
+const GAP: int = 24
+## So many cards are seen at once; the cut one shows that there are more.
+const SHOWN: float = 3.5
 
 static var _last: Dictionary = {
 	"track_id": "harbor_night", "mode": "circuit", "laps": 2, "opponents": 5, "difficulty": "medium",
@@ -22,9 +27,18 @@ func _build() -> void:
 	var column: VBoxContainer = Ui.column(16)
 	column.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	body.add_child(column)
-	_cards = Ui.row(24)
+	_scroll = ScrollContainer.new()
+	_scroll.name = "tracks"
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	_scroll.scroll_deadzone = 12
+	_scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	_scroll.resized.connect(_fit_cards)
+	column.add_child(_scroll)
+	_cards = Ui.row(GAP)
+	_cards.size_flags_horizontal = SIZE_EXPAND_FILL
 	_cards.size_flags_vertical = SIZE_EXPAND_FILL
-	column.add_child(_cards)
+	_scroll.add_child(_cards)
 	var bottom: HBoxContainer = Ui.row(32)
 	column.add_child(bottom)
 	_options = Ui.column(16)
@@ -40,6 +54,7 @@ func _build() -> void:
 	side.add_child(start)
 	bottom.add_child(side)
 	_refresh()
+	_show_choice.call_deferred()
 
 
 func _refresh() -> void:
@@ -61,7 +76,9 @@ func _refresh() -> void:
 		card.button_group = group
 		card.button_pressed = track["id"] == _choice["track_id"]
 		card.size_flags_horizontal = SIZE_EXPAND_FILL
+		card.mouse_filter = MOUSE_FILTER_PASS  # a swipe over a card scrolls the row
 		_cards.add_child(card)
+	_fit_cards()
 
 	var track: Dictionary = Catalog.track(_choice["track_id"])
 	_choice = RaceSetup.normalized(_choice, track)
@@ -83,6 +100,29 @@ func _refresh() -> void:
 	_options.add_child(line)
 	_difficulty.visible = RaceSetup.has_opponents(mode)
 	_difficulty.text = "KI: %s" % RaceSetup.DIFFICULTY_NAMES[_choice["difficulty"]]
+
+
+## Up to three tracks fill the row, more of them scroll sideways.
+func _fit_cards() -> void:
+	var count: int = _cards.get_child_count()
+	var width: float = 0.0
+	if count > int(SHOWN):
+		width = floorf((_scroll.size.x - GAP * int(SHOWN)) / SHOWN)
+	for card: Control in _cards.get_children():
+		card.custom_minimum_size.x = maxf(width, 0.0)
+
+
+## Opens with the chosen track in view.
+func _show_choice() -> void:
+	for frame: int in 2:  # until the row has its size
+		if not is_inside_tree():
+			return
+		await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	var card: Control = _cards.get_node_or_null(str(_choice["track_id"])) as Control
+	if card != null:
+		_scroll.ensure_control_visible(card)
 
 
 func _cycle_difficulty() -> void:
