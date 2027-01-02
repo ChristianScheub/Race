@@ -119,8 +119,9 @@ static func mesh(lod: int, variant: int) -> Mesh:
 	var near := lod == 0
 	var g := Geo.new()
 	# forecourt: sunk deep, so that it does not float on uneven ground, with a kerb at the back and sides
-	g.box(Vector3(0.0, -0.35, 0.5), Vector3(20.0, 0.8, 16.0), Color.WHITE)
+	g.box(Vector3(0.0, -0.02, 0.5), Vector3(20.0, 0.14, 16.0), Color.WHITE)
 	g.commit(result, _paving())
+	g.box(Vector3(0.0, -0.45, 0.5), Vector3(19.9, 0.74, 15.9), Color(0.13, 0.125, 0.11))
 	var kerb := Color(0.3, 0.29, 0.27)
 	g.box(Vector3(0.0, 0.09, 8.55), Vector3(20.2, 0.18, 0.18), kerb)
 	for x: float in [-10.05, 10.05]:
