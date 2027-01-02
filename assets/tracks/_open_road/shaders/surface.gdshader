@@ -33,7 +33,18 @@ uniform float repaint = 0.0;
 uniform float banks = 0.0;
 // width in metres of upright wooden boards (0 = none)
 uniform float boards = 0.0;
+// share of houses whose brick or stone walls are plastered over: plaster is the rule here, bare
+// masonry is for barns and a few old buildings
+uniform float rendered = 0.0;
+uniform sampler2D plaster_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+// height of one row of roof tiles in metres (0 = not a tiled roof)
+uniform float courses = 0.0;
 varying float upright;
+
+vec3 house_colour(float pick) {
+	return pick < 0.34 ? vec3(0.74, 0.72, 0.66) : (pick < 0.6 ? vec3(0.72, 0.64, 0.46) :
+			(pick < 0.8 ? vec3(0.68, 0.53, 0.28) : (pick < 0.94 ? vec3(0.62, 0.3, 0.2) : vec3(0.36, 0.47, 0.57))));
+}
 
 void vertex() {
 	upright = (MODEL_MATRIX * vec4(NORMAL, 0.0)).y;
@@ -54,13 +65,21 @@ void fragment() {
 	}
 	vec4 large = texture(wear_map, UV * vec2(0.11, 0.13) + vec2(UV2.x, UV2.x * 5.0));
 	vec3 base = COLOR.rgb;
+	float wall = 1.0 - smoothstep(0.35, 0.6, abs(upright));
+	// above a plinth of bare stone or brick, most houses are plastered
+	float covered = 0.0;
+	if (rendered > 0.0) {
+		float socle = 0.75 + fract(UV2.x * 13.7) * 0.4;
+		covered = step(fract(UV2.x * 31.7), rendered) * step(socle, UV2.y) * wall;
+		vec3 render = mix(vec3(1.0), texture(plaster_map, uv * tile / 1.6).rgb * 2.0, 0.35);
+		scan = mix(scan, render, covered);
+		base = mix(base, house_colour(fract(UV2.x * 17.31)), covered);
+	}
 	if (repaint > 0.0 && UV2.x < 0.82) {
 		float top = max(base.r, max(base.g, base.b));
 		float chroma = (top - min(base.r, min(base.g, base.b))) / max(top, 0.001);
 		if (chroma < 0.22 && top > 0.12) {
-			float pick = fract(UV2.x * 17.31);
-			base = pick < 0.34 ? vec3(0.74, 0.72, 0.66) : (pick < 0.6 ? vec3(0.72, 0.64, 0.46) :
-					(pick < 0.8 ? vec3(0.68, 0.53, 0.28) : (pick < 0.94 ? vec3(0.62, 0.3, 0.2) : vec3(0.36, 0.47, 0.57))));
+			base = house_colour(fract(UV2.x * 17.31));
 		}
 	}
 	vec3 colour = scan * base;
@@ -68,8 +87,42 @@ void fragment() {
 	// rain streaks: noise squeezed sideways and drawn out downwards
 	float run = texture(wear_map, vec2(UV.x * 0.9 + UV2.x * 3.0, UV.y * 0.07)).g;
 	colour *= 1.0 - streaks * smoothstep(0.5, 0.85, run) * (0.4 + large.g);
-	float splash = (1.0 - smoothstep(0.05, 0.75, UV2.y + (large.g - 0.5) * 0.5)) * step(0.001, UV2.y);
+	// On hillsides the generator's ground level is metres above the foot of the wall: only where it
+	// agrees with the wall's own height (UV.y, foot half a metre below ground) is there dirt, so that
+	// no band runs across the upper floor. 0 = no height (props).
+	float grounded = step(0.001, abs(UV2.y)) * (1.0 - smoothstep(0.35, 0.8, abs(UV.y - 0.5 - UV2.y)));
+	float splash = (1.0 - smoothstep(0.05, 0.75, UV2.y + (large.g - 0.5) * 0.5)) * grounded;
 	colour = mix(colour, colour * vec3(0.55, 0.5, 0.42), splash * dirt);
+	// plastered walls: how run down each house is differs
+	float plastered = max(repaint * wall, covered);
+	if (plastered > 0.0) {
+		float age = fract(UV2.x * 7.77);
+		float ragged = texture(wear_map, UV * vec2(0.9, 0.7) + UV2.x * 11.0).g;
+		// spray and soil at the foot, then rising damp with a tide line
+		float foot = (1.0 - smoothstep(0.1, 0.55, UV2.y + (ragged - 0.5) * 0.55)) * grounded;
+		float damp = (1.0 - smoothstep(0.2, 1.8, UV2.y + (ragged - 0.5) * 2.2)) * grounded * smoothstep(0.3, 0.9, age);
+		colour = mix(colour, colour * vec3(0.6, 0.55, 0.47), foot * (0.45 + age * 0.45) * plastered);
+		colour = mix(colour, colour * vec3(0.84, 0.83, 0.78), damp * plastered);
+		// narrow dark runs of different length
+		float drip = texture(wear_map, vec2(UV.x * 2.6 + UV2.x * 9.0, UV.y * 0.16)).g;
+		float where = texture(wear_map, vec2(UV.x * 0.31, UV.y * 0.29) + UV2.x * 3.0).b;
+		colour *= 1.0 - 0.3 * smoothstep(0.56, 0.78, drip) * smoothstep(0.45, 0.65, where) * (0.3 + age * 0.7) * plastered;
+		// clouds of older paint and hairline cracks in old render
+		colour *= 1.0 + (texture(wear_map, UV * 0.47 + UV2.x).b - 0.5) * 0.2 * age * plastered;
+		float crack = texture(wear_map, UV / 4.1 + UV2.x * 2.0).r * smoothstep(0.55, 0.85, age);
+		colour *= 1.0 - 0.3 * crack * smoothstep(0.45, 0.6, large.g) * plastered;
+	}
+	// rows of tiles: each overlaps the next and throws a thin shadow, every tile its own shade
+	float lap = 0.0;
+	if (courses > 0.0) {
+		float row = UV.y / courses;
+		float column = UV.x / (courses * 0.7) + mod(floor(row), 2.0) * 0.5;
+		float near = 1.0 - smoothstep(0.18, 0.5, fwidth(row));
+		float one = fract(sin(dot(floor(vec2(column, row)), vec2(12.99, 78.23)) + UV2.x * 40.0) * 43758.5453);
+		lap = (fract(row) - 0.5) * near;
+		colour *= 1.0 + ((one - 0.5) * 0.3 - smoothstep(0.75, 0.98, fract(row)) * 0.45) * near;
+		colour *= mix(0.82, 1.18, fract(UV2.x * 23.1));
+	}
 	float green = smoothstep(0.52, 0.72, large.g * 0.6 + large.a * 0.25 + (1.0 - scan.g * 0.5) * 0.25) * moss;
 	colour = mix(colour, vec3(0.045, 0.055, 0.022) * (0.6 + scan.g * 0.5), green);
 	colour = mix(vec3(dot(colour, vec3(0.2126, 0.7152, 0.0722))), colour, saturation);
@@ -98,6 +151,7 @@ void fragment() {
 	vec3 b;
 	uv_frame(VERTEX, UV, NORMAL, t, b);
 	vec3 n = texture(normal_map, uv).rgb * 2.0 - 1.0;
-	n.xy *= normal_strength;
+	n.xy *= mix(normal_strength, 0.25, covered);
+	n.y -= lap * 0.7;
 	NORMAL = normalize(t * n.x + b * n.y + NORMAL * max(n.z, 0.1));
 }

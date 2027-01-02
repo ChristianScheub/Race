@@ -20,7 +20,7 @@ const RANGES: Array[Dictionary] = [
 			"grass": [48.0, 95.0], "car_parked": [90.0, 300.0], "far": 1.4},
 ]
 ## Reach of the coarse shadow casters per level.
-const SHADOW_REACH: Array[float] = [0.0, 28.0, 42.0, 100.0]
+const SHADOW_REACH: Array[float] = [0.0, 28.0, 42.0, 60.0]
 
 var level: int = 2:
 	set(value):

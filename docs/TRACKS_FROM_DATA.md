@@ -336,26 +336,23 @@ Without a GPU every run takes 1-5 minutes. Delete or ignore `.import` changes ou
 
 - Measured on a software GPU only. No phone, nothing judged in motion (LOD and cell switches unseen).
 - HIGH targets are 400k visible / 150k shadow triangles. Most views are 200-350k / 20-110k;
-  **s = 12 is over, at 428k / 167k**. Draw calls 46-91, texture memory about 148 MB.
+  s = 12 is the heaviest, at 383k / 145k (ULTRA 681k / 221k). Draw calls 44-96, texture memory about 170 MB.
 - The plaster repaint overrides measured greys on purpose. One house in five stays as measured.
 - The headlights in the test road are a stand-in; the car's own belong to the driving package.
 - `night_rain` is ready in the kit but not selectable for the B14 in the game.
 
-**Open faults, worst first** (coordinator and UX, after #117; "generator" = track package)
+**Open faults, worst first** (after round 6; "generator" = track package)
 
-1. Right of the start the ground is a bare, smooth dark brown and grey-blue area that reads as water or a
-   hole; tufts float on it. Needs a leaf and soil texture (kit: forest floor) and a check of the mesh (generator).
-2. The shoulder is one wide, even strip. In villages it should be narrow or absent in front of the kerb.
-3. A black vertical slit where two parts of a house meet (the yellow house at s = 5900).
-4. Walls are flat and clean: dirt at the base, downpipes, sills, more window types.
-5. Log fences look like a ranch: use German garden fences, hedges and low walls.
-6. A thin dark line runs diagonally through the verge grass (probably a seam in the ground mesh).
-7. Pavements end as a cut slab.
-8. Meadow slopes are smooth: blades and colour patches near the road.
-9. Timber cladding on upper floors still reads weakly.
-10. Halls are plain boxes: profiled sheet, gates, roof edge, dirt at the base.
-11. Building shadows on the road have hard corners.
-12. Headlight cones need a real shape.
+1. Fences and walls run across side roads and driveways; one grey hall has a floating roof (generator).
+   Low stone walls are left out until the fence lines are fixed.
+2. In villages gravel still lies before the kerb: the road shader is ready, the generator has to add
+   4 to `UV2.y` of the road there.
+3. `UV2.y` (height above ground) is metres off on hillside houses, so those get no dirt at the foot
+   (generator).
+4. No rain streaks below sills and no gable trim yet: the shader does not know where windows are.
+5. Bare embankments need real blades and bushes (instances), not only colour.
+6. Halls are plain boxes: profiled sheet, gates, roof edge.
+7. Building shadows on the road have hard corners; headlight cones need a real shape.
 
 ## 7. Working with few tokens
 
