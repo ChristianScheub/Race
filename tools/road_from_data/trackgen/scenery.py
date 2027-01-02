@@ -49,6 +49,8 @@ def heading_yaw(d):
 class Scenery:
     def __init__(self, line, surf, data, houses, buildings_union, m, ground):
         self.ground = ground
+        self.walls = []  # (end, end, base height, height, stretch number) of garden walls
+        self.start_s = 70.0
         self.line, self.surf, self.data, self.houses, self.union, self.m = line, surf, data, houses, buildings_union, m
         self.items = []  # (kind, E, N, h, yaw, scale, r, g, b)
         shapely.prepare(surf.paved)
@@ -171,22 +173,45 @@ class Scenery:
         for p, hh in zip(pts[keep], ndsm[jj, ii][keep]):
             self.add("bush", *p, yaw=self.rng.uniform(0, 6.3), scale=float(np.clip(hh / NOMINAL["bush"], 0.5, 1.6)))
 
-        # grass tufts along the verges
-        n = len(line)
-        # a closed verge: one patch of the kit every 0.9 m along per 0.8 m of width, in rows beside the edge
-        stations = np.arange(0.0, line.s[-1], 0.9)
-        rows = np.array([0.45, 1.3, 2.2, 3.2, 4.5])
+        self.verges(ndsm, xs, ys)
+
+    def verges(self, ndsm, xs, ys):
+        """Grass in three rows beside the road, and a closed edge where the road runs through a wood."""
+        line, n = self.line, len(self.line)
+        stations = np.arange(0.0, line.s[-1], 1.5)
+        idx = np.clip(np.searchsorted(line.s, stations), 0, n - 1)
         for side in (-1, 1):
-            idx = np.repeat(np.searchsorted(line.s, stations), len(rows))
-            idx = np.clip(idx, 0, n - 1)
-            reach = np.tile(rows, len(stations)) + self.rng.uniform(-0.35, 0.35, len(idx))
-            off = side * (self.surf.edge[idx] + reach)
-            pts = line.xy[idx] + line.right[idx] * off[:, None] + line.dir[idx] * self.rng.uniform(-0.6, 0.6, (len(idx), 1))
-            green, _ = self.green(pts)
-            ok = green & self.clear_of_road(pts, 0.2, 0.15) & ~line.bridge[idx]
-            ok &= shapely.distance(shapely.points(pts), self.union) > 0.4
-            for p in pts[ok]:
-                self.add("grass", *p, yaw=self.rng.uniform(0, 6.3), scale=self.rng.uniform(0.6, 1.3))
+            for row, reach in enumerate((0.35, 1.8, 3.3)):
+                off = side * (self.surf.edge[idx] + reach + self.rng.uniform(-0.25, 0.25, len(idx)))
+                pts = line.xy[idx] + line.right[idx] * off[:, None] + line.dir[idx] * self.rng.uniform(-0.5, 0.5, (len(idx), 1))
+                green, _ = self.green(pts)
+                ok = green & self.clear_of_road(pts, 0.2, 0.15) & ~line.bridge[idx]
+                ok &= shapely.distance(shapely.points(pts), self.union) > 0.4
+                for p in pts[ok]:
+                    # the first row is the mown strip (the kit draws scale < 0.75 short)
+                    scale = self.rng.uniform(0.6, 0.74) if row == 0 else self.rng.uniform(0.8, 1.2)
+                    self.add("grass", *p, yaw=self.rng.uniform(0, 6.3), scale=scale)
+
+        def canopy(pts):
+            i = np.clip((pts[:, 0] - xs[0]).astype(int), 0, len(xs) - 1)
+            j = np.clip((ys[0] - pts[:, 1]).astype(int), 0, len(ys) - 1)
+            return ndsm[j, i]
+
+        # where the surface model shows a wood close by: bushes, young trees and some firs in front of it
+        for side in (-1, 1):
+            for step, reach, kind, lo, hi in ((2.4, 1.2, "bush", 0.7, 1.4), (7.0, 3.2, "tree_broad", 0.55, 0.85),
+                                              (19.0, 4.5, "tree_conifer", 0.5, 0.8)):
+                stations = np.arange(self.rng.uniform(0, step), line.s[-1], step)
+                idx = np.clip(np.searchsorted(line.s, stations), 0, n - 1)
+                edge = side * self.surf.edge[idx]
+                wood = np.mean([canopy(line.xy[idx] + line.right[idx] * (edge + side * d)[:, None])
+                                for d in (4.0, 8.0, 13.0)], axis=0) > 5.0
+                off = edge + side * (reach + self.rng.uniform(-0.5, 0.8, len(idx)))
+                pts = line.xy[idx] + line.right[idx] * off[:, None] + line.dir[idx] * self.rng.uniform(-1, 1, (len(idx), 1))
+                ok = wood & self.clear_of_road(pts, 0.8) & ~line.bridge[idx]
+                ok &= shapely.distance(shapely.points(pts), self.union) > 1.5
+                for p in pts[ok]:
+                    self.add(kind, *p, yaw=self.rng.uniform(0, 6.3), scale=self.rng.uniform(lo, hi))
 
     # ------------------------------------------------------------------ street furniture
     def along(self, s, offset):
@@ -199,24 +224,43 @@ class Scenery:
         n = len(line)
         length = line.s[-1]
         kinds_present = {f["kind"] for f in measured}
-        # guard rails outside towns, fences where a side road mouth is closed for the race
+        from shapely.strtree import STRtree
+        homes = STRtree([h.footprint for h in self.houses])
         for side in (-1, 1):
-            s = 2.0
-            while s < length - 2:
-                i = int(np.searchsorted(line.s, s))
-                mouth = not surf.keep[side][min(i, n - 2)]
-                if line.bridge[i]:
-                    pass
-                elif mouth:
-                    _, p = self.along(s, side * (surf.barrier[i] + 0.15))
-                    self.add("fence", p[0], p[1], heading_yaw(line.dir[i]), z=p[2])
-                    s += 2.0
-                    continue
-                elif not surf.town[i]:
+            stations = np.arange(2.0, length - 2, 4.0)
+            idx = np.clip(np.searchsorted(line.s, stations), 0, n - 2)
+            # a house close to this side of the road: a garden boundary belongs there, not a guard rail
+            beside = line.xy[idx] + line.right[idx] * (side * (surf.edge[idx] + 7.0))[:, None]
+            near = np.zeros(len(idx), bool)
+            near[homes.query(shapely.points(beside), predicate="dwithin", distance=9.0)[0]] = True
+            near = np.convolve(near.astype(float), np.ones(5), "same") > 0
+            mouth = ~surf.keep[side][idx]
+            rail = ~surf.town[idx] & ~near & ~mouth & ~line.bridge[idx]
+            # rails shorter than 24 m look lost
+            k = 0
+            while k < len(rail):
+                e = k
+                while e < len(rail) and rail[e] == rail[k]:
+                    e += 1
+                if rail[k] and e - k < 6:
+                    rail[k:e] = False
+                k = e
+            for k, (i, s) in enumerate(zip(idx, stations)):
+                if mouth[k] and not line.bridge[i]:
+                    for d in (-1.0, 1.0):
+                        _, p = self.along(s + d, side * (surf.barrier[i] + 0.15))
+                        self.add("fence", p[0], p[1], heading_yaw(line.dir[i]), z=p[2])
+                elif rail[k]:
                     _, p = self.along(s, side * (RURAL_BARRIER + 0.15))
                     # the beam of the kit's rail faces local -X: the road
                     self.add("guard_rail", p[0], p[1], heading_yaw(side * line.dir[i]), z=p[2])
-                s += 4.0
+            self.gardens(side, stations, idx, near & ~mouth & ~line.bridge[idx], homes)
+            # delineator posts every 50 m outside villages, just where no car can reach
+            for s in np.arange(25.0 if side > 0 else 0.0, length, 50.0):
+                i = int(np.clip(np.searchsorted(line.s, s), 0, n - 2))
+                if not surf.town[i] and surf.keep[side][i] and not line.bridge[i]:
+                    p = line.at(i, side * (surf.barrier[i] + 0.05))
+                    self.add("delineator", p[0], p[1], heading_yaw(line.dir[i]), z=p[2])
         # lamps by rule only where nothing was measured
         if "lamp" not in kinds_present:
             side, s = 1, 10.0
@@ -235,27 +279,55 @@ class Scenery:
                 self.add("sign_town", p[0], p[1], heading_yaw(line.dir[i]))
         self.measured(measured)
 
-    def measured(self, items):
-        """furniture.json from measured data: nearest sensible place outside the corridor.
+    def gardens(self, side, stations, idx, wanted, homes):
+        """Fence, hedge or low wall along properties, one choice per stretch of about 20 m."""
+        line, surf = self.line, self.surf
+        rng = np.random.default_rng(31 + side)
+        choice = rng.choice(["fence", "hedge", "wall", "open"], size=int(line.s[-1] // 20) + 2, p=[0.34, 0.26, 0.26, 0.14])
+        for s, i, ok in zip(stations, idx, wanted):
+            what = choice[int(s // 20)]
+            if not ok or what == "open":
+                continue
+            off = side * (surf.edge[i] + 0.25)
+            ends = np.array([line.at(i, off)[:2] + line.dir[i] * d for d in (-2.0, 0.0, 2.0)])
+            if not self.clear_of_road(ends, 0.2, 0.1).all() or len(homes.query(shapely.points(ends), predicate="dwithin",
+                                                                               distance=0.5)[0]):
+                continue
+            if what == "wall":
+                z = min(self.ground(*ends[0]), self.ground(*ends[2])) - 0.15
+                self.walls.append((ends[0], ends[2], z, float(rng.uniform(0.55, 0.9)), int(s // 20)))
+            else:
+                for d in (-1.0, 1.0):
+                    p = line.at(i, off)[:2] + line.dir[i] * d
+                    self.add(what, p[0], p[1], heading_yaw(line.dir[i]), scale=1.0)
 
-        `heading` is the compass direction the front faces (sign face, lamp arm)."""
+    def measured(self, items):
+        """furniture.json from measured data: at least 1 m behind the barrier or kerb line, on its side.
+
+        `heading` is the compass direction the front faces (sign face, lamp arm). Detections of one
+        object are merged, traffic lights are thinned to a plausible number of poles per junction."""
         if not items:
             return
+        items = [f for f in items if not any(w in str(f.get("value", "")) for w in ("roadworks", "temporary"))]
         pts = np.array([(f["e"], f["n"]) for f in items])
         i, s, lat = self.line.project(pts)
-        placed = {}
+        placed, lights = {}, []
         for f, k, off, ss, p in zip(items, i, lat, s, pts):
             kind = f["kind"]
             if abs(off) > (25 if kind == "bin" else 60) or not -5 < ss < self.line.s[-1] + 5:
                 continue
-            edge = self.surf.barrier[k] + (1.5 if kind == "power_pole" else 0.75)
+            edge = self.surf.barrier[k] + (1.6 if kind == "power_pole" else 1.05)
             z = None
             if abs(off) < edge:
                 off = math.copysign(edge, off if off else 1.0)
                 q = self.line.at(k, off)
                 p, z = q[:2], q[2]
-            # one pole for signs mounted together, and no crowds of detections of one object
-            gap = {"traffic_light": 5.0, "lamp": 8.0, "bin": 3.0}.get(kind, 2.5)
+            # nothing in front of the start grid, inside a house or on a side road
+            if self.start_s - 60 < ss < self.start_s + 20:
+                continue
+            if shapely.contains_xy(self.union, p[0], p[1]) or shapely.contains_xy(self.surf.paved, p[0], p[1]) and abs(off) > self.surf.edge[k]:
+                continue
+            gap = {"traffic_light": 5.0, "lamp": 8.0}.get(kind, 3.0)
             near = placed.setdefault(kind, [])
             if any(math.hypot(*(p - q)) < gap for q in near):
                 continue
@@ -270,7 +342,27 @@ class Scenery:
                 yaw = heading_yaw(-face)
             else:
                 yaw = heading_yaw(self.line.dir[k])
-            self.add(kind, p[0], p[1], yaw, z=z)
+            if kind == "traffic_light":
+                lights.append((p, yaw, z, float(ss)))
+            else:
+                self.add(kind, p[0], p[1], yaw, z=z)
+        # junctions: lights within 60 m of each other; keep at most 6, spread out as far as possible
+        lights.sort(key=lambda l: l[3])
+        groups = []
+        for light in lights:
+            if groups and light[3] - groups[-1][0][3] < 60.0:
+                groups[-1].append(light)
+            else:
+                groups.append([light])
+        for group in groups:
+            keep = [group[0]]
+            while len(keep) < min(6, len(group)):
+                far = max(group, key=lambda g: min(math.hypot(*(g[0] - k[0])) for k in keep))
+                if min(math.hypot(*(far[0] - k[0])) for k in keep) < 5.0:
+                    break
+                keep.append(far)
+            for p, yaw, z, _ in keep:
+                self.add("traffic_light", p[0], p[1], yaw, z=z)
 
     def parked_cars(self):
         """Unbranded parked cars on paved yards beside houses, bins next to garages."""

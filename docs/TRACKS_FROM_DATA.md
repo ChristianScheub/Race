@@ -102,10 +102,28 @@ Tiles: UTM 32N (EPSG:25832), `<E>` odd km, `<N>` even km. Baden-Württemberg onl
   - Pushing the centre line away from houses creates kinks of 11 m radius; they have to be eased afterwards.
   - Aerial photo colours are too bright as ground colour; they are darkened by 0.68.
   - Long straights reach speeds no other track has; the AI weaved there until its steering got a damping term.
-- With the look kit (`assets/tracks/_open_road/`) the checks count a median of 87k and a worst of 147k visible
-  triangles, mostly plants, and up to 589 draw calls; 25.7 MB track plus about 18 MB kit.
+- Quality levels: the track switches how far chunks, ground and house details reach and thins grass and bushes
+  (`LEVELS` in `streamed_track.gd`). `check_track.py` measures high and low from positions every 100 m: high p95 140k
+  visible and 142k shadow triangles, median 240 draw calls (worst about 510, above the 350 aimed at); low p95 110k
+  visible, no shadows, median 136 draw calls. Its own meshes loaded at once: about 21 MB (kit textures not counted).
+- Size 25 MB for 10.1 km (2.5 MB per km) plus the kit; generating takes about 14 s per km once the data is cached.
 - Not checked: nothing was measured on a phone; collision, picture and frame rate only in headless runs and software
   rendering. Rail tracks and water are not drawn. Road widths of the main road are not taken from data (Overture has none).
+
+## 5c. Phase 2: the whole route (ordered, not started)
+
+- One world, seven races in quick race: six stages and one long race over all 67 km (about 25 to 27 minutes).
+- Cuts in km: 0-12 Schwäbisch Hall to near Mainhardt, 12-24 to before Sulzbach, 24-34 the current track, 34-45
+  Backnang to Winnenden, 45-56 towards Fellbach, 56-67 to Stuttgart Neckartor; each may move by 1 km to a straight,
+  wide piece for grid and finish.
+- A race is only a data file (section range, grid, checkpoints, finish); all share the generated sections and the kit.
+- The long race needs origin shifting, background chunk loading, sensible AI pace over 27 minutes, resets that always
+  work and a pause that survives the app going to the background.
+- Size: about 15 MB per km allowed, APK below 2 GiB, no file above 50 MB; generated sections preferably as release
+  assets fetched by CI with a checksum.
+- What the current code does not yet do: generate by section (one run covers one route), shift the origin (one origin
+  per track; chunk meshes are already relative to their chunk, collision is not), tunnels, separate carriageways with
+  several lanes, grade-separated junctions, dense city.
 
 ## 6. Plan
 

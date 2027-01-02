@@ -10,6 +10,9 @@ const RANGES: Dictionary = {
 	"guard_rail": [60.0, 170.0, 320.0], "fence": [50.0, 140.0, 0.0], "car_parked": [45.0, 130.0, 260.0],
 	"bin": [50.0, 110.0, 0.0],
 }
+const KINDS: PackedStringArray = ["tree_broad", "tree_conifer", "bush", "hedge", "grass", "lamp",
+		"traffic_light", "sign_round", "sign_triangle", "sign_rect", "sign_town", "guard_rail", "fence",
+		"car_parked", "bin", "power_pole", "delineator"]
 const DEFAULT_RANGE: Array = [60.0, 150.0, 350.0]
 const NO_SHADOW: PackedStringArray = ["grass", "guard_rail", "fence", "bin"]
 
