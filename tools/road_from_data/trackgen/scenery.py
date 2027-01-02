@@ -13,12 +13,14 @@ from scipy.spatial import cKDTree
 
 import geodata
 from .mesh import linear
+from . import signs as G
 from .road import HALF, RURAL_BARRIER, chunk_of
 
 NOMINAL = {"tree_broad": 12.0, "tree_conifer": 14.0, "bush": 2.0}  # sizes of the kit meshes at scale 1
 CAR_PAINT = ["#b9bcc0", "#b9bcc0", "#e8e8e6", "#e8e8e6", "#1c1e22", "#1c1e22", "#55585d", "#23406a", "#8c2722",
              "#2f5844", "#c9b48a"]
 WHITE = (1.0, 1.0, 1.0)
+REACH_TOWN = 20.0
 
 
 def tiles_of(geom, size=40.0):
@@ -49,6 +51,7 @@ def heading_yaw(d):
 class Scenery:
     def __init__(self, line, surf, data, houses, buildings_union, m, ground):
         self.ground = ground
+        self.texts, self.towns = {}, None
         self.walls = []  # (end, end, base height, height, stretch number) of garden walls
         self.start_s = 70.0
         self.crown_gap = 1.0  # wider for sections that are mostly forest
@@ -294,12 +297,7 @@ class Scenery:
                     self.add("lamp", p[0], p[1], heading_yaw(-side * line.right[i]), z=p[2] + 0.1)
                     side = -side
                 s += 32.0
-        if "sign_town" not in kinds_present:
-            change = np.nonzero(np.diff(surf.town.astype(int)))[0]
-            for i in change:
-                entering = surf.town[i + 1]
-                p = line.at(i, surf.edge[i] + 0.9)
-                self.add("sign_town", p[0], p[1], heading_yaw(line.dir[i]))
+        self.signs(measured)
         self.measured(measured)
 
     def gardens(self, side, stations, idx, wanted, homes):
@@ -311,9 +309,9 @@ class Scenery:
             what = choice[int(s // 20)]
             if not ok or what == "open":
                 continue
-            off = side * (surf.edge[i] + 0.25)
+            off = side * (surf.edge[i] + 0.7)
             ends = np.array([line.at(i, off)[:2] + line.dir[i] * d for d in (-2.0, 0.0, 2.0)])
-            if not self.clear_of_road(ends, 0.2, 0.1).all() or len(homes.query(shapely.points(ends), predicate="dwithin",
+            if not self.clear_of_road(ends, 0.2, 0.5).all() or len(homes.query(shapely.points(ends), predicate="dwithin",
                                                                                distance=0.5)[0]):
                 continue
             if what == "wall":
@@ -324,6 +322,63 @@ class Scenery:
                     p = line.at(i, off)[:2] + line.dir[i] * d
                     self.add(what, p[0], p[1], heading_yaw(line.dir[i]), scale=1.0)
 
+    def signs(self, measured):
+        """Sign posts by the rules of trackgen/signs.py."""
+        line, surf = self.line, self.surf
+
+        def place(kind, p, drive, text):
+            z = self.ground(*p)
+            self.texts[(kind, round(float(p[0]), 2), round(float(p[1]), 2))] = text
+            self.add(kind, p[0], p[1], heading_yaw(drive), z=z - 0.03)
+
+        posts = G.posts(line, surf, [f for f in measured if f["kind"].startswith("sign") and f["kind"] != "sign_town"],
+                        self.start_s)
+        for q in posts:
+            i = int(np.clip(np.searchsorted(line.s, q["s"]), 0, len(line) - 1))
+            place("sign", q["p"], line.dir[i] * q["forward"], "\n".join(q["values"]))
+        taken = [q["s"] for q in posts]
+        # town signs where real ones were seen: entering where the houses lie ahead
+        done = []
+        for f in measured:
+            if f["kind"] != "sign_town":
+                continue
+            i, s, lat = line.project(np.array([(f["e"], f["n"])]))
+            k, ss = int(i[0]), float(s[0])
+            if abs(lat[0]) > REACH_TOWN or not 20 < ss < line.s[-1] - 20 or line.bridge[k]:
+                continue
+            span = int(200 / 2)
+            ahead, behind = surf.town[k:k + span].mean(), surf.town[max(k - span, 0):k + 1].mean()
+            if abs(ahead - behind) < 0.25:
+                continue  # no town limit to be seen in the houses
+            inward = 1 if ahead > behind else -1
+            name = self.towns.name_at(line.xy[int(np.clip(k + inward * 150, 0, len(line) - 1))])
+            for forward in (1, -1):
+                if not name or any(abs(ss - o[0]) < 300 and o[1] == forward for o in done) or not G.fits(taken, ss):
+                    continue
+                done.append((ss, forward))
+                kind = "sign_town" if forward == inward else "sign_town_end"
+                place(kind, line.at(k, forward * (surf.barrier[k] + 0.6))[:2], line.dir[k] * forward, name)
+                taken.append(ss)
+        # a yellow direction sign before real junctions with another classified road
+        junctions = []
+        for side in surf.net.sides:
+            if side["class"] not in ("primary", "secondary", "tertiary"):
+                continue
+            i, s, lat = line.project(side["xy"])
+            at = s[(np.abs(lat) < 7) & (s > 150) & (s < line.s[-1] - 50)]
+            if len(at) and np.abs(lat).max() > 20:
+                junctions.append(float(at[0]))
+        last = -1e9
+        for at in sorted(junctions):
+            if at - last < 250:
+                continue
+            last = at
+            k = int(np.searchsorted(line.s, at - 70))
+            text = self.towns.ahead(line.xy[k], 1)
+            if text and not line.bridge[k] and all(abs(line.s[k] - o) > 15 for o in taken) and G.fits(taken, line.s[k]):
+                taken.append(float(line.s[k]))
+                place("sign_way", line.at(k, surf.barrier[k] + 0.8)[:2], line.dir[k], "\n".join(text))
+
     def measured(self, items):
         """furniture.json from measured data: at least 1 m behind the barrier or kerb line, on its side.
 
@@ -331,10 +386,11 @@ class Scenery:
         object are merged, traffic lights are thinned to a plausible number of poles per junction."""
         if not items:
             return
-        items = [f for f in items if not any(w in str(f.get("value", "")) for w in ("roadworks", "temporary"))]
+        items = [f for f in items if not f["kind"].startswith("sign")
+                 and not any(w in str(f.get("value", "")) for w in ("roadworks", "temporary"))]
         pts = np.array([(f["e"], f["n"]) for f in items])
         i, s, lat = self.line.project(pts)
-        placed, lights = {}, []
+        placed, lights, lamps = {}, [], []
         for f, k, off, ss, p in zip(items, i, lat, s, pts):
             kind = f["kind"]
             # measured bins stood where cars or walls are now; bins come from the houses instead
@@ -356,6 +412,11 @@ class Scenery:
             near = placed.setdefault(kind, [])
             if any(math.hypot(*(p - q)) < gap for q in near):
                 continue
+            if kind == "lamp":
+                side = 1 if off > 0 else -1
+                if any(s_ == side and abs(a - ss) < 27 for s_, a in lamps):
+                    continue
+                lamps.append((side, ss))
             near.append(p)
             face = None
             if f.get("heading") is not None:
@@ -444,5 +505,5 @@ def load_measured(folder):
         if e is None and "lat" in f:
             e, n = (float(v) for v in geodata.utm32(f["lat"], f["lon"]))
         if kind in known and e is not None:
-            out.append({"kind": kind, "e": float(e), "n": float(n), "heading": f.get("heading")})
+            out.append({"kind": kind, "e": float(e), "n": float(n), "heading": f.get("heading"), "value": f.get("value")})
     return out

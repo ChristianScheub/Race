@@ -140,6 +140,11 @@ Tiles: UTM 32N (EPSG:25832), `<E>` odd km, `<N>` even km. Baden-Württemberg onl
   span from rim to rim). Origin shifting was not needed: everything lies within about 20 km of the shared origin.
   Build order: 10 km, stage 4, 10 km again.
 
+- Signs (owner feedback after driving on a phone: too many and wrong): `trackgen/signs.py` keeps only detections
+  within 12 m that face the road, merges repeats, stacks neighbours on one post, sends the real face (values without
+  one are left out), allows at most 4 posts in 50 m, and letters town and direction signs only with names from Overture
+  divisions and distances along the route. On the 10 km: 531 posts before, about 160 now. Needs the kit's `sign` kind.
+
 ## 6. Plan
 
 Keep the order: **first one convincing spot, then many places, then length.** After stages 1, 1b and 2, show the owner photo and engine image side by side.

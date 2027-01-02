@@ -71,7 +71,7 @@ def main():
     # furniture stays behind the barrier, and junctions are not forests of traffic lights
     from scipy.spatial import cKDTree
     tree = cKDTree(xy)
-    upright = [it for it in d["items"] if it[0] in ("lamp", "traffic_light", "sign_round", "sign_triangle", "sign_rect",
+    upright = [it for it in d["items"] if it[0] in ("lamp", "traffic_light", "sign", "sign_way", "sign_town_end",
                                                     "sign_town", "bin", "power_pole", "car_parked")]
     pos = np.array([(it[1], it[2]) for it in upright])
     dist, i = tree.query(pos)
@@ -118,6 +118,13 @@ def main():
                                 for s in surfaces])
             wide = max(wide, float((v.max(0) - v.min(0)).max()))
     check("largest chunk mesh, m (<= 1000)", wide <= 1000, round(wide))
+    signs = [(it[1], it[2]) for it in d["items"] if it[0].startswith("sign")]
+    if signs:
+        _, at = tree.query(np.array(signs))
+        along = np.sort(d["s"][at])
+        most = max(int(((along >= x) & (along < x + 50)).sum()) for x in along)
+        check("sign posts in 50 m (<= 4)", most <= 4, most)
+        check("sign posts per 10 km (<= 250)", len(signs) <= 25 * d["s"][-1] / 1000, "%d posts on %.1f km" % (len(signs), d["s"][-1] / 1000))
     out = a.build + "/godot_report.json"
     if os.path.exists(out):
         os.remove(out)

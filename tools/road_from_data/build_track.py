@@ -19,6 +19,7 @@ from trackgen import line as L
 from trackgen import road as R
 from trackgen import scenery as S
 from trackgen import sections as J
+from trackgen import signs as G
 from trackgen import terrain as T
 from trackgen.data import Data
 from trackgen.mesh import Builder, Frame, hexlin
@@ -211,6 +212,11 @@ def generate(cfg, cache, out):
     sc = S.Scenery(line, surf, data, built, union, m, ground)
     sc.start_s = start_s
     sc.crown_gap = cfg.get("crown_gap", 1.0)
+    lines = []  # the sections of the route in driving order, for distances on direction signs
+    for name in ("b14_mainhardt", "b14_sulzbach", "b14_winnenden"):
+        path = os.path.join(HERE, "data", name, "line.json")
+        lines.append(line.xy if name == cfg["id"] else np.array(json.load(open(path))) if os.path.exists(path) else None)
+    sc.towns = G.Towns(prepare.places(cfg, cache, cfg["release"]), [x for x in lines if x is not None])
     sc.vegetation()
     sc.road_furniture(S.load_measured(datadir))
     sc.parked_cars()
@@ -228,7 +234,7 @@ def generate(cfg, cache, out):
               open(home + "/joint.json", "w"), indent=1)
     json.dump([[round(float(v), 1) for v in p] for p in line.xy[::10]], open(home + "/line.json", "w"))
     write_track_json(cfg, line, frame, start_s, finish_s)
-    export(cfg, out, line, frame, m, sc.items, surf)
+    export(cfg, out, line, frame, m, sc.items, surf, sc.texts)
     json.dump({"houses": stats, "instances": kinds, "bridges": bridges, "overpasses": over,
                "length_m": float(line.s[-1]), "race_m": float(finish_s - start_s),
                "built_up_share": float(town.mean())}, open(out + "/stats.json", "w"), indent=1)
@@ -364,15 +370,7 @@ def write_track_json(cfg, line, frame, start_s, finish_s):
         json.dump(track, f, ensure_ascii=False, separators=(",", ":"))
 
 
-def place_name(cfg, e, n):
-    """The nearest town of the configuration, for the yellow town signs."""
-    def dist(p):
-        x, y = geodata.utm32(p[1], p[2])
-        return math.hypot(float(x) - e, float(y) - n)
-    return min(cfg.get("places", [["", 0, 0]]), key=dist)[0]
-
-
-def export(cfg, out, line, frame, m, items, surf):
+def export(cfg, out, line, frame, m, items, surf, texts):
     """One binary per chunk for the Godot packer: indexed vertices, collision faces, instances."""
     shutil.rmtree(out + "/chunks", ignore_errors=True)
     os.makedirs(out + "/chunks")
@@ -437,8 +435,8 @@ def export(cfg, out, line, frame, m, items, surf):
         pos = frame.g(arr[:, :3]) - np.array(chunks[c]["origin"])
         rec = np.column_stack([pos, arr[:, 3:]]).astype(np.float32)  # x y z yaw scale r g b
         group = {"kind": key[0], "count": len(its), "off": put(c, np.ascontiguousarray(rec))}
-        if key[0] == "sign_town":
-            group["texts"] = [place_name(cfg, it[1], it[2]) for it in its]
+        if key[0].startswith("sign"):
+            group["texts"] = [texts.get((it[0], round(float(it[1]), 2), round(float(it[2]), 2)), "") for it in its]
         chunks[c]["instances"].append(group)
     for c, chunk in enumerate(chunks):
         open("%s/chunks/%03d.bin" % (out, c), "wb").write(bytes(blobs[c]))
