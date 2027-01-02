@@ -148,6 +148,8 @@ Tiles: UTM 32N (EPSG:25832), `<E>` odd km, `<N>` even km. Baden-Württemberg onl
 
 ## 6. Plan
 
+More roads and the page for choosing them: [`ROAD_SELECTION.md`](ROAD_SELECTION.md).
+
 Keep the order: **first one convincing spot, then many places, then length.** After stages 1, 1b and 2, show the owner photo and engine image side by side.
 
 ### Stage 0: reproduce the probe
