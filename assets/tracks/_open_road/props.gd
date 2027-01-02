@@ -20,7 +20,7 @@ static func variants(kind: String) -> int:
 		"bin":
 			return 3
 		"fence":
-			return 4
+			return 3
 	return 1
 
 
@@ -294,7 +294,8 @@ static func _guard_rail(result: ArrayMesh) -> void:
 
 
 ## 2 m of garden boundary along Z, as usual in German villages: 0 Jaegerzaun (crossed slats),
-## 1 picket fence, 2 low stone wall with a coping, 3 metal bars on a concrete plinth.
+## 1 picket fence, 2 metal bars on a concrete plinth. No walls: the generator's lines still step down
+## slopes and cross pavements, where a solid wall looks like loose blocks.
 static func _fence(result: ArrayMesh, variant: int) -> void:
 	var g := Geo.new()
 	match variant:
@@ -320,11 +321,6 @@ static func _fence(result: ArrayMesh, variant: int) -> void:
 			g.box(Vector3(0.06, 0.54, -0.98), Vector3(0.08, 1.12, 0.08), paint * 0.85)
 			g.commit(result, _textured("concrete"))
 		2:
-			g.box(Vector3(0.0, 0.2, 0.0), Vector3(0.28, 0.56, 2.0), Color(0.16, 0.125, 0.085))
-			g.commit(result, _textured("stone"))
-			g.box(Vector3(0.0, 0.52, 0.0), Vector3(0.36, 0.08, 2.0), Color(0.2, 0.19, 0.17))
-			g.commit(result, _textured("concrete"))
-		3:
 			g.box(Vector3(0.0, 0.1, 0.0), Vector3(0.22, 0.32, 2.0), Color(0.22, 0.215, 0.2))
 			g.box(Vector3(0.0, 0.62, -0.97), Vector3(0.2, 0.9, 0.2), Color(0.25, 0.235, 0.21))
 			g.commit(result, _textured("concrete"))

@@ -344,6 +344,7 @@ Without a GPU every run takes 1-5 minutes. Delete or ignore `.import` changes ou
 **Open faults, worst first** (after round 6; "generator" = track package)
 
 1. Fences and walls run across side roads and driveways; one grey hall has a floating roof (generator).
+   Low stone walls are left out until the fence lines are fixed.
 2. In villages gravel still lies before the kerb: the road shader is ready, the generator has to add
    4 to `UV2.y` of the road there.
 3. `UV2.y` (height above ground) is metres off on hillside houses, so those get no dirt at the foot
