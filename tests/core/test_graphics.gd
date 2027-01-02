@@ -77,6 +77,10 @@ func test_frame_counter_and_sharp_textures() -> void:
 	var graphics: Node = tree.root.get_node("Graphics")
 	graphics.set_show_fps(true, false)
 	assert_true(graphics.show_fps)
+	await tree.process_frame
+	var line := graphics.find_child("FpsLine", true, false) as Label
+	var view: Vector2 = line.get_viewport().get_visible_rect().size
+	assert_true(line.position.y > view.y * 0.9, "the frame counter stays out of the top row")
 	graphics.set_show_fps(false, false)
 	var mesh := MeshInstance3D.new()
 	var box := BoxMesh.new()

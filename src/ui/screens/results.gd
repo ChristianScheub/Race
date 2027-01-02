@@ -106,7 +106,7 @@ func _build() -> void:
 				table.add_child(row)
 	else:
 		var targets: Array = result.get("targets", [])
-		if mode == "drift":
+		if mode == "drift" and targets.is_empty():
 			targets = RaceSetup.drift_targets(result["laps"])
 		if params.has("event_targets") and not (params["event_targets"] as Array).is_empty():
 			targets = params["event_targets"]

@@ -73,7 +73,10 @@ static func medal_for(event: Dictionary, result: Dictionary) -> int:
 	match str(result["mode"]):
 		"drift":
 			var score: int = int(result.get("score", 0))
-			var targets: Array = event.get("targets", RaceSetup.drift_targets(int(result.get("laps", 1))))
+			var usual: Array = result.get("targets", [])
+			if usual.is_empty():
+				usual = RaceSetup.drift_targets(int(result.get("laps", 1)))
+			var targets: Array = event.get("targets", usual)
 			for i in 3:
 				if score >= int(targets[i]):
 					return 3 - i

@@ -13,7 +13,7 @@
   "corridor_m": 320,
   "road_width_m": 11.0,
   "crown_gap": 1.15,
-  "finish_before_end_m": 380,
+  "finish_before_end_m": 1000,
   "start_line_m": 70,
   "starts_at": "b14_sulzbach",
   "places": [["Backnang", 48.947, 9.433], ["Nellmersbach", 48.9, 9.4], ["Winnenden", 48.876, 9.398]]
