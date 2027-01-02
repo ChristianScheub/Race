@@ -41,7 +41,7 @@ func _run() -> void:
 	view.size = Vector2i(CELL, CELL)
 	view.transparent_bg = true
 	view.own_world_3d = true
-	view.msaa_3d = Viewport.MSAA_DISABLED
+	view.msaa_3d = Viewport.MSAA_4X
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(view)
 	var camera := Camera3D.new()

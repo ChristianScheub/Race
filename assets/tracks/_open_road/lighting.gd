@@ -41,7 +41,7 @@ static func apply(track_root: Node3D, preset: String) -> Node3D:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 55.0
 	sun.directional_shadow_split_1 = 0.22
-	sun.shadow_blur = 1.6
+	sun.shadow_blur = 2.4
 	sun.shadow_bias = 0.04
 	sun.shadow_normal_bias = 1.6
 
@@ -68,13 +68,14 @@ static func apply(track_root: Node3D, preset: String) -> Node3D:
 	else:
 		sky_material.set_shader_parameter("energy", 1.35)
 		sun.light_color = Color(1.0, 0.94, 0.85)
-		sun.light_energy = 2.0
-		env.ambient_light_energy = 1.0
+		sun.light_energy = 1.45
+		env.ambient_light_energy = 1.15
 		env.tonemap_exposure = 1.2
 		env.tonemap_agx_contrast = 1.35
 		env.adjustment_saturation = 0.96
 
 	var world := WorldEnvironment.new()
+	sun.set_script(load(DIR + "sun.gd"))
 	world.environment = env
 	holder.add_child(world)
 	holder.add_child(sun)

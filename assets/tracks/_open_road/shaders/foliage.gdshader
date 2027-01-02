@@ -5,7 +5,7 @@ render_mode cull_disabled, alpha_to_coverage, specular_schlick_ggx;
 
 uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D normal_map : filter_linear_mipmap, repeat_disable;
-uniform float translucency = 0.55;
+uniform float translucency = 0.75;
 uniform float wetness = 0.0;
 
 varying vec3 variation;
@@ -29,7 +29,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 leaf = texture(albedo_map, UV);
+	vec4 leaf = texture(albedo_map, UV, -0.45);
 	vec2 texel = UV * 2048.0;
 	float lod = max(0.0, 0.5 * log2(max(dot(dFdx(texel), dFdx(texel)), dot(dFdy(texel), dFdy(texel)))));
 	// mip maps average the gaps into the leaves: give the coverage back, or crowns thin out far away
@@ -38,13 +38,15 @@ void fragment() {
 	ALPHA_ANTIALIASING_EDGE = 0.35;
 	ALPHA_TEXTURE_COORDINATE = UV * 2048.0;
 	vec3 colour = leaf.rgb * variation * COLOR.rgb * mix(1.0, 0.7, wetness);
-	ALBEDO = colour * mix(0.45, 1.0, COLOR.a);
+	ALBEDO = colour * mix(0.6, 1.0, COLOR.a);
 	vec3 bump = texture(normal_map, UV).rgb * 2.0 - 1.0;
 	vec3 crown = FRONT_FACING ? NORMAL : -NORMAL;
 	NORMAL = normalize(crown * max(bump.z, 0.3) + TANGENT * bump.x * 0.8 - BINORMAL * bump.y * 0.8);
 	ROUGHNESS = mix(0.72, 0.35, wetness);
 	SPECULAR = mix(0.22, 0.4, wetness) * COLOR.a;
 	AO = COLOR.a;
-	AO_LIGHT_AFFECT = 0.25;
+	AO_LIGHT_AFFECT = 0.15;
+	// light that has bounced between the leaves: without it a crown against the sun turns black
+	EMISSION = colour * vec3(0.95, 1.05, 0.8) * 0.1 * COLOR.a * (1.0 - wetness);
 	BACKLIGHT = colour * vec3(1.1, 1.25, 0.55) * translucency * COLOR.a;
 }

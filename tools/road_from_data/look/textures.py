@@ -130,7 +130,7 @@ def read_hdr(path):
 
 # name: (asset, albedo size, normal size, hue kept, flattening)
 SURFACES = {
-    "plaster": ("white_plaster_02", 512, 512, 0.0, 0.5),
+    "plaster": ("white_plaster_02", 1024, 1024, 0.0, 0.5),
     "stone": ("rustic_stone_wall_02", 512, 512, 0.7, 0.3),
     "brick": ("red_brick_03", 512, 512, 0.6, 0.3),
     "wood": ("weathered_brown_planks", 512, 512, 0.4, 0.3),
@@ -140,7 +140,7 @@ SURFACES = {
     "gravel": ("gravel_floor_02", 512, 512, 0.6, 0.6),
     "grass": ("leafy_grass", 1024, 512, 1.0, 0.7),
     "soil": ("forrest_ground_01", 512, 512, 1.0, 0.6),
-    "asphalt": ("asphalt_pit_lane", 1024, 1024, 0.15, 0.85),
+    "asphalt": ("asphalt_pit_lane", 2048, 2048, 0.15, 0.85),
 }
 
 
