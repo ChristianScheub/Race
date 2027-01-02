@@ -6,9 +6,11 @@ extends RefCounted
 ## Conventions (see README.md next to this file):
 ##  - instance position = point on the ground at the foot of the object;
 ##  - yaw in degrees like rotation_degrees.y, 0 = the object's heading is -Z:
-##      sign: its picture is chosen by item.text, the value of the map data
-##        ("regulatory--maximum-speed-limit-50--g1"); no picture for it = no sign;
-##        sign_town, sign_town_end, sign_way (direction plate): lettered with item.text;
+##      sign: one post; item.text holds the values of the map data, top to bottom, one per line, at
+##        most 3 ("regulatory--maximum-speed-limit-50--g1"); no picture for a value = not shown;
+##      sign_town, sign_town_end: lettered with item.text, the place name;
+##      sign_way: item.text "left|Name 6", "right|Name" or "ahead|Name" per line, one plate each;
+##        a line without direction is not shown;
 ##      signs, traffic_light: heading = driving direction of the traffic they
 ##        address (their face points back towards that traffic);
 ##      lamp: heading = from the pole towards the road (the arm reaches there);
@@ -34,7 +36,7 @@ const SLOTS: PackedStringArray = ["road", "sideroad", "pavement", "kerb", "groun
 		"plaster", "stone", "brick", "timber", "cladding", "roof_tile", "roof_flat",
 		"glass", "frame", "door", "metal", "concrete"]
 const KINDS: PackedStringArray = ["tree_broad", "tree_conifer", "bush", "hedge", "grass",
-		"lamp", "traffic_light", "sign", "sign_round", "sign_triangle", "sign_rect", "sign_town",
+		"lamp", "traffic_light", "sign", "sign_plate", "sign_way_plate", "sign_round", "sign_triangle", "sign_rect", "sign_town",
 		"sign_town_end", "sign_way",
 		"guard_rail", "fence", "car_parked", "bin", "power_pole", "delineator", "petrol_station",
 		"mark_arrow", "mark_stop", "mark_yield", "mark_hatch", "island"]
@@ -80,7 +82,14 @@ static func mesh(kind: String, lod: int, variant: int = 0) -> Mesh:
 static func add_instances(parent: Node3D, instances: Array, _chunk: float = 0.0) -> void:
 	var batch := Batch.new()
 	batch.name = "KitBatch"
+	# a post with several signs becomes one instance per plate
+	var plates: Array = []
 	for item: Dictionary in instances:
+		if item["kind"] in Props.VALUE_SIGNS or item["kind"] == "sign_way":
+			plates.append_array(Props.plates_of(item))
+		else:
+			plates.append(item)
+	for item: Dictionary in plates:
 		var kind: String = item["kind"]
 		var at: Vector3 = item["position"]
 		var size: float = float(item.get("scale", 1.0))
@@ -90,12 +99,6 @@ static func add_instances(parent: Node3D, instances: Array, _chunk: float = 0.0)
 			pick = posmod(int(item["variant"]), variants(kind))
 		elif kind == "mark_arrow":
 			pick = clampi(int(str(item.get("text", "0"))), 0, variants(kind) - 1)
-		# a sign shows what really stands there, or nothing at all
-		if kind in Props.VALUE_SIGNS:
-			pick = Props.face_of(str(item.get("text", "")))
-			if pick < 0:
-				continue
-			kind = "sign"
 		# one kind of garden fence along a plot, not a mix of all of them
 		if kind == "fence":
 			pick = posmod(hash(Vector2i((Vector2(at.x, at.z) / 40.0).floor())), variants(kind))
@@ -111,7 +114,8 @@ static func add_instances(parent: Node3D, instances: Array, _chunk: float = 0.0)
 		batch.items.append([kind, pick, Transform3D(basis, at), item.get("tint", Color.WHITE),
 				Props.LAMP_HEAD if kind == "lamp" else (Props.Station.LAMP_HEAD if kind == "petrol_station" else null)])
 		if Props.PLATES.has(kind) and item.has("text"):
-			parent.add_child(Props.plate_label(kind, item["text"], Transform3D(basis, at)))
+			parent.add_child(Props.plate_label(kind, item["text"], Transform3D(basis, at),
+					pick if kind.begins_with("sign_way") else -1))
 	parent.add_child(batch)
 
 

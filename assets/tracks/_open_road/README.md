@@ -41,8 +41,9 @@ and LOD, sorted by 24 m cell around the camera, and removes them when their pare
 - **Signs** face traffic whose driving heading equals `yaw`. Pass the value of the map data as
   `text` (`regulatory--maximum-speed-limit-50--g1`; kind `sign`, or the older shape kinds): the kit has a
   face for the usual German signs (`tools/road_from_data/look/signs.py`) and places none for other
-  values. `sign_town`, `sign_town_end` and `sign_way` (yellow direction plate) are lettered with
-  `text`, one name per line, from open data.
+  values. Up to three values on one post: one per line in `text`, top to bottom. `sign_town` and
+  `sign_town_end` are lettered with `text` (a place name from open data). `sign_way` (yellow direction
+  plates) takes `left|Name 6`, `right|Name` or `ahead|Name` per line; without a direction no plate.
 - **Grass density** that closes a verge: one `grass` every 0.9 m along per 0.8 m of width. Keep it within
   about 8 m of the kerb; the `ground` material carries the meadow beyond that.
 - **Forest edge** that reads as a wood, from the road outwards: `bush` every 1.7 m (scale 0.7-1.6),
