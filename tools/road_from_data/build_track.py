@@ -247,8 +247,10 @@ def generate(cfg, cache, out):
     for name in ("b14_mainhardt", "b14_sulzbach", "b14_winnenden"):
         path = os.path.join(HERE, "data", name, "line.json")
         lines.append(line.xy if name == cfg["id"] else np.array(json.load(open(path))) if os.path.exists(path) else None)
-    sc.towns = G.Towns(prepare.places(cfg, cache, cfg["release"]), [x for x in lines if x is not None])
+    sc.towns = G.Towns(prepare.places(cfg, cache, cfg["release"]), [x for x in lines if x is not None],
+                       prepare.places(cfg, cache, cfg["release"], ("village", "town", "city")))
     sc.towns_named = prepare.places(cfg, cache, cfg["release"], ("town", "city"))
+    sc.main_goals = G.Towns(sc.towns_named, [x for x in lines if x is not None])
     sc.islands = isles
     sc.stations, sc.corners = stations, layouts
     sc.vegetation()
@@ -441,7 +443,7 @@ def write_track_json(cfg, line, frame, start_s, finish_s):
         grid.append({"pos": [round(float(v), 3) for v in p], "yaw_deg": round(yaw, 2)})
     track = {"id": cfg["id"], "name": cfg["name"], "type": "sprint",
              "model": "res://assets/tracks/%s/%s.tscn" % (cfg["id"], cfg["id"]), "environment": "day",
-             "length_m": int(round((last - first) * 5, -1)), "road_width_m": cfg["road_width_m"],
+             "length_m": int(round((last - first) * 5, -1)), "road_width_m": cfg["road_width_m"], "kit": "open_road",
              "centerline": [[round(float(v), 3) for v in p] for p in pts], "checkpoints": checkpoints,
              "start_grid": grid}
     with open("%s/data/tracks/%s.json" % (REPO, cfg["id"]), "w") as f:

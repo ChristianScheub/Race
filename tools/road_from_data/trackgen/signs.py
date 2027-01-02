@@ -87,7 +87,7 @@ def posts(line, surf, items, start_s):
 class Towns:
     """Localities of open data, and how far along the route their centres lie."""
 
-    def __init__(self, places, lines):
+    def __init__(self, places, lines, goals=None):
         """places: [(name, e, n)]; lines: centre lines of the sections in driving order."""
         from scipy.spatial import cKDTree
         pts = np.concatenate(lines)
@@ -96,7 +96,8 @@ class Towns:
         self.places = places
         self.route = tree, s
         self.along = []
-        for name, e, n in places:
+        # direction signs name only the goals (towns and villages), if they are known
+        for name, e, n in (places if goals is None else goals):
             d, i = tree.query((e, n))
             if d < 1500:
                 self.along.append((float(s[i]), name))

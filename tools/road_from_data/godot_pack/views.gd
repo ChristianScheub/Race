@@ -20,7 +20,7 @@ func _at(s: float) -> Vector3:
 
 
 func _shot(path: String) -> void:
-	for i: int in 4:
+	for i: int in 16:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(path)

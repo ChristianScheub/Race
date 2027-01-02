@@ -501,7 +501,7 @@ class Scenery:
                 p = line.at(i, 2.6 if right else 1.8)
                 put(kind, p[:2], line.dir[i], text, z=p[2] + 0.008)
             i = int(np.searchsorted(line.s, line.s[stop] - 70.0))
-            towns = self.towns.ahead(line.xy[lay["k"]], 1, 1) if self.towns else []
+            towns = self.main_goals.ahead(line.xy[lay["k"]], 1, 1) if self.main_goals else []
             if towns:
                 self.items = [it for it in self.items
                               if not (it[0] == "sign_way" and math.hypot(it[1] - line.xy[i][0], it[2] - line.xy[i][1]) < 60)]
