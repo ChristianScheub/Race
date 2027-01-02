@@ -9,7 +9,7 @@ shader_type spatial;
 uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_map : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D wear_map : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform vec3 asphalt : source_color = vec3(0.318, 0.315, 0.312);
+uniform vec3 asphalt : source_color = vec3(0.3, 0.308, 0.322);
 uniform float markings = 1.0;
 uniform float wetness = 0.0;
 uniform int lamp_count = 0;

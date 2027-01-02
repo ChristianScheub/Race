@@ -5,7 +5,7 @@ extends SceneTree
 ## A spot is "s" (metres along the route, driver view) or "s:side:ahead:up:turn" for a close look
 ## (metres right of the line, metres ahead of s, eye height, heading change in degrees).
 
-const Kit := preload("res://assets/tracks/_open_road/kit.gd")
+var Kit: GDScript = load("res://assets/tracks/_open_road/kit.gd")
 
 var _line: Array
 
@@ -32,7 +32,7 @@ func _run() -> void:
 	root.add_child(world)
 	var env := Node3D.new()
 	root.add_child(env)
-	Kit.apply_lighting(env, args[2])
+	Kit.call("apply_lighting", env, args[2])
 	var camera := Camera3D.new()
 	camera.far = 900.0
 	root.add_child(camera)
@@ -54,7 +54,8 @@ func _run() -> void:
 			camera.fov = 60.0
 		camera.look_at_from_position(eye, aim)
 		for level: String in args[3].split(","):
-			Kit.set_quality(world, int(level))
+			if Kit.get_script_method_list().any(func(m: Dictionary) -> bool: return m["name"] == "set_quality"):
+				Kit.call("set_quality", world, int(level))
 			for i: int in 5:
 				await process_frame
 			await RenderingServer.frame_post_draw

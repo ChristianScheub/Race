@@ -126,6 +126,7 @@ work, built by rule; the sign faces are our own drawings of standard German road
 | Asset | Author | Licence | Used for |
 |---|---|---|---|
 | https://polyhaven.com/a/overcast_soil_puresky | Jarod Guest, Sergej Majboroda | CC0 | sky and ambient light |
+| https://polyhaven.com/a/kloppenheim_03_puresky | Greg Zaal, Jarod Guest | CC0 | sunny sky and ambient light |
 | https://polyhaven.com/a/island_tree_02 | Rob Tuytel, Rico Cilliers | CC0 | leaves: beech, willow, hedge |
 | https://polyhaven.com/a/jacaranda_tree | Rob Tuytel, Rico Cilliers | CC0 | leaves: ash |
 | https://polyhaven.com/a/shrub_01 | Rico Cilliers | CC0 | leaves: hazel |

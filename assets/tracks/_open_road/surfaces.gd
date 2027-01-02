@@ -44,24 +44,27 @@ static func make(slot: String) -> Material:
 			return _surface("concrete", 1.2, {"streaks": 0.0, "blotches": 0.08, "moss": 0.0, "joints": 1.0, "contrast": 0.4,
 					"roughness": 0.92, "specular": 0.15})
 		"plaster":
-			return _surface("plaster", 1.6, {"dirt": 0.5, "streaks": 0.08, "blotches": 0.035, "contrast": 0.45,
+			return _surface("plaster", 1.6, {"dirt": 0.4, "streaks": 0.03, "blotches": 0.02, "contrast": 0.35, "saturation": 1.18,
 					"normal_strength": 0.6})
 		"stone":
-			return _surface("stone", 1.5, {"moss": 0.25, "normal_strength": 1.3})
+			return _surface("stone", 0.85, {"moss": 0.06, "normal_strength": 0.9, "saturation": 0.4,
+					"contrast": 0.7})
 		"brick":
 			return _surface("brick", 1.0, {"dirt": 0.5})
 		"timber":
 			return _surface("wood", 1.6, {"streaks": 0.3, "roughness": 0.75})
 		"cladding":
-			return _surface("wood", 1.8, {"streaks": 0.2, "normal_strength": 0.7})
+			# halls and sheds: smooth panels with upright joints
+			return _surface("plaster", 2.0, {"joints": 1.1, "streaks": 0.05, "blotches": 0.03, "contrast": 0.25,
+					"roughness": 0.6, "normal_strength": 0.2})
 		"roof_tile":
 			return _surface("roof", 2.2, {"moss": 0.4, "streaks": 0.2, "dirt": 0.0, "roughness": 0.78,
-					"normal_strength": 1.4, "blotches": 0.18, "saturation": 0.78})
+					"normal_strength": 1.4, "blotches": 0.16, "saturation": 1.0})
 		"roof_flat":
 			return _surface("gravel", 2.0, {"streaks": 0.0, "dirt": 0.0, "moss": 0.2})
 		"concrete":
-			return _surface("concrete", 2.5, {"streaks": 0.12, "moss": 0.02, "blotches": 0.07,
-					"normal_strength": 0.35})
+			return _surface("concrete", 2.5, {"streaks": 0.12, "moss": 0.02, "blotches": 0.03, "contrast": 0.35,
+					"normal_strength": 0.25})
 		"frame":
 			return _surface("plaster", 1.0, {"roughness": 0.45, "normal_strength": 0.15, "streaks": 0.05,
 					"blotches": 0.03})

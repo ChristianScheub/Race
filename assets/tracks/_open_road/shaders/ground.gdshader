@@ -9,7 +9,7 @@ uniform sampler2D grass_normal : filter_linear_mipmap_anisotropic, repeat_enable
 uniform sampler2D soil_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D gravel_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D wear_map : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform vec3 grass_tint : source_color = vec3(0.25, 0.305, 0.175);
+uniform vec3 grass_tint : source_color = vec3(0.27, 0.3, 0.19);
 uniform float wetness = 0.0;
 
 varying vec3 world;
@@ -43,6 +43,8 @@ void fragment() {
 
 	float bare = smoothstep(0.62, 0.8, mid.g * 0.6 + large.r * 0.15 + huge.b * 0.35) * 0.7;
 	grass = mix(grass, soil, bare);
+	// far fields fade towards the dusty tone of real ones
+	grass = mix(grass, vec3(dot(grass, vec3(0.33))) * vec3(1.08, 1.04, 0.86), smoothstep(30.0, 260.0, length(VERTEX)) * 0.55);
 	// soft, ragged border between the sward and gravel or soil
 	float edge = (mid.b - 0.5) * 0.7 + (scan.g - 1.0) * 0.25;
 	greenness = smoothstep(0.25, 0.75, greenness + edge);
@@ -50,6 +52,11 @@ void fragment() {
 	// bare brown strips beside a road are gravel shoulder, not ploughed earth
 	colour = mix(colour, gravel * 0.9, (1.0 - greenness) * (1.0 - grey) * 0.55);
 	colour = mix(colour, gravel * (0.8 + 0.4 * mid.r + 0.2 * large.b), grey * (1.0 - greenness));
+	// bare ground is grey-brown, never orange
+	colour = mix(colour, vec3(dot(colour, vec3(0.3, 0.55, 0.15))), (1.0 - greenness) * 0.6);
+	// paved or gravelled yards: darker, with slabs of wear and grit
+	colour = mix(colour, vec3(dot(colour, vec3(0.3, 0.55, 0.15))), grey * (1.0 - greenness));
+	colour *= 1.0 - grey * (1.0 - greenness) * (0.18 + 0.35 * smoothstep(0.4, 0.75, mid.b) * large.g + 0.2 * (texture(wear_map, p / 1.3).a - 0.5));
 	ALBEDO = colour * mix(0.45, 1.0, COLOR.a) * mix(1.0, 0.6, wetness);
 	AO = COLOR.a;
 	ROUGHNESS = mix(0.95, 0.55, wetness);

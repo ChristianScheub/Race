@@ -101,7 +101,8 @@ static func set_quality(root: Node, level: int) -> void:
 	manager.set("level", level)
 
 
-## Adds sky, sun, fog and grading below track_root. preset: "day" or "night_rain".
+## Adds sky, sun, fog and grading below track_root. preset: "day" (broken cloud, some sun),
+## "day_overcast" or "night_rain".
 static func apply_lighting(track_root: Node3D, preset: String) -> void:
 	for slot: String in SLOTS:
 		Surfaces.set_preset(material(slot), preset)
